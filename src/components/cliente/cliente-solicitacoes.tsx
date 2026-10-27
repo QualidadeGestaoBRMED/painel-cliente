@@ -4,6 +4,7 @@ import { cn } from "@/src/lib/utils";
 import type { ClienteSolicitacao } from "@/src/types/cliente";
 
 const dia = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 const numero = new Intl.NumberFormat("pt-BR");
 
 function data(iso: string | null) {
@@ -14,7 +15,9 @@ function Detalhes({ solicitacao }: { solicitacao: ClienteSolicitacao }) {
   const partes = [
     `Enviada em ${data(solicitacao.enviadaEm)}`,
     solicitacao.inicioSugerido ? `início sugerido ${data(solicitacao.inicioSugerido)}` : null,
-    solicitacao.disparoSugerido ? `questionário sugerido ${data(solicitacao.disparoSugerido)}` : null,
+    solicitacao.disparoSugerido
+      ? `questionário sugerido ${data(solicitacao.disparoSugerido)} às ${hora.format(new Date(solicitacao.disparoSugerido))}`
+      : null,
     solicitacao.participantes !== null
       ? `${numero.format(solicitacao.participantes)} ${solicitacao.participantes === 1 ? "colaborador" : "colaboradores"}`
       : null,

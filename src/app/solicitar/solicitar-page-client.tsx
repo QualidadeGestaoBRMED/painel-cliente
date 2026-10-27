@@ -342,15 +342,15 @@ export default function SolicitarPageClient({ grupo, usuario }: { grupo: string 
                 <Passo numero={4} titulo="Envio do questionário" opcional feito={Boolean(disparo)} Icone={Send}>
                   <input
                     id="disparo"
-                    type="date"
-                    aria-label="Data sugerida para enviar o questionário"
+                    type="datetime-local"
+                    aria-label="Data e hora sugeridas para enviar o questionário"
                     value={disparo}
-                    min={inicio || undefined}
+                    min={inicio ? `${inicio}T00:00` : undefined}
                     onChange={(event) => setDisparo(event.target.value)}
                     className={cn(CAMPO, "max-w-xs")}
                   />
                   <p className="mt-1.5 text-[0.8125rem] text-muted-foreground">
-                    Quando seus colaboradores devem receber o questionário. O suporte confirma a data ao aprovar.
+                    Quando seus colaboradores devem receber o questionário (horário de Brasília). O suporte confirma ao aprovar.
                   </p>
                 </Passo>
               </ol>

@@ -19,12 +19,16 @@ export const POST = withAuthenticatedRoute(async (req, { email }) => {
   if (!grupo || !unidade || !(planilha instanceof File)) {
     return NextResponse.json({ error: "Escolha a unidade e anexe a planilha." }, { status: 400 });
   }
+  // Data e hora do `datetime-local`, sem fuso: a Jornada lê como horário de São Paulo.
+  if (disparo && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(disparo)) {
+    return NextResponse.json({ error: "Data e hora do questionário inválidas." }, { status: 400 });
+  }
 
   const body = new FormData();
   body.set("brnet_group_id", grupo);
   body.set("unit_id", unidade);
   if (inicio) body.set("start_suggested_for", inicio);
-  if (disparo) body.set("dispatch_suggested_for", disparo);
+  if (disparo) body.set("dispatch_suggested_at", disparo);
   body.set("planilha", planilha, planilha.name);
   return jornadaForward("/requests", { method: "POST", body, email });
 });
