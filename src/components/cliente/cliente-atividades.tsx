@@ -70,56 +70,50 @@ export function ClientePendencias({
   const unidadesComPendencia = new Set(pendencias.map((item) => item.unidade.id)).size;
 
   return (
-    <section className="rounded-2xl border border-border bg-card shadow-sm" aria-labelledby="pendencias-titulo">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-5 sm:px-6">
-        <h2 id="pendencias-titulo" className="flex items-center gap-1.5 font-display text-lg font-semibold">
-          O que a BR MED aguarda de você
-          <Dica texto="Essas pendências impedem o avanço da sua demanda." />
-        </h2>
-        {pendencias.length > 0 ? (
-          <span className="text-[0.8125rem] text-muted-foreground">
-            {pendencias.length} {pendencias.length === 1 ? "pendência" : "pendências"} em {unidadesComPendencia}{" "}
-            {unidadesComPendencia === 1 ? "unidade" : "unidades"}
-          </span>
-        ) : null}
-      </header>
+    <section className="flex flex-col gap-3" aria-labelledby="pendencias-titulo">
+      <h2 id="pendencias-titulo" className="flex items-center gap-1.5 font-display text-xl font-semibold leading-tight tracking-tight">
+        O que a BR MED aguarda de você
+        <Dica texto="Essas pendências impedem o avanço da sua demanda." />
+      </h2>
 
       {!atual ? (
-        <p className="px-5 py-8 text-center text-sm text-muted-foreground sm:px-6">
+        <p className="rounded-2xl border border-border bg-card px-5 py-8 text-center text-sm text-muted-foreground shadow-sm sm:px-6">
           Nada pendente por enquanto. Avisaremos aqui quando precisarmos de você.
         </p>
       ) : (
         <>
-          <div role="tablist" aria-label="Tipo de pendência" className="mt-4 flex flex-wrap gap-x-7 border-b border-border px-5 sm:px-6">
-            {grupos.map(({ tipo, titulo, itens }) => {
-              const ativa = tipo === atual.tipo;
-              return (
-                <button
-                  key={tipo}
-                  type="button"
-                  role="tab"
-                  aria-selected={ativa}
-                  onClick={() => setAba(tipo)}
-                  className={cn(
-                    "-mb-px inline-flex items-center gap-2 border-b-[3px] pb-3 font-display text-[0.90625rem] font-medium transition-colors focus-visible:outline-none",
-                    ativa ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {titulo}
-                  <span
+          {/* Resumo e tipos de pendência numa linha só, fora do cartão: dentro dele fica apenas a lista. */}
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[0.8125rem] text-muted-foreground">
+              {pendencias.length} {pendencias.length === 1 ? "pendência" : "pendências"} em {unidadesComPendencia}{" "}
+              {unidadesComPendencia === 1 ? "unidade" : "unidades"}
+            </span>
+            <div role="tablist" aria-label="Tipo de pendência" className="ml-auto flex flex-wrap gap-2">
+              {grupos.map(({ tipo, titulo, itens }) => {
+                const ativa = tipo === atual.tipo;
+                return (
+                  <button
+                    key={tipo}
+                    type="button"
+                    role="tab"
+                    aria-selected={ativa}
+                    onClick={() => setAba(tipo)}
                     className={cn(
-                      "inline-flex h-[1.375rem] min-w-[1.375rem] items-center justify-center rounded-full px-1.5 font-display text-xs font-semibold tabular-nums",
-                      ativa ? "bg-[#00AFAA] text-white" : "bg-[#F3F3F3] text-muted-foreground",
+                      "inline-flex h-9 items-center rounded-full border px-3.5 text-[0.8125rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      ativa ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
                     )}
                   >
-                    {itens.length}
-                  </span>
-                </button>
-              );
-            })}
+                    {titulo} ({itens.length})
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <ul key={atual.tipo} className="grid animate-fade-in gap-x-10 px-5 pb-3 motion-reduce:animate-none sm:px-6 lg:grid-cols-2">
+          <ul
+            key={atual.tipo}
+            className="grid animate-fade-in gap-x-10 rounded-2xl border border-border bg-card px-5 pb-3 shadow-sm motion-reduce:animate-none sm:px-6 lg:grid-cols-2"
+          >
             {atual.itens.map((item) => {
               const desde = ha(item.atividade.desde);
               return (
