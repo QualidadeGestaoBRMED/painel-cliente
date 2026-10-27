@@ -68,11 +68,19 @@ export async function jornadaForward(
   try {
     const response = await fetch(`${config.baseUrl}/v1${path}`, {
       method: init.method ?? "GET",
-      headers: { "X-Api-Key": config.apiKey, Accept: "application/json", ...actorHeader(init.email) },
+      headers: {
+        "X-Api-Key": config.apiKey,
+        Accept: "application/json",
+        // Corpo em texto é JSON; FormData leva o próprio Content-Type com o boundary.
+        ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}),
+        ...actorHeader(init.email),
+      },
       body: init.body,
       cache: "no-store",
       signal: AbortSignal.timeout(90_000),
     });
+    // 204/205/304 não podem levar corpo: montar o Response com "{}" lança e viraria um 502 falso.
+    if ([204, 205, 304].includes(response.status)) return new Response(null, { status: response.status });
     const text = await response.text();
     return new Response(text || "{}", {
       status: response.status,
