@@ -69,7 +69,6 @@ function UnidadeCard({ unidade, onOpen }: { unidade: ClienteUnidade; onOpen: (un
 }
 
 export function ClienteMobileHome({
-  previewBar,
   grupo,
   loading,
   erro,
@@ -85,7 +84,6 @@ export function ClienteMobileHome({
   unidades,
   onOpen,
 }: {
-  previewBar: React.ReactNode;
   grupo: string | null;
   loading: boolean;
   erro: string | null;
@@ -111,8 +109,6 @@ export function ClienteMobileHome({
       </header>
 
       <div className="px-4">
-        <div className="pt-3">{previewBar}</div>
-
         <section className="pt-5">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Gestor de Riscos Psicossociais</p>
           <h1 className="mt-1 text-2xl font-semibold leading-tight tracking-tight">{grupo ?? " "}</h1>

@@ -4,13 +4,14 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import ClientePageClient from "@/src/app/cliente-page-client";
+import { isNr1Operator } from "@/src/lib/nr1-access";
 
 export const metadata: Metadata = {
   title: "Acompanhamento NR-01 | BR MED",
 };
 
 type PageProps = {
-  searchParams: Promise<{ grupo?: string | string[]; protocolo?: string | string[] }>;
+  searchParams: Promise<{ grupo?: string | string[]; protocolo?: string | string[]; visao?: string | string[] }>;
 };
 
 // MVP do painel do cliente. Por enquanto exige a sessão interna e o grupo vem da
@@ -21,7 +22,14 @@ export default async function ClientePage({ searchParams }: PageProps) {
 
   const params = await searchParams;
   const primeiro = (valor?: string | string[]) => (Array.isArray(valor) ? valor[0] : valor)?.trim() || undefined;
+  const grupo = primeiro(params.grupo);
+  // O operacional entra pelo painel dele e chega aqui em "ver como cliente", com o grupo na URL,
+  // ou pelo seletor do topo (`?visao=cliente`), que abre a tela mesmo sem grupo.
+  const operador = isNr1Operator(session.user?.email);
+  if (operador && !grupo && primeiro(params.visao) !== "cliente") redirect("/operacional");
   // Login mostrado no topo: a parte do e-mail antes do @.
   const usuario = session.user?.email?.split("@")[0];
-  return <ClientePageClient initialGrupo={primeiro(params.grupo)} initialProtocolo={primeiro(params.protocolo)} usuario={usuario} />;
+  return (
+    <ClientePageClient initialGrupo={grupo} initialProtocolo={primeiro(params.protocolo)} usuario={usuario} operador={operador} />
+  );
 }

@@ -5,10 +5,11 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ArrowLeft, ChevronDown, Eye, Plus, Search, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Eye, Plus, X } from "lucide-react";
 
 import { AjudaLink, GuiaBotao } from "@/src/components/cliente/cliente-ajuda";
 import { ClientePendencias } from "@/src/components/cliente/cliente-atividades";
+import { CampoBusca } from "@/src/components/cliente/cliente-busca";
 import { ClienteEscolherData } from "@/src/components/cliente/cliente-escolher-data";
 import { diasDesde } from "@/src/components/cliente/cliente-jornada-ui";
 import { ClienteMatrizTrilhas } from "@/src/components/cliente/cliente-matriz-trilhas";
@@ -22,6 +23,7 @@ import { useIsMobile } from "@/src/components/cliente/use-mobile";
 import { FAIXAS, type Faixa } from "@/src/components/cliente/cliente-faixas";
 import { Card, CardContent } from "@/src/components/ui/card";
 import { normalizeText } from "@/src/core/utils/normalize";
+import { lembrarGrupo } from "@/src/lib/ultimo-grupo";
 import type { ClienteAtividadeTipo, ClientePainel, ClienteSolicitacao, ClienteUnidade } from "@/src/types/cliente";
 
 
@@ -59,30 +61,84 @@ const painelEmMemoria = new Map<string, { painel: ClientePainel | null; buscadoE
 const VALIDADE_MS = 30_000;
 
 // Pré-visualização interna: enquanto não existe login do BR NET, quem é da BR MED informa
-// o grupo aqui. Sai quando o grupo passar a vir da sessão.
-function PreviewBar({ grupo, onChange }: { grupo: string | null; onChange: (grupo: string) => void }) {
+// o grupo aqui. Sai quando o grupo passar a vir da sessão. O operacional chega aqui pelo
+// "ver como cliente" e tem o caminho de volta ao painel dele.
+function PreviewBar({
+  grupo,
+  operador,
+  onChange,
+}: {
+  grupo: string | null;
+  operador: boolean;
+  onChange: (grupo: string) => void;
+}) {
   const [valor, setValor] = useState(grupo ?? "");
+  // Sem grupo não há o que mostrar: abre direto no campo.
+  const [aberta, setAberta] = useState(!grupo);
   useEffect(() => setValor(grupo ?? ""), [grupo]);
+  useEffect(() => setAberta(!grupo), [grupo]);
+  const titulo = operador ? "Vendo como cliente" : "Pré-visualização interna";
+
+  // Flutua no canto (o botão de ajuda fica à direita) para não empurrar os blocos da página:
+  // o layout fica idêntico ao que o cliente vê.
+  if (!aberta) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAberta(true)}
+        title={`${titulo}: o cliente verá apenas o próprio grupo.`}
+        className="fixed bottom-4 left-4 z-[55] inline-flex h-9 max-w-[calc(100vw-6rem)] items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-3 text-xs font-semibold text-amber-900 shadow-md backdrop-blur transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      >
+        <Eye className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">
+          {titulo}
+          {grupo ? ` · ${grupo}` : ""}
+        </span>
+      </button>
+    );
+  }
+
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         if (valor.trim()) onChange(valor.trim());
       }}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+      className="fixed bottom-4 left-4 z-[55] flex w-[min(20rem,calc(100vw-6rem))] flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 shadow-lg"
     >
-      <Eye className="h-3.5 w-3.5 shrink-0" />
-      <span className="font-semibold">Pré-visualização interna</span>
-      <span className="hidden text-amber-800/80 sm:inline">o cliente verá apenas o próprio grupo.</span>
-      <label className="flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto">
-        <span className="shrink-0 text-amber-800/80">Ver como grupo</span>
+      <div className="flex items-center gap-1.5">
+        <Eye className="h-3.5 w-3.5 shrink-0" />
+        <span className="font-semibold">{titulo}</span>
+        {grupo ? (
+          <button
+            type="button"
+            onClick={() => setAberta(false)}
+            aria-label="Recolher"
+            className="ml-auto inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        ) : null}
+      </div>
+      <p className="text-amber-800/80">O cliente verá apenas o próprio grupo.</p>
+      <label className="flex flex-col gap-1">
+        <span className="text-amber-800/80">Ver como grupo</span>
         <input
           value={valor}
           onChange={(event) => setValor(event.target.value)}
           placeholder="id do grupo no BR NET"
-          className="h-8 w-full min-w-0 rounded-md border border-amber-300 bg-white px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 sm:h-7 sm:w-[14rem]"
+          className="h-8 w-full min-w-0 rounded-md border border-amber-300 bg-white px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         />
       </label>
+      {operador ? (
+        <Link
+          href="/operacional"
+          className="inline-flex items-center gap-1 self-start rounded-md border border-amber-300 bg-white px-2 py-1 font-semibold hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Painel operacional
+        </Link>
+      ) : null}
     </form>
   );
 }
@@ -308,10 +364,12 @@ export default function ClientePageClient({
   initialGrupo,
   initialProtocolo,
   usuario,
+  operador = false,
 }: {
   initialGrupo?: string;
   initialProtocolo?: string;
   usuario?: string;
+  operador?: boolean;
 }) {
   const router = useRouter();
   const [grupo, setGrupo] = useState<string | null>(initialGrupo ?? null);
@@ -328,6 +386,11 @@ export default function ClientePageClient({
   // Demanda pedida na URL, aberta assim que o painel do grupo dela chegar.
   const protocoloPendente = useRef(initialProtocolo ?? null);
   // Voltar a um grupo já visto mostra o que está na memória na hora e rebaixa se estiver velho.
+  // O seletor do painel operacional volta para o último grupo visto.
+  useEffect(() => {
+    if (operador && grupo) lembrarGrupo(grupo);
+  }, [operador, grupo]);
+
   useEffect(() => {
     if (!grupo) {
       setPainel(null);
@@ -454,8 +517,8 @@ export default function ClientePageClient({
       .map((item) => item.unidade);
     return (
       <>
+        <PreviewBar grupo={grupo} operador={operador} onChange={trocarGrupo} />
         <ClienteMobileHome
-          previewBar={<PreviewBar grupo={grupo} onChange={trocarGrupo} />}
           grupo={painel?.grupo ?? grupo}
           loading={loading}
           erro={error}
@@ -479,10 +542,9 @@ export default function ClientePageClient({
   return (
     <main className="min-h-screen bg-background">
       <ClienteTopbar usuario={usuario} />
+      <PreviewBar grupo={grupo} operador={operador} onChange={trocarGrupo} />
       <div className="container py-6 sm:py-8">
         <div className="mx-auto flex w-full max-w-[87.5rem] flex-col gap-5">
-          <PreviewBar grupo={grupo} onChange={trocarGrupo} />
-
           <ClienteTitulo grupo={grupo} nome={painel?.grupo ?? grupo} />
 
           {error ? (
@@ -497,7 +559,7 @@ export default function ClientePageClient({
               <CardContent className="py-10 text-center">
                 <p className="text-sm font-semibold">{grupo ? "Nenhuma avaliação encontrada para este grupo." : "Informe o grupo para ver as avaliações."}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {grupo ? "O grupo ainda não tem demandas na Jornada." : "Use o campo de pré-visualização acima."}
+                  {grupo ? "O grupo ainda não tem demandas na Jornada." : "Use o campo de pré-visualização no canto da tela."}
                 </p>
               </CardContent>
             </Card>
@@ -507,28 +569,14 @@ export default function ClientePageClient({
 
               {loading ? null : <ClienteSolicitacoes solicitacoes={painel?.solicitacoes ?? []} />}
 
-              <label className="relative block w-full max-w-[26rem]">
-                <span className="sr-only">Buscar unidade</span>
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[1.125rem] w-[1.125rem] -translate-y-1/2 text-muted-foreground" />
-                <input
-                  value={busca}
-                  onChange={(event) => setBusca(event.target.value)}
-                  placeholder="Buscar unidade"
-                  className="h-11 w-full rounded-md border border-input bg-card pl-10 pr-10 text-[0.9375rem] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                />
-                {busca ? (
-                  <button
-                    type="button"
-                    onClick={() => setBusca("")}
-                    aria-label="Limpar busca"
-                    className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                ) : null}
-              </label>
 
-              {loading ? <ListSkeleton /> : <ClienteMatrizTrilhas unidades={unidadesBuscadas} onOpen={(unidade) => abrir(unidade)} />}
+              {loading ? <ListSkeleton /> : (
+                <ClienteMatrizTrilhas
+                  unidades={unidadesBuscadas}
+                  busca={<CampoBusca valor={busca} onChange={setBusca} placeholder="Buscar unidade" />}
+                  onOpen={(unidade) => abrir(unidade)}
+                />
+              )}
 
               {loading ? null : <ClientePendencias unidades={unidadesBuscadas} onAgir={agir} />}
             </>
