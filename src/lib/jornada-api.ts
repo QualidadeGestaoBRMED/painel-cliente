@@ -57,7 +57,7 @@ export async function getGroupDashboard(groupId: string): Promise<ClientePainel 
 // fazem ponte (unidades, solicitação): a tela trata os erros da Jornada direto.
 export async function jornadaForward(
   path: string,
-  init: { method?: string; body?: BodyInit; email?: string | null } = {},
+  init: { method?: string; body?: BodyInit; email?: string | null; headers?: Record<string, string> } = {},
 ): Promise<Response> {
   let config: ReturnType<typeof jornadaConfig>;
   try {
@@ -74,6 +74,7 @@ export async function jornadaForward(
         // Corpo em texto é JSON; FormData leva o próprio Content-Type com o boundary.
         ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}),
         ...actorHeader(init.email),
+        ...init.headers,
       },
       body: init.body,
       cache: "no-store",

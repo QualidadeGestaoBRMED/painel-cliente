@@ -382,6 +382,8 @@ export default function ClientePageClient({
   const [aberta, setAberta] = useState<ClienteUnidade | null>(null);
   const [abaDetalhe, setAbaDetalhe] = useState<DetalheAba>("geral");
   const [escolhendo, setEscolhendo] = useState<{ unidade: ClienteUnidade; tipo: "visita" | "apresentacao" } | null>(null);
+  // Sobe depois de uma ação do cliente (data escolhida): baixa o painel de novo sem limpar a tela.
+  const [recarga, setRecarga] = useState(0);
   const buscaAplicada = useDeferredValue(busca);
   // Demanda pedida na URL, aberta assim que o painel do grupo dela chegar.
   const protocoloPendente = useRef(initialProtocolo ?? null);
@@ -419,7 +421,7 @@ export default function ClientePageClient({
 
     if (guardado) {
       aplicar(guardado);
-      if (Date.now() - guardado.buscadoEm > VALIDADE_MS) baixar().catch(() => undefined);
+      if (recarga > 0 || Date.now() - guardado.buscadoEm > VALIDADE_MS) baixar().catch(() => undefined);
     } else {
       setLoading(true);
       baixar().catch(falhar);
@@ -427,7 +429,7 @@ export default function ClientePageClient({
     return () => {
       cancelado = true;
     };
-  }, [grupo]);
+  }, [grupo, recarga]);
 
   const trocarGrupo = useCallback(
     (proximo: string) => {
@@ -591,7 +593,13 @@ export default function ClientePageClient({
         onEscolherData={(unidade, tipo) => setEscolhendo({ unidade, tipo })}
         onClose={fecharDetalhe}
       />
-      <ClienteEscolherData unidade={escolhendo?.unidade ?? null} tipo={escolhendo?.tipo ?? "visita"} onClose={fecharEscolha} />
+      <ClienteEscolherData
+        unidade={escolhendo?.unidade ?? null}
+        tipo={escolhendo?.tipo ?? "visita"}
+        onClose={fecharEscolha}
+        // A Jornada remonta a home logo depois do evento (relay e worker); espera ela antes de baixar.
+        onEscolhida={() => window.setTimeout(() => setRecarga((atual) => atual + 1), 1500)}
+      />
     </main>
   );
 }

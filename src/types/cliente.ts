@@ -99,6 +99,13 @@ export type ClienteVisita = {
   opcoes: string[];
 };
 
+// Datas que o cliente pode escolher agora. `versao` volta na escolha: se a BR MED trocou as
+// opções nesse meio-tempo, a Jornada recusa (409) em vez de confirmar uma data que já não vale.
+export type ClienteEscolha = {
+  versao: number;
+  opcoes: Array<{ id: string; inicio: string; fim: string | null }>;
+};
+
 export type ClienteJornada = {
   situacao: ClienteSituacao;
   // Atividade principal do cliente em aberto (a primeira de `atividades`). Tem precedência
@@ -113,6 +120,7 @@ export type ClienteJornada = {
   visitaEm: string | null;
   // Opcional enquanto houver projeção antiga na Jornada (sem a lista de visitas).
   visitas?: ClienteVisita[];
+  escolha?: { visita: ClienteEscolha | null; apresentacao: ClienteEscolha | null };
   apresentacaoEm: string | null;
   quorumEm: string | null;
   // Quando o questionário sai, enquanto está agendado: a data que o suporte aprovou (ou a sugerida
