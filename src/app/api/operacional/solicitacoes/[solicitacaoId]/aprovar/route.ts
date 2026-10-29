@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { withOperatorRoute } from "@/src/lib/api-route";
 import { jornadaForward } from "@/src/lib/jornada-api";
-import { parseSolicitacaoId } from "@/src/lib/operacional-route";
+import { parseJornadaId } from "@/src/lib/operacional-route";
 import { readJsonBody } from "@/src/lib/participantes-route";
 
 type Corpo = { temVisita?: boolean; disparo?: string | null };
@@ -11,7 +11,7 @@ type Corpo = { temVisita?: boolean; disparo?: string | null };
 // (`DEFAULT_FORM_ID`). Sem data de disparo, vale a sugerida
 // pelo cliente; sem nenhuma e sem visita, a Jornada recusa com 409 e a tela mostra o motivo.
 export const POST = withOperatorRoute<{ solicitacaoId: string }>(async (req, { email }, params) => {
-  const id = parseSolicitacaoId(params.solicitacaoId);
+  const id = parseJornadaId(params.solicitacaoId);
   if (!id) return NextResponse.json({ error: "Solicitação inválida." }, { status: 400 });
   const corpo = await readJsonBody<Corpo>(req);
   const disparo = String(corpo?.disparo ?? "").trim();
