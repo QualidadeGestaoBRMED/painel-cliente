@@ -10,6 +10,7 @@ import { eventosDaJornada, formatDiaMes } from "@/src/core/services/cliente-jorn
 import { cn } from "@/src/lib/utils";
 import type {
   ClienteAtividadeTipo,
+  ClienteVisita,
   ClienteEvento,
   ClienteJornada,
   ClienteJornadaEtapa,
@@ -42,11 +43,14 @@ function dias(inicio: string | null, fim: string | null) {
 }
 
 type No = {
-  id: ClienteJornadaEtapa["id"] | "entrega";
+  // Etapa, "entrega", ou `visita-N` para as visitas além da primeira.
+  id: string;
   titulo: string;
   sub: string;
   estado: Estado | "entregue";
   responsavel: ClienteResponsavel;
+  // Atividade do cliente que este nó representa (a visita em aberto, o questionário, a apresentação).
+  tipo?: ClienteAtividadeTipo;
   // Etapa do cliente em aberto: o nó vira um cadeado fechado que ele abre para agir.
   acao?: ClienteAtividadeTipo;
   x: number;
@@ -54,8 +58,26 @@ type No = {
   rotuloAcima?: boolean;
 };
 
+// Distância entre os nós da sequência depois das trilhas (elaboração, visitas extras, apresentação, entrega).
+const PASSO = 210;
+const X_ELABORACAO = 620;
+
+function subDaVisita(visita: ClienteVisita) {
+  switch (visita.status) {
+    case "realizada":
+      return visita.data ? `realizada ${formatDiaMes(visita.data)}` : "realizada";
+    case "marcada":
+      return `marcada para ${formatDiaMes(visita.data)}`;
+    case "aguardando_cliente":
+      return "escolha a data";
+    default:
+      return "a BR MED vai sugerir datas";
+  }
+}
+
 // Monta os nós do rastreio. Visita e questionário correm em paralelo (duas trilhas);
 // a elaboração só começa quando as duas terminam. Serviço sem uma delas vira linha reta.
+// Visitas pedidas depois pela segurança entram na sequência, entre a elaboração e a apresentação.
 function nosDoRastreio(unidade: ClienteUnidade): No[] {
   const { jornada } = unidade;
   const etapa = (id: ClienteJornadaEtapa["id"]) => jornada.etapas.find((item) => item.id === id) ?? null;
@@ -79,11 +101,27 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
     x: 70,
     y: 180,
   });
-  if (visita) {
+  const visitas = jornada.visitas ?? [];
+  const [primeira, ...extras] = visitas;
+  if (visita && primeira) {
+    // Com a lista de visitas, a primeira é lida dela: a etapa volta a "atual" quando a segurança pede outra.
+    nos.push({
+      id: "visita",
+      titulo: "Visita técnica",
+      sub: subDaVisita(primeira),
+      estado: primeira.status === "realizada" ? "feito" : ESTADO[visita.status],
+      responsavel: "cliente",
+      tipo: "visita",
+      x: 340,
+      y: paralelo ? 100 : 180,
+      rotuloAcima: paralelo,
+    });
+  } else if (visita) {
     const estado = ESTADO[visita.status];
     nos.push({
       id: "visita",
       titulo: "Visita técnica",
+      tipo: "visita",
       sub:
         estado === "feito"
           ? jornada.visitaEm
@@ -118,6 +156,7 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
             : "enviado um dia antes da visita",
       estado,
       responsavel: "cliente",
+      tipo: "questionario",
       x: 340,
       y: paralelo ? 260 : 180,
     });
@@ -141,7 +180,22 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
               : "começa após a visita",
       estado,
       responsavel: "brmed",
-      x: 620,
+      x: X_ELABORACAO,
+      y: 180,
+    });
+  }
+  // Cada visita a mais é um nó da sequência; a que está em aberto é a etapa de agora.
+  let x = X_ELABORACAO;
+  for (const extra of extras) {
+    x += PASSO;
+    nos.push({
+      id: `visita-${extra.numero}`,
+      titulo: `Visita técnica ${extra.numero}`,
+      sub: subDaVisita(extra),
+      estado: extra.status === "realizada" ? "feito" : "agora",
+      responsavel: "cliente",
+      tipo: "visita",
+      x,
       y: 180,
     });
   }
@@ -160,7 +214,8 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
               : "você escolhe a data",
       estado,
       responsavel: "cliente",
-      x: 830,
+      tipo: "apresentacao",
+      x: (x += PASSO),
       y: 180,
     });
   }
@@ -171,15 +226,11 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
     sub: entregue ? (jornada.entrega.data ? `entregue ${formatDiaMes(jornada.entrega.data)}` : "entregue") : "na apresentação",
     estado: entregue ? "entregue" : "pendente",
     responsavel: "brmed",
-    x: 1040,
+    x: x + PASSO,
     y: 180,
   });
   const abertas = new Set(jornada.atividades.map((atividade) => atividade.tipo));
-  return nos.map((no) =>
-    no.estado === "agora" && (no.id === "visita" || no.id === "questionario" || no.id === "apresentacao") && abertas.has(no.id)
-      ? { ...no, acao: no.id }
-      : no,
-  );
+  return nos.map((no) => (no.estado === "agora" && no.tipo && abertas.has(no.tipo) ? { ...no, acao: no.tipo } : no));
 }
 
 function feito(no: No | undefined) {
@@ -324,8 +375,11 @@ function DesenhoRastreio({
   const fim = porId("entrega") as No;
   const trilhas = [porId("visita"), porId("questionario")].filter((no): no is No => Boolean(no));
   const elab = porId("elaboracao");
+  const extras = nos.filter((no) => no.id.startsWith("visita-"));
   const apres = porId("apresentacao");
-  const sequencia = [elab, apres, fim].filter((no): no is No => Boolean(no));
+  const sequencia = [elab, ...extras, apres, fim].filter((no): no is No => Boolean(no));
+  // Visitas extras alargam o desenho; a rolagem horizontal já existe para telas estreitas.
+  const largura = Math.max(1120, fim.x + 80);
   const trechos: Array<[No, No]> = [
     ...trilhas.map((no): [No, No] => [sol, no]),
     ...trilhas.map((no): [No, No] => [no, sequencia[0]]),
@@ -336,11 +390,12 @@ function DesenhoRastreio({
   return (
     <div className="overflow-x-auto">
       <div
-        className="relative mx-auto h-[360px] w-[1120px]"
+        className="relative mx-auto h-[360px]"
+        style={{ width: largura }}
         role="img"
         aria-label={nos.map((no) => `${no.titulo}: ${no.sub}`).join("; ")}
       >
-        <svg width="1120" height="360" viewBox="0 0 1120 360" className="absolute inset-0" aria-hidden="true">
+        <svg width={largura} height="360" viewBox={`0 0 ${largura} 360`} className="absolute inset-0" aria-hidden="true">
           {trechos.map(([de, para]) => (
             <Trecho key={`${de.id}-${para.id}`} de={de} para={para} />
           ))}

@@ -7,7 +7,7 @@ import { ChevronRight, Lock, Search } from "lucide-react";
 import { diasDesde } from "@/src/components/cliente/cliente-jornada-ui";
 import { formatDiaMes } from "@/src/core/services/cliente-jornada.service";
 import { cn } from "@/src/lib/utils";
-import type { ClienteAtividadeTipo, ClienteJornada, ClienteJornadaEtapa, ClienteUnidade } from "@/src/types/cliente";
+import type { ClienteAtividadeTipo, ClienteJornada, ClienteJornadaEtapa, ClienteUnidade, ClienteVisita } from "@/src/types/cliente";
 
 type Tom = "cliente" | "brmed" | "marcada" | "previsto" | "feito" | "bloqueado" | "vazio";
 type Celula = { tom: Tom; texto?: string };
@@ -44,6 +44,17 @@ function Trecho({ celula, posicao }: { celula: Celula; posicao: "inicio" | "meio
 
 const previsto = (iso: string | null | undefined) => (iso ? `Previsto ${formatDiaMes(iso)}` : undefined);
 
+// Coluna Visitas: segue a visita em aberto (só há uma por vez); com mais de uma, conta as feitas.
+function celulaVisitas(visitas: ClienteVisita[], comCliente: boolean): Celula {
+  const aberta = visitas.find((visita) => visita.status !== "realizada");
+  const realizadas = visitas.filter((visita) => visita.status === "realizada");
+  const contador = visitas.length > 1 ? ` · ${realizadas.length}/${visitas.length}` : "";
+  if (comCliente || aberta?.status === "aguardando_cliente") return { tom: "cliente", texto: `Agendar${contador}` };
+  if (aberta?.status === "marcada") return { tom: "marcada", texto: `${previsto(aberta.data) ?? "Marcada"}${contador}` };
+  if (aberta) return { tom: "brmed", texto: `A agendar${contador}` };
+  return { tom: "feito", texto: `${formatDiaMes(realizadas.at(-1)?.data ?? null) ?? "Feita"}${contador}` };
+}
+
 // Um trecho por etapa, na cor de quem está com ela. É o que mostra, por exemplo, quórum
 // batido com a visita ainda sem data: a pendência continua do lado do cliente.
 function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
@@ -65,7 +76,9 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
   const quorum = unidade.pesquisaEmColeta?.quorum ?? null;
 
   const celVisita: Celula = (() => {
-    if (!visita) return { tom: "vazio", texto: "Sem visita" };
+    if (jornada.visitas?.length) return celulaVisitas(jornada.visitas, pendente("visita"));
+    // Sem visita contratada não há o que esperar: a etapa já conta como resolvida.
+    if (!visita) return { tom: "feito", texto: "Sem visita" };
     if (pendente("visita")) return { tom: "cliente", texto: "Agendar" };
     if (visita.status === "concluida")
       return {
@@ -367,7 +380,7 @@ export function ClienteMatrizTrilhas({
             <div className={cn("grid border-b border-border px-5 py-3 font-display text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:px-6", COLUNAS)}>
               <span>Unidade</span>
               <span className={cn(ETAPAS, "text-center")}>
-                {["Início", "Visita técnica", "Questionário", "Elaboração", "Apresentação"].map((coluna) => (
+                {["Início", "Visitas", "Questionário", "Elaboração", "Apresentação"].map((coluna) => (
                   <span key={coluna}>{coluna}</span>
                 ))}
               </span>

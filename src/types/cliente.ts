@@ -86,6 +86,19 @@ export type ClienteJornadaEtapa = {
   fim: string | null;
 };
 
+// Uma visita técnica da demanda. A segurança pode pedir outras depois da primeira (após o
+// questionário, entre a elaboração e a apresentação...): só uma fica em aberto por vez.
+export type ClienteVisitaStatus = "a_agendar" | "aguardando_cliente" | "marcada" | "realizada";
+
+export type ClienteVisita = {
+  numero: number;
+  status: ClienteVisitaStatus;
+  // Data confirmada (marcada ou realizada).
+  data: string | null;
+  // Datas sugeridas pela BR MED enquanto o cliente escolhe.
+  opcoes: string[];
+};
+
 export type ClienteJornada = {
   situacao: ClienteSituacao;
   // Atividade principal do cliente em aberto (a primeira de `atividades`). Tem precedência
@@ -98,6 +111,8 @@ export type ClienteJornada = {
   entrega: ClienteEntrega;
   etapas: ClienteJornadaEtapa[];
   visitaEm: string | null;
+  // Opcional enquanto houver projeção antiga na Jornada (sem a lista de visitas).
+  visitas?: ClienteVisita[];
   apresentacaoEm: string | null;
   quorumEm: string | null;
   // Quando o questionário sai, enquanto está agendado: a data que o suporte aprovou (ou a sugerida
