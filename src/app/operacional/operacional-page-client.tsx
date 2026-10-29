@@ -8,10 +8,9 @@ import { ExternalLink, RefreshCw } from "lucide-react";
 
 import { LogoutButton } from "@/src/components/auth/logout-button";
 import { CampoBusca } from "@/src/components/cliente/cliente-busca";
-import { ClienteEscolherData } from "@/src/components/cliente/cliente-escolher-data";
 import { ClienteMatrizTrilhas, type MatrizGrupo } from "@/src/components/cliente/cliente-matriz-trilhas";
-import { ClienteUnidadeDetalhe } from "@/src/components/cliente/cliente-unidade-detalhe";
 import { OperacionalSolicitacoes } from "@/src/components/operacional/operacional-solicitacoes";
+import { OperacionalUnidade } from "@/src/components/operacional/operacional-unidade";
 import { Card, CardContent } from "@/src/components/ui/card";
 import { normalizeText } from "@/src/core/utils/normalize";
 import { ultimoGrupo, urlVisaoCliente } from "@/src/lib/ultimo-grupo";
@@ -86,7 +85,7 @@ function ListSkeleton() {
 }
 
 // A home do cliente, para todos os grupos e empresas de uma vez: as solicitações por grupo em cima
-// e a matriz etapa por etapa agrupada por grupo. Abrir uma unidade mostra o mesmo detalhe do cliente.
+// e a matriz etapa por etapa agrupada por grupo. Abrir uma unidade mostra as visitas e as ações da ST.
 export default function OperacionalPageClient({ usuario }: { usuario?: string }) {
   const [grupos, setGrupos] = useState<OperacionalGrupo[]>([]);
   const [carregandoGrupos, setCarregandoGrupos] = useState(true);
@@ -96,8 +95,8 @@ export default function OperacionalPageClient({ usuario }: { usuario?: string })
   const [carregandoSolicitacoes, setCarregandoSolicitacoes] = useState(true);
   const [erroSolicitacoes, setErroSolicitacoes] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
-  const [aberta, setAberta] = useState<{ unidade: ClienteUnidade; grupo: string } | null>(null);
-  const [escolhendo, setEscolhendo] = useState<{ unidade: ClienteUnidade; tipo: "visita" | "apresentacao" } | null>(null);
+  // Só o id: a unidade aberta sai sempre dos grupos recarregados, então o painel reflete cada ação.
+  const [abertaId, setAbertaId] = useState<string | null>(null);
   const termo = normalizeText(useDeferredValue(busca));
 
   const carregarGrupos = useCallback(async () => {
@@ -168,15 +167,15 @@ export default function OperacionalPageClient({ usuario }: { usuario?: string })
     [solicitacoes, termo],
   );
 
-  const abrir = useCallback(
-    (unidade: ClienteUnidade) => {
-      const grupo = grupos.find((item) => item.unidades.some((outra) => outra.id === unidade.id));
-      setAberta({ unidade, grupo: grupo?.nome ?? "" });
-    },
-    [grupos],
-  );
-  const fecharDetalhe = useCallback(() => setAberta(null), []);
-  const fecharEscolha = useCallback(() => setEscolhendo(null), []);
+  const abrir = useCallback((unidade: ClienteUnidade) => setAbertaId(unidade.id), []);
+  const fecharDetalhe = useCallback(() => setAbertaId(null), []);
+  const aberta = useMemo(() => {
+    for (const grupo of grupos) {
+      const unidade = grupo.unidades.find((item) => item.id === abertaId);
+      if (unidade) return { unidade, grupo };
+    }
+    return null;
+  }, [grupos, abertaId]);
   const carregando = carregandoGrupos || carregandoSolicitacoes;
 
   return (
@@ -229,13 +228,14 @@ export default function OperacionalPageClient({ usuario }: { usuario?: string })
         </div>
       </div>
 
-      <ClienteUnidadeDetalhe
+      <OperacionalUnidade
         unidade={aberta?.unidade ?? null}
-        grupo={aberta?.grupo ?? ""}
-        onEscolherData={(unidade, tipo) => setEscolhendo({ unidade, tipo })}
+        grupo={aberta?.grupo.nome ?? ""}
+        grupoId={aberta?.grupo.id ?? ""}
         onClose={fecharDetalhe}
+        // A Jornada remonta a home do grupo logo depois do evento (relay e worker); espera ela antes de recarregar.
+        onAlterada={() => window.setTimeout(carregarGrupos, 1500)}
       />
-      <ClienteEscolherData unidade={escolhendo?.unidade ?? null} tipo={escolhendo?.tipo ?? "visita"} onClose={fecharEscolha} />
     </main>
   );
 }

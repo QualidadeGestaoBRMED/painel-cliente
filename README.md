@@ -13,7 +13,7 @@ são feitas no servidor, com as chaves fora do navegador.
 | Home, matriz de etapas, pendências, detalhe da unidade | **Jornada** (`painel-nr01-cliente-back`): `GET /v1/groups/{id}/dashboard`, que já devolve o `ClientePainel` pronto | `src/lib/jornada-api.ts`, `src/app/api/painel/route.ts` |
 | Aba Participantes, lembrar participantes | **Jornada**: `/v1/campaigns/{id}/participants` e `/reminders` (a Jornada repassa ao COPSOQ) | `src/core/repositories/*-remote.repository.ts`, `src/app/api/participantes/**` |
 | Solicitar avaliação | lista de unidades vem do painel da Jornada; o envio ainda não grava | `src/app/solicitar` |
-| Painel operacional (`/operacional`) | **Jornada**: `GET /v1/staff/overview` (todos os grupos, com as unidades da home de cada cliente, na mesma matriz do cliente agrupada por grupo) e a fila `/v1/staff/requests`, também agrupada por grupo (aprovar/recusar) | `src/app/operacional`, `src/components/operacional`, `src/app/api/operacional/**` |
+| Painel operacional (`/operacional`) | **Jornada**: `GET /v1/staff/overview` (todos os grupos, com as unidades da home de cada cliente, na mesma matriz do cliente agrupada por grupo) e a fila `/v1/staff/requests`, também agrupada por grupo (aprovar/recusar); abrir uma unidade mostra as visitas da demanda para a ST sugerir datas, marcar como realizada e adicionar outra visita | `src/app/operacional`, `src/components/operacional`, `src/app/api/operacional/**` |
 
 Não há Pipefy nem banco neste projeto. A trilha de alterações em participantes, que no
 painel interno ia para o Neon, por enquanto vai só para o log do servidor
