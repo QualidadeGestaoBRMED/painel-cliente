@@ -78,9 +78,9 @@ const config: Config = {
         },
         // Trecho da barra que depende do cliente: um halo suave que cresce e some.
         "pulso-cliente": {
-          "0%": { boxShadow: "0 0 0 0 rgba(0, 175, 170, 0.45)" },
-          "70%": { boxShadow: "0 0 0 7px rgba(0, 175, 170, 0)" },
-          "100%": { boxShadow: "0 0 0 0 rgba(0, 175, 170, 0)" },
+          "0%": { boxShadow: "0 0 0 0 rgba(204, 133, 30, 0.45)" },
+          "70%": { boxShadow: "0 0 0 7px rgba(204, 133, 30, 0)" },
+          "100%": { boxShadow: "0 0 0 0 rgba(204, 133, 30, 0)" },
         },
         "modal-pop": {
           "0%": { opacity: "0", transform: "scale(0.7) translateY(16px)" },

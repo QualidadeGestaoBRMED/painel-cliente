@@ -15,7 +15,7 @@ export const FASES: Array<{ id: Exclude<OperacionalFase, "concluida">; label: st
 export const COR_FASE: Record<QuemFase, { ponto: string; selo: string }> = {
   brmed: { ponto: "bg-[#007891]", selo: "bg-[#007891]/10 text-[#00627A]" },
   psicologia: { ponto: "bg-[#6B5CA5]", selo: "bg-[#6B5CA5]/12 text-[#54468A]" },
-  cliente: { ponto: "bg-[#00AFAA]", selo: "bg-[#00AFAA]/15 text-[#00726E]" },
+  cliente: { ponto: "bg-[#CC851E]", selo: "bg-[#CC851E]/15 text-[#A05E1E]" },
 };
 
 export const QUESTIONARIO_LABEL: Record<OperacionalQuestionario, string> = {

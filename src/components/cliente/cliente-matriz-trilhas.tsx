@@ -12,10 +12,10 @@ import type { ClienteAtividadeTipo, ClienteJornada, ClienteJornadaEtapa, Cliente
 type Tom = "cliente" | "brmed" | "marcada" | "previsto" | "feito" | "bloqueado" | "vazio";
 type Celula = { tom: Tom; texto?: string };
 
-// Paleta da marca: concluída em #007891, com o cliente em #00AFAA (pulsando, como o nó de agora
+// Paleta da marca: concluída em #007891, com o cliente no amarelo #CC851E (pulsando, como o nó de agora
 // em "Onde está sua AEP"), com a BR MED em #9BD5E1, data marcada com contorno #7EBFCC.
 const TOM_TRECHO: Record<Tom, string> = {
-  cliente: "relative z-[1] bg-[#00AFAA] text-white animate-pulso-cliente motion-reduce:animate-none",
+  cliente: "relative z-[1] bg-[#CC851E] text-white animate-pulso-cliente motion-reduce:animate-none",
   brmed: "bg-[#9BD5E1] text-[#193B4F]",
   marcada: "bg-card text-[#007891] shadow-[inset_0_0_0_1.5px_#7EBFCC]",
   previsto: "bg-[#F3F3F3] text-[#767A7B]",
@@ -205,7 +205,7 @@ function LinhaUnidade({ unidade, onOpen }: { unidade: ClienteUnidade; onOpen: (u
 }
 
 const LEGENDA = [
-  [COM_CLIENTE, "bg-[#00AFAA]"],
+  [COM_CLIENTE, "bg-[#CC851E]"],
   ["Com a BR MED", "bg-[#9BD5E1]"],
   ["Data marcada", "bg-card shadow-[inset_0_0_0_1.5px_#7EBFCC]"],
   ["Concluída", "bg-[#007891]"],

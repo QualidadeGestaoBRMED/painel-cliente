@@ -18,7 +18,7 @@ import type { ClienteAgendamento, ClienteUnidade, ClienteVisitaStatus } from "@/
 
 const STATUS: Record<ClienteVisitaStatus, { label: string; cor: string }> = {
   a_agendar: { label: "Sem datas", cor: "bg-[#9BD5E1] text-[#193B4F]" },
-  aguardando_cliente: { label: "Cliente escolhendo", cor: "bg-[#00AFAA] text-white" },
+  aguardando_cliente: { label: "Cliente escolhendo", cor: "bg-[#CC851E] text-white" },
   marcada: { label: "Marcada", cor: "bg-card text-[#007891] shadow-[inset_0_0_0_1.5px_#7EBFCC]" },
   realizada: { label: "Realizada", cor: "bg-[#007891] text-white" },
 };
@@ -229,7 +229,7 @@ function TemVisita({ url, decidindo, onSemVisita, onFeito }: { url: string; deci
 type Tom = "agir" | "cliente" | "feito" | "espera";
 const TOM: Record<Tom, string> = {
   agir: "bg-[#007891] text-white",
-  cliente: "bg-[#00AFAA] text-white",
+  cliente: "bg-[#CC851E] text-white",
   feito: "bg-[#007891]/10 text-[#00627A]",
   espera: "bg-muted text-muted-foreground",
 };
