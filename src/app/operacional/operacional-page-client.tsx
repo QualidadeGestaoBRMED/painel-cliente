@@ -2,11 +2,8 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 
-import Link from "next/link";
+import { Archive, CheckCircle2, Columns3, Inbox, RefreshCw, Users, XCircle } from "lucide-react";
 
-import { Archive, CheckCircle2, Inbox, RefreshCw } from "lucide-react";
-
-import { LogoutButton } from "@/src/components/auth/logout-button";
 import { faseDe } from "@/src/components/operacional/fases";
 import { FILTROS_VAZIOS, OperacionalFiltros, filtrarUnidades, grupoNoFiltro, type Filtros } from "@/src/components/operacional/operacional-filtros";
 import { OperacionalKanban, type KanbanItem } from "@/src/components/operacional/operacional-kanban";
@@ -18,6 +15,7 @@ import {
   ReenvioLoteModal,
 } from "@/src/components/operacional/operacional-acoes";
 import { NovaSolicitacao } from "@/src/components/operacional/operacional-nova-solicitacao";
+import { OperacionalShell, type GrupoMenu } from "@/src/components/operacional/operacional-shell";
 import { OperacionalSolicitacoes } from "@/src/components/operacional/operacional-solicitacoes";
 import { OperacionalUnidade } from "@/src/components/operacional/operacional-unidade";
 import { Card, CardContent } from "@/src/components/ui/card";
@@ -36,38 +34,6 @@ async function fetchJson<T>(url: string): Promise<T> {
   };
   if (!response.ok) throw new Error(payload.error ?? payload.detail ?? `Falha ao carregar (${response.status}).`);
   return payload;
-}
-
-// Troca para a visão do cliente no último grupo aberto (ou na escolha de grupo, se nenhum).
-function SeletorVisao() {
-  const [destino, setDestino] = useState("/?visao=cliente");
-  useEffect(() => setDestino(urlVisaoCliente(ultimoGrupo())), []);
-  const base = "inline-flex h-7 items-center rounded px-3 text-xs font-semibold transition-colors";
-  return (
-    <nav aria-label="Visão" className="ml-2 inline-flex rounded-md bg-white/10 p-0.5">
-      <span aria-current="page" className={cn(base, "bg-white text-[#273b4b]")}>
-        Operacional
-      </span>
-      <Link href={destino} className={cn(base, "text-white/85 hover:bg-white/15 hover:text-white")}>
-        Cliente
-      </Link>
-    </nav>
-  );
-}
-
-function OperacionalTopbar({ usuario }: { usuario?: string }) {
-  return (
-    <header className="sticky top-0 z-40 flex h-14 items-center gap-4 bg-[#273b4b] px-4 text-white shadow-[0_1px_0_rgba(0,0,0,0.2)] sm:px-5">
-      <img src="/marca-br-med-branco.png" alt="BR MED Saúde Corporativa" width={220} height={41} className="h-[1.375rem] w-auto" />
-      <span className="hidden h-6 w-px bg-white/35 sm:block" aria-hidden="true" />
-      <span className="hidden text-[0.8125rem] font-semibold sm:inline">Operacional NR-01</span>
-      <SeletorVisao />
-      <div className="ml-auto flex items-center gap-3.5">
-        {usuario ? <span className="hidden text-[0.8125rem] opacity-90 md:inline">{usuario}</span> : null}
-        <LogoutButton variant="topo" />
-      </div>
-    </header>
-  );
 }
 
 function ListSkeleton() {
@@ -123,6 +89,9 @@ export default function OperacionalPageClient({
   const [solicitacaoFoco, setSolicitacaoFoco] = useState<string | null>(solicitacaoInicial ?? null);
   const [procurando, setProcurando] = useState(Boolean(solicitacaoInicial));
   const [aviso, setAviso] = useState<string | null>(null);
+  // Visão do cliente no último grupo aberto (ou na escolha de grupo, se nenhum); só existe no navegador.
+  const [visaoCliente, setVisaoCliente] = useState("/?visao=cliente");
+  useEffect(() => setVisaoCliente(urlVisaoCliente(ultimoGrupo())), []);
 
   const carregarGrupos = useCallback(async () => {
     setCarregandoGrupos(true);
@@ -262,117 +231,129 @@ export default function OperacionalPageClient({
     );
   };
 
+  const fecharGavetas = () => {
+    setFilaAberta(false);
+    setConcluidasAbertas(false);
+    setArquivadasAbertas(false);
+  };
+
+  const menu: GrupoMenu[] = [
+    {
+      titulo: "Menu principal",
+      itens: [
+        { rotulo: "Kanban", icone: Columns3, ativo: !filaAberta && !concluidasAbertas && !arquivadasAbertas, onClick: fecharGavetas },
+        {
+          rotulo: "Solicitações",
+          icone: Inbox,
+          contador: aguardando,
+          ativo: filaAberta && status !== "rejected",
+          onClick: () => {
+            if (status === "rejected") setStatus("sent");
+            setFilaAberta(true);
+          },
+        },
+        // Atalho para a aba Recusadas da fila: as solicitações que a BR MED não aceitou.
+        {
+          rotulo: "Recusadas",
+          icone: XCircle,
+          ativo: filaAberta && status === "rejected",
+          onClick: () => {
+            setStatus("rejected");
+            setFilaAberta(true);
+          },
+        },
+        {
+          rotulo: "Concluídas",
+          icone: CheckCircle2,
+          contador: concluidas.length,
+          ativo: concluidasAbertas,
+          onClick: () => setConcluidasAbertas(true),
+        },
+        { rotulo: "Arquivadas", icone: Archive, contador: arquivadas ?? 0, ativo: arquivadasAbertas, onClick: () => setArquivadasAbertas(true) },
+      ],
+    },
+    { titulo: "Visões", itens: [{ rotulo: "Visão do cliente", icone: Users, href: visaoCliente }] },
+  ];
+
   return (
-    <main className="min-h-screen bg-background">
-      <OperacionalTopbar usuario={usuario} />
-      <div className="container py-6 sm:py-8">
-        <div className="mx-auto flex w-full max-w-[87.5rem] flex-col gap-5">
-          <div className="mb-1 mt-1 flex flex-wrap items-end justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="font-display text-xl font-semibold leading-tight tracking-tight sm:text-[1.625rem]">Gestor de Riscos Psicossociais</h1>
-              <p className="mt-1 text-[0.9375rem] font-medium text-muted-foreground">Operacional · todos os grupos e empresas</p>
+    <>
+      <OperacionalShell grupos={menu} usuario={usuario} titulo="Kanban" icone={Columns3}>
+        <div className="px-4 pb-10 pt-6 sm:px-[34px] sm:pt-[30px]">
+          <div className="mx-auto flex w-full max-w-[110rem] flex-col gap-5">
+            <div className="flex flex-wrap items-end justify-between gap-5">
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold tracking-[0.15em] text-[#767A7B]">OPERACIONAL NR-01</div>
+                <h2 className="mt-[7px] text-[26px] font-semibold tracking-[-0.01em] text-[#193B4F] sm:text-[30px]">
+                  Gestor de Riscos Psicossociais
+                </h2>
+                <div className="mt-[7px] text-sm text-[#767A7B]">Todos os grupos e empresas</div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <NovaSolicitacao />
+                <button
+                  type="button"
+                  onClick={recarregar}
+                  disabled={carregando}
+                  className="flex items-center gap-2 rounded-[10px] bg-[#193B4F] px-4 py-2.5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#007891] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <RefreshCw className={cn("h-4 w-4", carregando && "animate-spin")} />
+                  Atualizar
+                </button>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <NovaSolicitacao />
-              <button
-                type="button"
-                onClick={() => setFilaAberta(true)}
-                className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-card px-4 text-sm font-semibold transition-colors hover:bg-muted"
-              >
-                <Inbox className="h-4 w-4" />
-                Solicitações
-                {aguardando > 0 ? (
-                  <span
-                    className="rounded-full bg-[#00AFAA]/15 px-1.5 text-xs tabular-nums text-[#00807C]"
-                    title={`${aguardando} aguardando decisão`}
-                  >
-                    {aguardando}
-                  </span>
-                ) : null}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConcluidasAbertas(true)}
-                className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-card px-4 text-sm font-semibold transition-colors hover:bg-muted"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                Concluídas
-                {concluidas.length ? (
-                  <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{concluidas.length}</span>
-                ) : null}
-              </button>
-              <button
-                type="button"
-                onClick={() => setArquivadasAbertas(true)}
-                className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-card px-4 text-sm font-semibold transition-colors hover:bg-muted"
-              >
-                <Archive className="h-4 w-4" />
-                Arquivadas
-                {arquivadas ? <span className="rounded-full bg-muted px-1.5 text-xs tabular-nums text-muted-foreground">{arquivadas}</span> : null}
-              </button>
-              <button
-                type="button"
-                onClick={recarregar}
-                disabled={carregando}
-                className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-card px-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted disabled:opacity-60"
-              >
-                <RefreshCw className={cn("h-4 w-4", carregando && "animate-spin")} />
-                Atualizar
-              </button>
-            </div>
-          </div>
 
-          {aviso ? (
-            <div
-              role="status"
-              className="flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-            >
-              <span className="flex-1">{aviso}</span>
-              <button type="button" onClick={() => setAviso(null)} className="text-xs font-semibold hover:underline">
-                Fechar
-              </button>
-            </div>
-          ) : null}
+            {aviso ? (
+              <div
+                role="status"
+                className="flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+              >
+                <span className="flex-1">{aviso}</span>
+                <button type="button" onClick={() => setAviso(null)} className="text-xs font-semibold hover:underline">
+                  Fechar
+                </button>
+              </div>
+            ) : null}
 
-          <OperacionalSolicitacoes
-            aberta={filaAberta}
-            onClose={() => {
-              setFilaAberta(false);
-              setSolicitacaoFoco(null);
-            }}
-            solicitacoes={solicitacoesBuscadas}
-            status={status}
-            onStatus={setStatus}
-            carregando={carregandoSolicitacoes || procurando}
-            erro={erroSolicitacoes}
-            onDecidida={recarregar}
-            destaque={solicitacaoFoco}
-            onDestacar={setSolicitacaoFoco}
-            onVerDemanda={(id) => {
-              setFilaAberta(false);
-              setSolicitacaoFoco(null);
-              setAlvo(id);
-            }}
-          />
-
-          {erroGrupos ? (
-            <Card>
-              <CardContent className="py-10 text-center">
-                <p className="text-sm font-semibold">Não foi possível carregar as avaliações.</p>
-                <p className="mt-1 text-xs text-muted-foreground">{erroGrupos}</p>
-              </CardContent>
-            </Card>
-          ) : carregandoGrupos && grupos.length === 0 ? (
-            <ListSkeleton />
-          ) : (
-            <OperacionalKanban
-              itens={recorte}
-              filtros={<OperacionalFiltros filtros={filtros} onChange={setFiltros} grupos={grupos} />}
-              onOpen={abrir}
+            <OperacionalSolicitacoes
+              aberta={filaAberta}
+              onClose={() => {
+                setFilaAberta(false);
+                setSolicitacaoFoco(null);
+              }}
+              solicitacoes={solicitacoesBuscadas}
+              status={status}
+              onStatus={setStatus}
+              carregando={carregandoSolicitacoes || procurando}
+              erro={erroSolicitacoes}
+              onDecidida={recarregar}
+              destaque={solicitacaoFoco}
+              onDestacar={setSolicitacaoFoco}
+              onVerDemanda={(id) => {
+                setFilaAberta(false);
+                setSolicitacaoFoco(null);
+                setAlvo(id);
+              }}
             />
-          )}
+
+            {erroGrupos ? (
+              <Card>
+                <CardContent className="py-10 text-center">
+                  <p className="text-sm font-semibold">Não foi possível carregar as avaliações.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{erroGrupos}</p>
+                </CardContent>
+              </Card>
+            ) : carregandoGrupos && grupos.length === 0 ? (
+              <ListSkeleton />
+            ) : (
+              <OperacionalKanban
+                itens={recorte}
+                filtros={<OperacionalFiltros filtros={filtros} onChange={setFiltros} grupos={grupos} />}
+                onOpen={abrir}
+              />
+            )}
+          </div>
         </div>
-      </div>
+      </OperacionalShell>
 
       {/* Antes dos modais de ação: o reenvio e o arquivamento abrem por cima do card. */}
       <OperacionalUnidade
@@ -405,6 +386,6 @@ export default function OperacionalPageClient({
         onClose={() => setArquivadasAbertas(false)}
         onAlterada={() => window.setTimeout(carregarGrupos, 1500)}
       />
-    </main>
+    </>
   );
 }
