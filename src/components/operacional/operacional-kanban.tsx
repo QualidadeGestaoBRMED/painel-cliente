@@ -6,7 +6,7 @@ import type { ClienteUnidade, OperacionalFase } from "@/src/types/cliente";
 
 export type KanbanItem = { unidade: ClienteUnidade; grupo: { id: string; nome: string } };
 
-// Selo da fase, para a linha da matriz e para o detalhe. Em elaboração diz o que a ST escreve.
+// Selo da fase, no topo do card. Em elaboração diz o que a ST escreve.
 export function SeloFase({ fase, elaboracao }: { fase: OperacionalFase; elaboracao?: "relatorio_visita" | "aep" | null }) {
   const meta = FASES.find((item) => item.id === fase);
   if (!meta) return null;

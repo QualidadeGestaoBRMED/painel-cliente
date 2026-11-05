@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Archive, ArchiveRestore, CalendarDays, EllipsisVertical, Link2, Loader2, Send, Users, X } from "lucide-react";
+import { Archive, ArchiveRestore, EllipsisVertical, Link2, Loader2, Send, Users, X } from "lucide-react";
 
 import Link from "next/link";
 
@@ -68,19 +68,16 @@ function Modal({ titulo, subtitulo, onClose, children }: { titulo: string; subti
 
 type Acao = "reenvio" | "arquivar";
 
-// Menu ⋮ da linha da matriz no operacional: os mesmos itens e o mesmo desenho do menu da pesquisa no
-// painel COPSOQ, mais as agendas e o arquivamento. Fica em posição fixa, calculada a partir do botão,
-// porque a tabela tem rolagem própria e cortaria um menu posicionado dentro dela.
+// Menu ⋮ do card da demanda: os mesmos itens e o mesmo desenho do menu da pesquisa no painel COPSOQ,
+// mais o link e o arquivamento. Fica em posição fixa, calculada a partir do botão, para o card (que
+// tem rolagem própria) não cortar o menu.
 export function MenuAcoesUnidade({
   unidade,
   participantesHref,
-  onAgendas,
   onAcao,
 }: {
   unidade: ClienteUnidade;
   participantesHref: string;
-  // Sem ele (no card aberto, que já mostra as agendas) o item some.
-  onAgendas?: () => void;
   onAcao: (acao: Acao) => void;
 }) {
   const [posicao, setPosicao] = useState<{ top: number; right: number } | null>(null);
@@ -152,20 +149,6 @@ export function MenuAcoesUnidade({
               <Users className="h-3.5 w-3.5 text-primary" />
               Participantes
             </Link>
-            {onAgendas ? (
-              <button
-                type="button"
-                role="menuitem"
-                className={item}
-                onClick={() => {
-                  fechar();
-                  onAgendas();
-                }}
-              >
-                <CalendarDays className="h-3.5 w-3.5 text-primary" />
-                Agendas
-              </button>
-            ) : null}
             <button
               type="button"
               role="menuitem"
@@ -275,7 +258,7 @@ export function ReenvioLoteModal({ unidade, grupo, onClose }: { unidade: Cliente
   );
 }
 
-// Arquivar tira a demanda da home do cliente e da matriz. Dois passos: o motivo (interno), depois a
+// Arquivar tira a demanda da home do cliente e do kanban. Dois passos: o motivo (interno), depois a
 // confirmação, para ninguém arquivar sem querer.
 export function ArquivarModal({
   unidade,
@@ -319,7 +302,7 @@ export function ArquivarModal({
             <>
               <p className="font-display text-base font-semibold">Tem certeza que deseja arquivar esta demanda?</p>
               <p className="text-muted-foreground">
-                {unidade.nome} sai da home do cliente e da matriz. Se o questionário ainda não saiu, ele fica parado. Dá para desarquivar depois.
+                {unidade.nome} sai da home do cliente e do kanban. Se o questionário ainda não saiu, ele fica parado. Dá para desarquivar depois.
               </p>
               <p className="rounded-md bg-muted px-3 py-2">
                 <span className="font-medium">Motivo:</span> {motivo.trim()}
@@ -328,7 +311,7 @@ export function ArquivarModal({
           ) : (
             <>
               <p className="text-muted-foreground">
-                A demanda sai da home do cliente e da matriz. Se o questionário ainda não saiu, ele fica parado. Dá para desarquivar depois.
+                A demanda sai da home do cliente e do kanban. Se o questionário ainda não saiu, ele fica parado. Dá para desarquivar depois.
               </p>
               <label className="block space-y-1.5">
                 <span className="font-medium">Motivo</span>
@@ -458,7 +441,7 @@ export function ArquivadasGaveta({ aberta, onClose, onAlterada }: { aberta: bool
   );
 }
 
-// Demandas entregues: saem da matriz e do kanban e ficam aqui, com a data da entrega.
+// Demandas entregues: saem do kanban e ficam aqui, com a data da entrega.
 export function ConcluidasGaveta({
   aberta,
   onClose,

@@ -7,16 +7,8 @@ import Link from "next/link";
 import { Archive, CheckCircle2, Inbox, RefreshCw } from "lucide-react";
 
 import { LogoutButton } from "@/src/components/auth/logout-button";
-import { ClienteMatrizTrilhas, type MatrizGrupo } from "@/src/components/cliente/cliente-matriz-trilhas";
 import { faseDe } from "@/src/components/operacional/fases";
-import {
-  FILTROS_VAZIOS,
-  FaixaFases,
-  OperacionalFiltros,
-  filtrarUnidades,
-  type Filtros,
-  type Visao,
-} from "@/src/components/operacional/operacional-filtros";
+import { FILTROS_VAZIOS, OperacionalFiltros, filtrarUnidades, grupoNoFiltro, type Filtros } from "@/src/components/operacional/operacional-filtros";
 import { OperacionalKanban, type KanbanItem } from "@/src/components/operacional/operacional-kanban";
 import {
   ArquivadasGaveta,
@@ -92,8 +84,8 @@ function ListSkeleton() {
   );
 }
 
-// A home do cliente, para todos os grupos e empresas de uma vez: as solicitações por grupo em cima
-// e a matriz etapa por etapa agrupada por grupo. Abrir uma unidade mostra as visitas e as ações da ST.
+// Painel da ST: todas as demandas de AEP num kanban, uma coluna por fase. Abrir uma demanda mostra o
+// card dela (agendas, anexos, histórico e onde está).
 const ORDEM_STATUS: OperacionalSolicitacaoStatus[] = ["sent", "accepted", "rejected"];
 
 export default function OperacionalPageClient({
@@ -116,28 +108,11 @@ export default function OperacionalPageClient({
   const [carregandoSolicitacoes, setCarregandoSolicitacoes] = useState(true);
   const [erroSolicitacoes, setErroSolicitacoes] = useState<string | null>(null);
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
-  const [visao, setVisao] = useState<Visao>("matriz");
   const [concluidasAbertas, setConcluidasAbertas] = useState(false);
-  // A visualização escolhida fica para a próxima visita (só neste navegador).
-  useEffect(() => {
-    try {
-      if (localStorage.getItem("operacional-visao") === "kanban") setVisao("kanban");
-    } catch {
-      // sem armazenamento: começa na matriz
-    }
-  }, []);
-  const trocarVisao = useCallback((proxima: Visao) => {
-    setVisao(proxima);
-    try {
-      localStorage.setItem("operacional-visao", proxima);
-    } catch {
-      // sem armazenamento: vale só nesta visita
-    }
-  }, []);
   const [filaAberta, setFilaAberta] = useState(filaInicial);
   const [arquivadasAbertas, setArquivadasAbertas] = useState(false);
   const [arquivadas, setArquivadas] = useState<number | null>(null);
-  // Ação escolhida no menu ⋮ de uma linha da matriz.
+  // Ação escolhida no menu ⋮ do card.
   const [acao, setAcao] = useState<{ tipo: "reenvio" | "arquivar"; unidade: ClienteUnidade; grupo: string } | null>(null);
   // Só o id: a unidade aberta sai sempre dos grupos recarregados, então o painel reflete cada ação.
   const [abertaId, setAbertaId] = useState<string | null>(null);
@@ -153,7 +128,7 @@ export default function OperacionalPageClient({
     setCarregandoGrupos(true);
     try {
       const dados = await fetchJson<OperacionalGrupo[]>("/api/operacional/visao-geral");
-      // Jornada antiga devolvia linhas resumidas, sem `jornada`; a matriz quebraria com elas.
+      // Jornada antiga devolvia linhas resumidas, sem `jornada`; o kanban quebraria com elas.
       if (dados.some((grupo) => grupo.unidades.some((unidade) => !unidade.jornada))) {
         throw new Error("A Jornada respondeu num formato antigo: atualize o back (painel-nr01-cliente-back).");
       }
@@ -196,35 +171,15 @@ export default function OperacionalPageClient({
     carregarGrupos();
   }, [carregarSolicitacoes, carregarGrupos]);
 
-  // Os filtros valem para a página inteira. Na busca, grupo cujo nome bate traz todas as unidades
-  // dele; senão, só as unidades que batem. Grupo e busca também filtram a fila de solicitações.
-  const gruposDaMatriz = useMemo<MatrizGrupo[]>(
-    () =>
-      grupos
-        .filter((grupo) => filtros.grupo === "todos" || grupo.id === filtros.grupo)
-        .map((grupo) => ({
-          id: grupo.id,
-          nome: grupo.nome,
-          unidades: filtrarUnidades(grupo, filtros, termo),
-        }))
-        .filter((grupo) => grupo.unidades.length > 0),
-    [grupos, filtros, termo],
-  );
-  // Grupo, busca e entrega; a fase fica de fora (o kanban separa por ela e o filtro mostra as contagens).
+  // Os filtros valem para a página inteira: o kanban (as fases são as colunas) e a fila de
+  // solicitações. Concluídas ficam de fora, na lista própria.
   const recorte = useMemo<KanbanItem[]>(
     () =>
       grupos
-        .filter((grupo) => filtros.grupo === "todos" || grupo.id === filtros.grupo)
-        .flatMap((grupo) =>
-          filtrarUnidades(grupo, filtros, termo, { semFase: true }).map((unidade) => ({ unidade, grupo: { id: grupo.id, nome: grupo.nome } })),
-        ),
+        .filter((grupo) => grupoNoFiltro(grupo, filtros))
+        .flatMap((grupo) => filtrarUnidades(grupo, termo).map((unidade) => ({ unidade, grupo: { id: grupo.id, nome: grupo.nome } }))),
     [grupos, filtros, termo],
   );
-  const contagemFases = useMemo(() => {
-    const contagem: Record<string, number> = {};
-    for (const item of recorte) contagem[faseDe(item.unidade)] = (contagem[faseDe(item.unidade)] ?? 0) + 1;
-    return contagem;
-  }, [recorte]);
   const concluidas = useMemo<KanbanItem[]>(
     () =>
       grupos.flatMap((grupo) =>
@@ -234,20 +189,23 @@ export default function OperacionalPageClient({
       ),
     [grupos],
   );
-  const solicitacoesBuscadas = useMemo(
-    () =>
-      solicitacoes.filter(
-        (item) =>
-          (filtros.grupo === "todos" || item.brnet_group_id === filtros.grupo) &&
-          (!termo || normalizeText(`${item.group_name} ${item.unit_name} ${item.brnet_group_id}`).includes(termo)),
-      ),
-    [solicitacoes, filtros.grupo, termo],
-  );
+  // Solicitação de um grupo que ainda não tem demanda: o painel não sabe o tier nem o coordenador dele,
+  // então ela só aparece sem esses dois filtros.
+  const solicitacoesBuscadas = useMemo(() => {
+    const porId = new Map(grupos.map((grupo) => [grupo.id, grupo]));
+    return solicitacoes.filter((item) => {
+      const grupo = porId.get(item.brnet_group_id);
+      const noFiltro = grupo
+        ? grupoNoFiltro(grupo, filtros)
+        : (filtros.grupo === "todos" || item.brnet_group_id === filtros.grupo) && filtros.tier === "todos" && filtros.coordenador === "todos";
+      return noFiltro && (!termo || normalizeText(`${item.group_name} ${item.unit_name} ${item.brnet_group_id}`).includes(termo));
+    });
+  }, [solicitacoes, grupos, filtros, termo]);
   const aguardando = grupos.reduce((total, grupo) => total + grupo.solicitacoesAguardando, 0);
 
   const abrir = useCallback((unidade: ClienteUnidade) => setAbertaId(unidade.id), []);
   const fecharDetalhe = useCallback(() => setAbertaId(null), []);
-  // Link de uma demanda: abre o card dela, na matriz ou no kanban.
+  // Link de uma demanda: abre o card dela.
   useEffect(() => {
     if (!alvo || carregandoGrupos) return;
     const unidade = grupos.flatMap((grupo) => grupo.unidades).find((item) => item.id === alvo);
@@ -292,14 +250,13 @@ export default function OperacionalPageClient({
   }, [grupos, abertaId]);
   const carregando = carregandoGrupos || carregandoSolicitacoes;
 
-  // Menu ⋮ da demanda: na linha da matriz (com "Agendas", que abre a linha) e no card do kanban.
-  const menuDaDemanda = (unidade: ClienteUnidade, onAgendas?: () => void) => {
+  // Menu ⋮ da demanda, no topo do card aberto.
+  const menuDaDemanda = (unidade: ClienteUnidade) => {
     const grupo = grupos.find((g) => g.unidades.some((u) => u.id === unidade.id));
     return (
       <MenuAcoesUnidade
         unidade={unidade}
         participantesHref={`/?${new URLSearchParams({ grupo: grupo?.id ?? "", protocolo: unidade.id, aba: "participantes" })}`}
-        onAgendas={onAgendas}
         onAcao={(tipo) => setAcao({ tipo, unidade, grupo: grupo?.nome ?? "" })}
       />
     );
@@ -408,22 +365,11 @@ export default function OperacionalPageClient({
           ) : carregandoGrupos && grupos.length === 0 ? (
             <ListSkeleton />
           ) : (
-            (() => {
-              const filtrosBarra = <OperacionalFiltros filtros={filtros} onChange={setFiltros} grupos={grupos} visao={visao} onVisao={trocarVisao} />;
-              const acoes = (unidade: ClienteUnidade) => menuDaDemanda(unidade, () => abrir(unidade));
-              return visao === "kanban" ? (
-                <OperacionalKanban itens={recorte} filtros={filtrosBarra} onOpen={abrir} />
-              ) : (
-                <ClienteMatrizTrilhas
-                  grupos={gruposDaMatriz}
-                  visao="operacional"
-                  onOpen={abrir}
-                  busca={filtrosBarra}
-                  faixa={<FaixaFases valor={filtros.fase} onChange={(fase) => setFiltros({ ...filtros, fase })} contagem={contagemFases} />}
-                  acoes={acoes}
-                />
-              );
-            })()
+            <OperacionalKanban
+              itens={recorte}
+              filtros={<OperacionalFiltros filtros={filtros} onChange={setFiltros} grupos={grupos} />}
+              onOpen={abrir}
+            />
           )}
         </div>
       </div>

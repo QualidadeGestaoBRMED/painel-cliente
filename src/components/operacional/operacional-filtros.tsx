@@ -1,41 +1,52 @@
 "use client";
 
-import { Columns3, Rows3 } from "lucide-react";
-
 import { CampoBusca } from "@/src/components/cliente/cliente-busca";
-import { COR_FASE, FASES, faseDe } from "@/src/components/operacional/fases";
+import { faseDe } from "@/src/components/operacional/fases";
 import { normalizeText } from "@/src/core/utils/normalize";
 import { cn } from "@/src/lib/utils";
-import type { OperacionalFase } from "@/src/types/cliente";
 import type { OperacionalGrupo } from "@/src/types/operacional";
 
-// Filtros do painel operacional: uma linha só, a mesma para a matriz e para o kanban.
+// Filtros do kanban operacional, numa linha: busca, grupo, tier e coordenador de conta (as fases
+// são as colunas). Tier e coordenador vêm do BR NET, por grupo.
 export type Filtros = {
   grupo: string;
   busca: string;
-  fase: OperacionalFase | "todas";
+  tier: string;
+  coordenador: string;
 };
-
-export type Visao = "matriz" | "kanban";
 
 export const FILTROS_VAZIOS: Filtros = {
   grupo: "todos",
   busca: "",
-  fase: "todas",
+  tier: "todos",
+  coordenador: "todos",
 };
 
-// Concluídas saem da matriz e do kanban: ficam na lista Concluídas. `semFase` ignora o filtro de fase
-// (o kanban já separa por fase; as contagens do filtro também).
-export function filtrarUnidades(grupo: OperacionalGrupo, filtros: Filtros, termo: string, { semFase = false } = {}) {
+// Grupo sem tier ou sem coordenador no BR NET entra em "Sem tier" / "Sem coordenador".
+const SEM = "__sem__";
+const tierDe = (grupo: OperacionalGrupo) => grupo.tier || SEM;
+const coordenadorDe = (grupo: OperacionalGrupo) => grupo.coordenador?.nome || SEM;
+
+// O grupo passa pelos filtros de grupo, tier e coordenador (a busca é por unidade, em filtrarUnidades).
+export function grupoNoFiltro(grupo: OperacionalGrupo, filtros: Filtros) {
+  return (
+    (filtros.grupo === "todos" || grupo.id === filtros.grupo) &&
+    (filtros.tier === "todos" || tierDe(grupo) === filtros.tier) &&
+    (filtros.coordenador === "todos" || coordenadorDe(grupo) === filtros.coordenador)
+  );
+}
+
+// Opções de um filtro a partir dos grupos, em ordem alfabética, com "Sem …" no fim quando houver.
+function opcoesDe(grupos: OperacionalGrupo[], valorDe: (grupo: OperacionalGrupo) => string, todos: string, sem: string) {
+  const valores = [...new Set(grupos.map(valorDe))].sort((a, b) => (a === SEM ? 1 : b === SEM ? -1 : a.localeCompare(b, "pt-BR")));
+  return [{ id: "todos", label: todos }, ...valores.map((valor) => ({ id: valor, label: valor === SEM ? sem : valor }))];
+}
+
+// Concluídas saem do kanban: ficam na lista Concluídas. Na busca, grupo cujo nome bate traz todas
+// as unidades dele; senão, só as unidades que batem.
+export function filtrarUnidades(grupo: OperacionalGrupo, termo: string) {
   const grupoBate = !termo || normalizeText(grupo.nome).includes(termo) || grupo.id.includes(termo);
-  return grupo.unidades.filter((unidade) => {
-    const fase = faseDe(unidade);
-    return (
-      fase !== "concluida" &&
-      (grupoBate || normalizeText(unidade.nome).includes(termo)) &&
-      (semFase || filtros.fase === "todas" || fase === filtros.fase)
-    );
-  });
+  return grupo.unidades.filter((unidade) => faseDe(unidade) !== "concluida" && (grupoBate || normalizeText(unidade.nome).includes(termo)));
 }
 
 // Seletor compacto; com filtro aplicado fica na cor primária, para ver de relance o que está filtrado.
@@ -72,56 +83,22 @@ function Seletor<T extends string>({
   );
 }
 
-// Matriz ou kanban: o mesmo recorte, dois desenhos.
-function AlternarVisao({ visao, onVisao }: { visao: Visao; onVisao: (visao: Visao) => void }) {
-  const opcoes = [
-    { id: "matriz" as const, label: "Matriz", Icone: Rows3 },
-    { id: "kanban" as const, label: "Kanban", Icone: Columns3 },
-  ];
-  return (
-    <div className="inline-flex shrink-0 rounded-lg bg-muted p-1" role="group" aria-label="Visualização">
-      {opcoes.map(({ id, label, Icone }) => (
-        <button
-          key={id}
-          type="button"
-          aria-pressed={visao === id}
-          onClick={() => onVisao(id)}
-          title={label}
-          className={cn(
-            "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            visao === id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <Icone className="h-4 w-4" />
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// Linha de controles: visualização, busca e grupo. A fase fica na faixa de baixo (FaixaFases).
+// Linha de controles do kanban: busca e grupo.
 export function OperacionalFiltros({
   filtros,
   onChange,
   grupos,
-  visao,
-  onVisao,
 }: {
   filtros: Filtros;
   onChange: (filtros: Filtros) => void;
   grupos: OperacionalGrupo[];
-  visao: Visao;
-  onVisao: (visao: Visao) => void;
 }) {
   const mudar = <K extends keyof Filtros>(chave: K, valor: Filtros[K]) => onChange({ ...filtros, [chave]: valor });
-  const ativos = filtros.busca !== "" || filtros.grupo !== "todos";
+  const ativos = filtros.busca !== "" || filtros.grupo !== "todos" || filtros.tier !== "todos" || filtros.coordenador !== "todos";
   const ordenados = [...grupos].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
   return (
     <div className="flex min-w-0 flex-nowrap items-center gap-3" role="group" aria-label="Filtros">
-      <AlternarVisao visao={visao} onVisao={onVisao} />
-      <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
       <CampoBusca
         valor={filtros.busca}
         onChange={(valor) => mudar("busca", valor)}
@@ -135,51 +112,29 @@ export function OperacionalFiltros({
         opcoes={[{ id: "todos", label: "Todos os grupos" }, ...ordenados.map((grupo) => ({ id: grupo.id, label: grupo.nome }))]}
         onChange={(valor) => mudar("grupo", valor)}
       />
+      <Seletor
+        rotulo="Tier"
+        valor={filtros.tier}
+        padrao="todos"
+        opcoes={opcoesDe(grupos, tierDe, "Todos os tiers", "Sem tier")}
+        onChange={(valor) => mudar("tier", valor)}
+      />
+      <Seletor
+        rotulo="Coordenador de conta"
+        valor={filtros.coordenador}
+        padrao="todos"
+        opcoes={opcoesDe(grupos, coordenadorDe, "Todos os coordenadores", "Sem coordenador")}
+        onChange={(valor) => mudar("coordenador", valor)}
+      />
       {ativos ? (
         <button
           type="button"
-          onClick={() => onChange({ ...filtros, busca: "", grupo: "todos" })}
+          onClick={() => onChange(FILTROS_VAZIOS)}
           className="shrink-0 whitespace-nowrap text-[0.8125rem] font-medium text-primary hover:underline"
         >
           Limpar
         </button>
       ) : null}
-    </div>
-  );
-}
-
-// Faixa de fases da matriz: escolhe uma fase (ou todas) e mostra quantas demandas há em cada uma.
-export function FaixaFases({
-  valor,
-  onChange,
-  contagem,
-}: {
-  valor: Filtros["fase"];
-  onChange: (fase: Filtros["fase"]) => void;
-  contagem: Record<string, number>;
-}) {
-  const total = FASES.reduce((soma, fase) => soma + (contagem[fase.id] ?? 0), 0);
-  const pilula = (ativa: boolean) =>
-    cn(
-      "inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-[0.8125rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      ativa ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:bg-muted",
-    );
-  const numero = (ativa: boolean) => cn("tabular-nums", ativa ? "text-background/70" : "text-muted-foreground");
-  return (
-    <div className="flex flex-nowrap items-center gap-2" role="group" aria-label="Fase">
-      <button type="button" aria-pressed={valor === "todas"} onClick={() => onChange("todas")} className={pilula(valor === "todas")}>
-        Todas <span className={numero(valor === "todas")}>{total}</span>
-      </button>
-      {FASES.map((fase) => {
-        const ativa = valor === fase.id;
-        return (
-          <button key={fase.id} type="button" aria-pressed={ativa} onClick={() => onChange(fase.id)} className={pilula(ativa)} title={fase.descricao}>
-            <span className={cn("h-2 w-2 rounded-full", COR_FASE[fase.quem].ponto)} aria-hidden="true" />
-            {fase.label}
-            <span className={numero(ativa)}>{contagem[fase.id] ?? 0}</span>
-          </button>
-        );
-      })}
     </div>
   );
 }

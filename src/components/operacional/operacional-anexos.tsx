@@ -110,7 +110,7 @@ export function itensDoFluxo(unidade: ClienteUnidade): { visita: Item; questiona
   return { visita, questionario, aep };
 }
 
-// O que está faltando nos anexos agora, para o selo do bloco da matriz e o aviso da aba.
+// O que está faltando nos anexos agora, para o aviso da aba Anexos.
 export function pendenciaDosAnexos(unidade: ClienteUnidade): string | null {
   const { visita, questionario, aep } = itensDoFluxo(unidade);
   if (visita.pendente) return "Relatório da visita";

@@ -13,6 +13,9 @@ export type OperacionalGrupo = {
   pendenciaMaisAntiga: string | null;
   solicitacoesAguardando: number;
   unidades: ClienteUnidade[];
+  // Como a BR MED atende o grupo, do BR NET: tier e coordenador de conta (representative).
+  tier?: string | null;
+  coordenador?: { nome: string; email: string | null } | null;
 };
 
 export type OperacionalSolicitacaoStatus = "sent" | "accepted" | "rejected";

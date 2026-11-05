@@ -1,6 +1,6 @@
 import type { ClienteUnidade, OperacionalFase, OperacionalQuestionario } from "@/src/types/cliente";
 
-// Fases do operacional, na ordem do processo. "Concluída" sai da matriz e do kanban (lista Concluídas).
+// Fases do operacional, na ordem do processo. "Concluída" sai do kanban (lista Concluídas).
 export type QuemFase = "brmed" | "psicologia" | "cliente";
 
 export const FASES: Array<{ id: Exclude<OperacionalFase, "concluida">; label: string; quem: QuemFase; descricao: string }> = [

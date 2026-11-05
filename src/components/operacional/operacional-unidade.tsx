@@ -524,7 +524,7 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
 
 type Aba = "agendas" | "anexos" | "historico";
 
-// A demanda aberta, como um card do Pipefy (na matriz e no kanban): as agendas, os anexos e o
+// A demanda aberta, como um card do Pipefy: as agendas, os anexos e o
 // histórico em abas de um lado, a árvore do outro. Ocupa a tela; só o conteúdo de cada parte rola.
 export function OperacionalUnidade({
   unidade,
