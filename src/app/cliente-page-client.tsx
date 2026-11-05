@@ -23,7 +23,7 @@ import { useIsMobile } from "@/src/components/cliente/use-mobile";
 import { FAIXAS, type Faixa } from "@/src/components/cliente/cliente-faixas";
 import { Card, CardContent } from "@/src/components/ui/card";
 import { normalizeText } from "@/src/core/utils/normalize";
-import { lembrarGrupo } from "@/src/lib/ultimo-grupo";
+import { esquecerGrupo, lembrarGrupo } from "@/src/lib/ultimo-grupo";
 import type { ClienteAtividadeTipo, ClientePainel, ClienteSolicitacao, ClienteUnidade } from "@/src/types/cliente";
 
 
@@ -417,6 +417,7 @@ export default function ClientePageClient({
 
     const aplicar = (dados: { painel: ClientePainel | null }) => {
       if (cancelado) return;
+      if (!dados.painel) esquecerGrupo(grupo);
       setPainel(dados.painel);
       setError(null);
       setLoading(false);
@@ -572,10 +573,17 @@ export default function ClientePageClient({
           ) : !loading && !painel ? (
             <Card>
               <CardContent className="py-10 text-center">
-                <p className="text-sm font-semibold">{grupo ? "Nenhuma avaliação encontrada para este grupo." : "Informe o grupo para ver as avaliações."}</p>
+                <p className="text-sm font-semibold">
+                  {grupo ? `Nenhuma avaliação encontrada para o grupo ${grupo}.` : "Informe o grupo para ver as avaliações."}
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {grupo ? "O grupo ainda não tem demandas na Jornada." : "Use o campo de pré-visualização no canto da tela."}
                 </p>
+                {operador ? (
+                  <Link href="/operacional" className="mt-3 inline-block text-sm font-medium text-primary hover:underline">
+                    Escolher um grupo no painel operacional
+                  </Link>
+                ) : null}
               </CardContent>
             </Card>
           ) : (
