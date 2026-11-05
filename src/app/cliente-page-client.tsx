@@ -178,7 +178,15 @@ export function ClienteTopbar({ usuario }: { usuario?: string }) {
 }
 
 // `nome` é o que aparece; `grupo` é o id do BR NET que segue para a solicitação.
-function ClienteTitulo({ grupo, nome }: { grupo: string | null; nome: string | null }) {
+function ClienteTitulo({
+  grupo,
+  nome,
+  solicitacoes,
+}: {
+  grupo: string | null;
+  nome: string | null;
+  solicitacoes: ClienteSolicitacao[];
+}) {
   return (
     <div className="mb-1 mt-1 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
@@ -187,13 +195,16 @@ function ClienteTitulo({ grupo, nome }: { grupo: string | null; nome: string | n
         </h1>
         <p className="mt-1 truncate text-[0.9375rem] font-medium text-muted-foreground">{nome ?? " "}</p>
       </div>
-      <Link
-        href={grupo ? `/solicitar?grupo=${encodeURIComponent(grupo)}` : "/solicitar"}
-        className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-      >
-        <Plus className="h-4 w-4" />
-        Solicitar avaliação
-      </Link>
+      <div className="flex items-center gap-2">
+        <ClienteSolicitacoes solicitacoes={solicitacoes} />
+        <Link
+          href={grupo ? `/solicitar?grupo=${encodeURIComponent(grupo)}` : "/solicitar"}
+          className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        >
+          <Plus className="h-4 w-4" />
+          Solicitar avaliação
+        </Link>
+      </div>
     </div>
   );
 }
@@ -363,11 +374,13 @@ function urlDoPainel(grupo: string | null, protocolo: string | null) {
 export default function ClientePageClient({
   initialGrupo,
   initialProtocolo,
+  initialAba,
   usuario,
   operador = false,
 }: {
   initialGrupo?: string;
   initialProtocolo?: string;
+  initialAba?: DetalheAba;
   usuario?: string;
   operador?: boolean;
 }) {
@@ -478,9 +491,9 @@ export default function ClientePageClient({
     if (!protocolo || !painel) return;
     protocoloPendente.current = null;
     const unidade = painel.unidades.find((item) => item.id === protocolo);
-    if (unidade) abrir(unidade);
+    if (unidade) abrir(unidade, initialAba);
     else window.history.replaceState(null, "", urlDoPainel(grupo, null));
-  }, [painel, grupo, abrir]);
+  }, [painel, grupo, abrir, initialAba]);
 
   // O botão da atividade resolve ali mesmo: data em modal, lembrete na aba de participantes.
   const agir = useCallback(
@@ -547,7 +560,7 @@ export default function ClientePageClient({
       <PreviewBar grupo={grupo} operador={operador} onChange={trocarGrupo} />
       <div className="container py-6 sm:py-8">
         <div className="mx-auto flex w-full max-w-[87.5rem] flex-col gap-5">
-          <ClienteTitulo grupo={grupo} nome={painel?.grupo ?? grupo} />
+          <ClienteTitulo grupo={grupo} nome={painel?.grupo ?? grupo} solicitacoes={loading ? [] : painel?.solicitacoes ?? []} />
 
           {error ? (
             <Card>
@@ -568,9 +581,6 @@ export default function ClientePageClient({
           ) : (
             <>
               <ResumoAvaliacoes unidades={unidades} solicitacoes={painel?.solicitacoes ?? []} loading={loading} />
-
-              {loading ? null : <ClienteSolicitacoes solicitacoes={painel?.solicitacoes ?? []} />}
-
 
               {loading ? <ListSkeleton /> : (
                 <ClienteMatrizTrilhas

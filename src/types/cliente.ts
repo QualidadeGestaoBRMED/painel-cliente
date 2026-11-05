@@ -90,8 +90,8 @@ export type ClienteJornadaEtapa = {
 // questionário, entre a elaboração e a apresentação...): só uma fica em aberto por vez.
 export type ClienteVisitaStatus = "a_agendar" | "aguardando_cliente" | "marcada" | "realizada";
 
-export type ClienteVisita = {
-  numero: number;
+// Visita ou apresentação: a BR MED sugere datas, o cliente escolhe uma, a ST marca como realizada.
+export type ClienteAgendamento = {
   status: ClienteVisitaStatus;
   // Data confirmada (marcada ou realizada).
   data: string | null;
@@ -99,12 +99,18 @@ export type ClienteVisita = {
   opcoes: string[];
 };
 
+export type ClienteVisita = ClienteAgendamento & { numero: number };
+
 // Datas que o cliente pode escolher agora. `versao` volta na escolha: se a BR MED trocou as
 // opções nesse meio-tempo, a Jornada recusa (409) em vez de confirmar uma data que já não vale.
 export type ClienteEscolha = {
   versao: number;
   opcoes: Array<{ id: string; inicio: string; fim: string | null }>;
 };
+
+export type OperacionalFase = "triagem_st" | "visita_tecnica" | "em_elaboracao" | "com_psicologia" | "apresentacao" | "com_cliente" | "concluida";
+
+export type OperacionalQuestionario = "agendado" | "em_coleta" | "em_analise" | "finalizado";
 
 export type ClienteJornada = {
   situacao: ClienteSituacao;
@@ -121,11 +127,25 @@ export type ClienteJornada = {
   // Opcional enquanto houver projeção antiga na Jornada (sem a lista de visitas).
   visitas?: ClienteVisita[];
   escolha?: { visita: ClienteEscolha | null; apresentacao: ClienteEscolha | null };
+  // Opcional enquanto houver projeção antiga na Jornada; null quando a demanda não tem apresentação.
+  apresentacao?: ClienteAgendamento | null;
   apresentacaoEm: string | null;
   quorumEm: string | null;
-  // Quando o questionário sai, enquanto está agendado: a data que o suporte aprovou (ou a sugerida
-  // pelo cliente), ou a véspera da visita quando o suporte deixou o envio acompanhar a visita.
+  // Quando o questionário sai, enquanto está agendado: a data que o suporte definiu na aprovação.
   questionarioPrevistoEm?: string | null;
+  // Quando a demanda começa, definido pelo suporte na aprovação (pode ser meses à frente).
+  inicioPrevistoEm?: string | null;
+  // Último relatório da visita que a segurança anexou.
+  relatorioVisitaEm?: string | null;
+  // Último relatório do questionário que a psicologia anexou.
+  relatorioQuestionarioEm?: string | null;
+  // Quando a ST anexou a AEP e encerrou a elaboração ("AEP pronta").
+  aepProntaEm?: string | null;
+  // Em elaboração: o que a ST está escrevendo (o relatório da visita ou a AEP).
+  elaboracao?: "relatorio_visita" | "aep" | null;
+  // Só para o operacional (o cliente vê as quatro colunas): fase da demanda e status do questionário.
+  fase?: OperacionalFase;
+  questionario?: OperacionalQuestionario | null;
 };
 
 export type ClienteUnidade = {

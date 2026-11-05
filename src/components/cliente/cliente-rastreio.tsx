@@ -71,7 +71,8 @@ function subDaVisita(visita: ClienteVisita) {
     case "aguardando_cliente":
       return "escolha a data";
     default:
-      return "a BR MED vai sugerir datas";
+      // A visita nasce com datas: sem nenhuma em aberto, as sugeridas venceram.
+      return "a BR MED vai sugerir novas datas";
   }
 }
 

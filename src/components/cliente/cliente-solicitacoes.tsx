@@ -1,73 +1,87 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+
+import { Inbox } from "lucide-react";
+
 import { cn } from "@/src/lib/utils";
 import type { ClienteSolicitacao } from "@/src/types/cliente";
 
 const dia = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
-const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
-const numero = new Intl.NumberFormat("pt-BR");
 
-function data(iso: string | null) {
-  return iso ? dia.format(new Date(iso)) : null;
-}
-
-function Detalhes({ solicitacao }: { solicitacao: ClienteSolicitacao }) {
-  const partes = [
-    `Enviada em ${data(solicitacao.enviadaEm)}`,
-    solicitacao.inicioSugerido ? `início sugerido ${data(solicitacao.inicioSugerido)}` : null,
-    solicitacao.disparoSugerido
-      ? `questionário sugerido ${data(solicitacao.disparoSugerido)} às ${hora.format(new Date(solicitacao.disparoSugerido))}`
-      : null,
-    solicitacao.participantes !== null
-      ? `${numero.format(solicitacao.participantes)} ${solicitacao.participantes === 1 ? "colaborador" : "colaboradores"}`
-      : null,
-  ].filter(Boolean);
-  return <span className="mt-0.5 block text-[0.8125rem] text-muted-foreground">{partes.join(" · ")}</span>;
-}
-
-// O que o cliente pediu e ainda não virou demanda: aguardando a confirmação da BR MED, ou recusado
-// com o motivo. Aprovada, a solicitação some daqui e a unidade entra na jornada.
+// O que o cliente pediu e ainda não virou demanda: aguardando a BR MED, ou recusado com o motivo.
+// Fica num botão ao lado de "Solicitar avaliação" para não ocupar a home.
 export function ClienteSolicitacoes({ solicitacoes }: { solicitacoes: ClienteSolicitacao[] }) {
+  const [aberta, setAberta] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!aberta) return;
+    const fora = (event: MouseEvent) => {
+      if (!raiz.current?.contains(event.target as Node)) setAberta(false);
+    };
+    const esc = (event: KeyboardEvent) => event.key === "Escape" && setAberta(false);
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [aberta]);
+
   if (solicitacoes.length === 0) return null;
-  const aguardando = solicitacoes.filter((item) => item.status === "aguardando_brmed").length;
+  const temRecusa = solicitacoes.some((item) => item.status === "recusada");
 
   return (
-    <section className="rounded-2xl border border-border bg-card shadow-sm" aria-labelledby="solicitacoes-titulo">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 pt-5 sm:px-6">
-        <h2 id="solicitacoes-titulo" className="font-display text-lg font-semibold">
-          Solicitações enviadas
-        </h2>
-        {aguardando > 0 ? (
-          <span className="text-[0.8125rem] text-muted-foreground">
-            {aguardando} aguardando confirmação da BR MED
-          </span>
-        ) : null}
-      </header>
+    <div ref={raiz} className="relative">
+      <button
+        type="button"
+        onClick={() => setAberta((atual) => !atual)}
+        aria-expanded={aberta}
+        className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-semibold transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        <Inbox className="h-4 w-4" />
+        Solicitações
+        <span
+          className={cn(
+            "rounded-full px-1.5 text-xs tabular-nums",
+            temRecusa ? "bg-destructive/10 text-destructive" : "bg-[#00AFAA]/10 text-[#00807C]",
+          )}
+        >
+          {solicitacoes.length}
+        </span>
+      </button>
 
-      <ul className="grid gap-x-10 px-5 pb-3 sm:px-6 lg:grid-cols-2">
-        {solicitacoes.map((solicitacao) => {
-          const recusada = solicitacao.status === "recusada";
-          return (
-            <li key={solicitacao.id} className="flex items-start gap-4 border-b border-border py-4">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-display text-[0.9375rem] font-semibold">{solicitacao.unidade}</span>
-                <Detalhes solicitacao={solicitacao} />
+      {aberta ? (
+        <ul className="absolute right-0 z-40 mt-2 max-h-96 w-80 overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-lg">
+          {solicitacoes.map((solicitacao) => {
+            const recusada = solicitacao.status === "recusada";
+            return (
+              <li key={solicitacao.id} className="rounded-lg px-3 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={solicitacao.unidade}>
+                    {solicitacao.unidade}
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold",
+                      recusada ? "bg-destructive/10 text-destructive" : "bg-[#00AFAA]/10 text-[#00807C]",
+                    )}
+                  >
+                    {recusada ? "Recusada" : "Aguardando"}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">Enviada em {dia.format(new Date(solicitacao.enviadaEm))}</p>
                 {recusada && solicitacao.motivoRecusa ? (
-                  <span className="mt-1.5 block text-[0.8125rem] text-foreground">Motivo: {solicitacao.motivoRecusa}</span>
+                  <p className="mt-1 line-clamp-2 text-xs" title={solicitacao.motivoRecusa}>
+                    {solicitacao.motivoRecusa}
+                  </p>
                 ) : null}
-              </span>
-              <span
-                className={cn(
-                  "shrink-0 rounded-full px-2.5 py-1 font-display text-xs font-semibold",
-                  recusada ? "bg-destructive/10 text-destructive" : "bg-[#00AFAA]/10 text-[#00807C]",
-                )}
-              >
-                {recusada ? "Recusada" : "Aguardando BR MED"}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
   );
 }

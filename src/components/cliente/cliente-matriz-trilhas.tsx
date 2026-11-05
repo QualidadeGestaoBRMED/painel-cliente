@@ -51,7 +51,8 @@ function celulaVisitas(visitas: ClienteVisita[], comCliente: boolean): Celula {
   const contador = visitas.length > 1 ? ` · ${realizadas.length}/${visitas.length}` : "";
   if (comCliente || aberta?.status === "aguardando_cliente") return { tom: "cliente", texto: `Agendar${contador}` };
   if (aberta?.status === "marcada") return { tom: "marcada", texto: `${previsto(aberta.data) ?? "Marcada"}${contador}` };
-  if (aberta) return { tom: "brmed", texto: `A agendar${contador}` };
+  // Visita nasce com datas; sem nenhuma em aberto, as sugeridas venceram e a ST sugere outras.
+  if (aberta) return { tom: "brmed", texto: `Sem datas${contador}` };
   return { tom: "feito", texto: `${formatDiaMes(realizadas.at(-1)?.data ?? null) ?? "Feita"}${contador}` };
 }
 
@@ -61,9 +62,10 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
   const { jornada } = unidade;
   const etapa = (id: ClienteJornadaEtapa["id"]) => jornada.etapas.find((item) => item.id === id) ?? null;
   const solicitacao = etapa("solicitacao");
-  // Não iniciada fica em cinza: o início programado ainda não é registrado (lacuna L14).
+  // Não iniciada fica em cinza, com o início que o suporte aprovou (toda demanda tem um).
   if (jornada.situacao === "nao_iniciada") {
-    return [{ tom: "previsto", texto: "A programar" }, ...Array.from({ length: 4 }, (): Celula => ({ tom: "vazio" }))];
+    const inicio = formatDiaMes(jornada.inicioPrevistoEm ?? solicitacao?.inicio ?? null);
+    return [{ tom: "previsto", texto: inicio ? `Início ${inicio}` : undefined }, ...Array.from({ length: 4 }, (): Celula => ({ tom: "vazio" }))];
   }
   const celInicio: Celula = {
     tom: "feito",
@@ -77,8 +79,11 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
 
   const celVisita: Celula = (() => {
     if (jornada.visitas?.length) return celulaVisitas(jornada.visitas, pendente("visita"));
-    // Sem visita contratada não há o que esperar: a etapa já conta como resolvida.
-    if (!visita) return { tom: "feito", texto: "Sem visita" };
+    // Sem visita: a segurança ainda pode decidir até o questionário sair; depois disso, N/A.
+    if (!visita) {
+      const questionarioSaiu = !questionario || questionario.status !== "pendente";
+      return { tom: "previsto", texto: questionarioSaiu ? "N/A" : "A definir" };
+    }
     if (pendente("visita")) return { tom: "cliente", texto: "Agendar" };
     if (visita.status === "concluida")
       return {
@@ -102,7 +107,7 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
         texto: formatDiaMes(jornada.quorumEm ?? questionario.fim) ?? undefined,
       };
     }
-    // Data aprovada pelo suporte, ou a véspera da visita quando o envio acompanha a visita.
+    // Data e hora do disparo que o suporte definiu na aprovação.
     if (jornada.questionarioPrevistoEm)
       return {
         tom: "marcada",
@@ -172,7 +177,8 @@ const TEXTOS = {
     comCliente: "Depende de você",
   },
   operacional: {
-    titulo: "Avaliações por grupo, etapa por etapa",
+    // Sem título: a linha de filtros já abre a tabela.
+    titulo: null,
     comCliente: "Com o cliente",
   },
 } as const;
@@ -183,31 +189,54 @@ function ordenar(unidades: ClienteUnidade[], filtro: Filtro) {
     .sort((a, b) => ORDEM[a.jornada.situacao] - ORDEM[b.jornada.situacao] || tempoParado(b.jornada) - tempoParado(a.jornada) || a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-function LinhaUnidade({ unidade, onOpen }: { unidade: ClienteUnidade; onOpen: (unidade: ClienteUnidade) => void }) {
+// A linha abre o detalhe; a última coluna é a lupa (cliente) ou o que a tela passar em `acoes`
+// (o menu do operacional). Ficam lado a lado, e não um dentro do outro, porque são dois botões.
+function LinhaUnidade({
+  unidade,
+  onOpen,
+  acoes,
+  selo,
+}: {
+  unidade: ClienteUnidade;
+  onOpen: (unidade: ClienteUnidade) => void;
+  acoes?: (unidade: ClienteUnidade) => React.ReactNode;
+  selo?: (unidade: ClienteUnidade) => React.ReactNode;
+}) {
   const celulas = celulasDaUnidade(unidade);
   return (
-    <li>
-      <button
-        type="button"
-        onClick={() => onOpen(unidade)}
-        className={cn("group grid w-full items-center px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none sm:px-6", COLUNAS)}
-      >
-        <span className="truncate font-display text-[0.9375rem] font-semibold" title={unidade.nome}>
-          {unidade.nome}
-        </span>
-        <span className={ETAPAS}>
-          {celulas.map((celula, index) => (
-            <Trecho key={index} celula={celula} posicao={index === 0 ? "inicio" : index === celulas.length - 1 ? "fim" : "meio"} />
-          ))}
-        </span>
-        {/* A lupa convida a abrir o detalhe; a linha inteira continua clicável. */}
-        <span
-          title="Ver detalhes da avaliação"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-primary transition-colors group-hover:border-primary group-hover:bg-primary/10"
+    <li id={`demanda-${unidade.id}`} className="group transition-colors hover:bg-muted/40">
+      <div className={cn("grid items-center px-5 sm:px-6", COLUNAS)}>
+        <button
+          type="button"
+          onClick={() => onOpen(unidade)}
+          className="col-span-2 grid grid-cols-subgrid items-center py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Search className="h-[1.125rem] w-[1.125rem]" strokeWidth={2.2} />
-        </span>
-      </button>
+          <span className="min-w-0">
+            <span className="block truncate font-display text-[0.9375rem] font-semibold" title={unidade.nome}>
+              {unidade.nome}
+            </span>
+            {selo ? <span className="mt-1 block">{selo(unidade)}</span> : null}
+          </span>
+          <span className={ETAPAS}>
+            {celulas.map((celula, index) => (
+              <Trecho key={index} celula={celula} posicao={index === 0 ? "inicio" : index === celulas.length - 1 ? "fim" : "meio"} />
+            ))}
+          </span>
+        </button>
+        {acoes ? (
+          acoes(unidade)
+        ) : (
+          <button
+            type="button"
+            onClick={() => onOpen(unidade)}
+            title="Ver detalhes da avaliação"
+            aria-label={`Ver detalhes de ${unidade.nome}`}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-primary transition-colors hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:border-primary group-hover:bg-primary/10"
+          >
+            <Search className="h-[1.125rem] w-[1.125rem]" strokeWidth={2.2} />
+          </button>
+        )}
+      </div>
     </li>
   );
 }
@@ -233,17 +262,35 @@ function CabecalhoGrupo({ grupo, linhas, aberto, onAlternar }: { grupo: MatrizGr
   );
 }
 
-// Legenda recolhida numa pílula, como o botão do guia: abre ao passar o mouse (ou no foco, ou
-// num toque no celular), sem ocupar a linha dos filtros o tempo todo.
-function Legenda({ comCliente }: { comCliente: string }) {
-  const [aberta, setAberta] = useState(false);
-  const itens = [
+function itensDaLegenda(comCliente: string) {
+  return [
     [comCliente, "bg-[#00AFAA]"],
     ["Com a BR MED", "bg-[#9BD5E1]"],
     ["Data marcada", "bg-card shadow-[inset_0_0_0_1.5px_#7EBFCC]"],
     ["Concluída", "bg-[#007891]"],
-    ["Aguardando etapas anteriores", "bg-[#F3F3F3]"],
+    ["Aguardando etapas anteriores", "bg-[#F3F3F3] shadow-[inset_0_0_0_1px_#DFE0E2]"],
   ] as const;
+}
+
+// Legenda sempre à vista, numa linha fina (operacional: a equipe lê a matriz o dia todo).
+function LegendaEmLinha({ comCliente }: { comCliente: string }) {
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legenda das cores">
+      {itensDaLegenda(comCliente).map(([nome, cor]) => (
+        <li key={nome} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span className={cn("h-2.5 w-5 rounded-full", cor)} aria-hidden="true" />
+          {nome}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Legenda recolhida numa pílula, como o botão do guia: abre ao passar o mouse (ou no foco, ou
+// num toque no celular), sem ocupar a linha dos filtros o tempo todo.
+function Legenda({ comCliente }: { comCliente: string }) {
+  const [aberta, setAberta] = useState(false);
+  const itens = itensDaLegenda(comCliente);
   const rotulo = (
     <>
       <span className="flex" aria-hidden="true">
@@ -296,6 +343,9 @@ export function ClienteMatrizTrilhas({
   visao = "cliente",
   busca,
   onOpen,
+  acoes,
+  selo,
+  faixa,
 }: {
   unidades?: ClienteUnidade[];
   grupos?: MatrizGrupo[];
@@ -303,6 +353,12 @@ export function ClienteMatrizTrilhas({
   // Campo de busca da página, posto na linha dos filtros.
   busca?: React.ReactNode;
   onOpen: (unidade: ClienteUnidade) => void;
+  // Última coluna de cada linha no lugar da lupa (o menu de ações do operacional).
+  acoes?: (unidade: ClienteUnidade) => React.ReactNode;
+  // Linha extra sob o nome da unidade (a fase, no operacional).
+  selo?: (unidade: ClienteUnidade) => React.ReactNode;
+  // Faixa sob os controles (as fases, no operacional).
+  faixa?: React.ReactNode;
 }) {
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [fechados, setFechados] = useState<Set<string>>(new Set());
@@ -331,12 +387,14 @@ export function ClienteMatrizTrilhas({
       return proximo;
     });
   const vazio = grupos ? blocos.length === 0 : linhas.length === 0;
+  const operacional = visao === "operacional";
+  const visiveis = grupos ? blocos.reduce((total, bloco) => total + bloco.linhas.length, 0) : linhas.length;
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="matriz-titulo">
-      <h2 id="matriz-titulo" className="font-display text-xl font-semibold leading-tight tracking-tight">
-        {textos.titulo}
-      </h2>
+    <section className="flex flex-col gap-3" aria-label={textos.titulo ?? "Avaliações por grupo"}>
+      {textos.titulo ? <h2 className="font-display text-xl font-semibold leading-tight tracking-tight">{textos.titulo}</h2> : null}
+      {operacional ? null : (
+        <>
       {/* Busca, filtros e legenda numa linha só, fora do cartão: dentro dele fica apenas a tabela. */}
       <div className="flex flex-wrap items-center gap-3">
         {busca}
@@ -373,8 +431,36 @@ export function ClienteMatrizTrilhas({
         </div>
         <Legenda comCliente={textos.comCliente} />
       </div>
+        </>
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        {operacional ? (
+          // Operacional: filtros e legenda viram o cabeçalho do próprio cartão da tabela.
+          <div className="border-b border-border">
+            {/* Controles numa linha, as fases numa faixa própria; em tela estreita cada uma rola para o lado. */}
+            <div className="overflow-x-auto px-5 py-3 sm:px-6">{busca}</div>
+            {faixa ? <div className="overflow-x-auto border-t border-border px-5 py-2.5 sm:px-6">{faixa}</div> : null}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-muted/40 px-5 py-2 text-xs text-muted-foreground sm:px-6">
+              <span className="font-medium text-foreground">
+                {visiveis} {visiveis === 1 ? "unidade" : "unidades"}
+                {grupos ? ` em ${blocos.length} ${blocos.length === 1 ? "grupo" : "grupos"}` : ""}
+              </span>
+              {grupos && blocos.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setFechados(fechados.size > 0 ? new Set() : new Set(blocos.map((bloco) => bloco.grupo.id)))}
+                  className="font-medium text-primary hover:underline"
+                >
+                  {fechados.size > 0 ? "Expandir todos" : "Recolher todos"}
+                </button>
+              ) : null}
+              <div className="ml-auto">
+                <LegendaEmLinha comCliente={textos.comCliente} />
+              </div>
+            </div>
+          </div>
+        ) : null}
         <div className="overflow-x-auto">
           <div className="min-w-[64rem]">
             <div className={cn("grid border-b border-border px-5 py-3 font-display text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:px-6", COLUNAS)}>
@@ -397,7 +483,13 @@ export function ClienteMatrizTrilhas({
                     {aberto ? (
                       <ul className="divide-y divide-border border-b border-border">
                         {doGrupo.map((unidade) => (
-                          <LinhaUnidade key={unidade.id} unidade={unidade} onOpen={onOpen} />
+                          <LinhaUnidade
+                            key={unidade.id}
+                            unidade={unidade}
+                            onOpen={onOpen}
+                            acoes={acoes}
+                            selo={selo}
+                          />
                         ))}
                       </ul>
                     ) : null}
@@ -407,7 +499,13 @@ export function ClienteMatrizTrilhas({
             ) : (
               <ul className="divide-y divide-border">
                 {linhas.map((unidade) => (
-                  <LinhaUnidade key={unidade.id} unidade={unidade} onOpen={onOpen} />
+                  <LinhaUnidade
+                            key={unidade.id}
+                            unidade={unidade}
+                            onOpen={onOpen}
+                            acoes={acoes}
+                            selo={selo}
+                          />
                 ))}
               </ul>
             )}
