@@ -97,6 +97,8 @@ export type ClienteAgendamento = {
   data: string | null;
   // Datas sugeridas pela BR MED enquanto o cliente escolhe.
   opcoes: string[];
+  // As últimas datas sugeridas venceram sem resposta e a BR MED ainda não sugeriu outras.
+  vencidas?: { em: string; opcoes: string[] } | null;
 };
 
 export type ClienteVisita = ClienteAgendamento & { numero: number };

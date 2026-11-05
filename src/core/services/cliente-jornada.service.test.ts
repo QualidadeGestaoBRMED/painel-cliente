@@ -193,4 +193,36 @@ describe("eventosDaJornada", () => {
     expect(eventos.find((evento) => evento.id === "visita-escolha")?.detalhe).toBe("visita em 28/10");
     expect(eventos.find((evento) => evento.id === "questionario-programado")?.detalhe).toBe("envio em 05/11");
   });
+
+  it("mostra ao cliente que as datas sugeridas venceram e que a vez é da BR MED", () => {
+    const jornada = {
+      ...jornadaDaUnidade({
+        servicos: [aep({ triagem: "concluida", visita: "atual", pesquisa: "pendente", laudo: "pendente", aprovacao: "pendente" }, pesquisa())],
+        status: "em_andamento",
+        datas: semDatas,
+        agora,
+      }),
+      visitas: [
+        {
+          numero: 1,
+          status: "a_agendar" as const,
+          data: null,
+          opcoes: [],
+          vencidas: { em: "2026-10-30T11:00:00Z", opcoes: ["2026-11-01T12:00:00Z", "2026-11-02T17:00:00Z"] },
+        },
+      ],
+    };
+    const eventos = eventosDaJornada(jornada, agora);
+    const ids = eventos.map((evento) => evento.id);
+    expect(ids.slice(ids.indexOf("visita-datas"), ids.indexOf("visita-escolha") + 1)).toEqual([
+      "visita-datas",
+      "visita-vencidas",
+      "visita-novas-datas",
+      "visita-escolha",
+    ]);
+    const vencidas = eventos.find((evento) => evento.id === "visita-vencidas");
+    expect(vencidas).toMatchObject({ responsavel: "cliente", estado: "feito", data: "2026-10-30T11:00:00Z", detalhe: "sugeridas: 01/11, 02/11" });
+    expect(eventos.find((evento) => evento.id === "visita-novas-datas")).toMatchObject({ responsavel: "brmed", estado: "agora" });
+    expect(eventos.find((evento) => evento.id === "visita-escolha")?.estado).toBe("pendente");
+  });
 });

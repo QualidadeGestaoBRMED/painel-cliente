@@ -72,7 +72,9 @@ function subDaVisita(visita: ClienteVisita) {
       return "escolha a data";
     default:
       // A visita nasce com datas: sem nenhuma em aberto, as sugeridas venceram.
-      return "a BR MED vai sugerir novas datas";
+      return visita.vencidas
+        ? `datas venceram ${formatDiaMes(visita.vencidas.em)} · a BR MED vai sugerir novas`
+        : "a BR MED vai sugerir novas datas";
   }
 }
 
@@ -111,7 +113,8 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
       titulo: "Visita técnica",
       sub: subDaVisita(primeira),
       estado: primeira.status === "realizada" ? "feito" : ESTADO[visita.status],
-      responsavel: "cliente",
+      // Datas vencidas: a vez é da BR MED, que sugere outras.
+      responsavel: primeira.status === "a_agendar" ? "brmed" : "cliente",
       tipo: "visita",
       x: 340,
       y: paralelo ? 100 : 180,
@@ -210,6 +213,8 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
           ? "realizada"
           : jornada.apresentacaoEm
             ? `marcada para ${formatDiaMes(jornada.apresentacaoEm)}`
+            : jornada.apresentacao?.vencidas
+              ? `datas venceram ${formatDiaMes(jornada.apresentacao.vencidas.em)} · a BR MED vai sugerir novas`
             : estado === "agora"
               ? "agende a data"
               : "você escolhe a data",
