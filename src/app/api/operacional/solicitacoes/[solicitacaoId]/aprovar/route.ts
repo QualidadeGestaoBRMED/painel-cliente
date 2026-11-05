@@ -5,18 +5,19 @@ import { jornadaForward } from "@/src/lib/jornada-api";
 import { parseJornadaId } from "@/src/lib/operacional-route";
 import { readJsonBody } from "@/src/lib/participantes-route";
 
-type Corpo = { temVisita?: boolean; disparo?: string | null };
+type Corpo = { inicio?: string; disparo?: string | null };
 
 // Aprovar cria a demanda e a campanha `agendada` no COPSOQ, no formulário padrão da Jornada
-// (`DEFAULT_FORM_ID`). Sem data de disparo, vale a sugerida
-// pelo cliente; sem nenhuma e sem visita, a Jornada recusa com 409 e a tela mostra o motivo.
+// (`DEFAULT_FORM_ID`). O suporte define quando a demanda começa e quando o questionário sai;
+// a visita é decisão da segurança, depois, no painel.
 export const POST = withOperatorRoute<{ solicitacaoId: string }>(async (req, { email }, params) => {
   const id = parseJornadaId(params.solicitacaoId);
   if (!id) return NextResponse.json({ error: "Solicitação inválida." }, { status: 400 });
   const corpo = await readJsonBody<Corpo>(req);
+  const inicio = String(corpo?.inicio ?? "").trim();
   const disparo = String(corpo?.disparo ?? "").trim();
-  if (typeof corpo?.temVisita !== "boolean") {
-    return NextResponse.json({ error: "Informe se há visita técnica." }, { status: 400 });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio)) {
+    return NextResponse.json({ error: "Informe o início da demanda." }, { status: 400 });
   }
   // Data e hora do `datetime-local`, sem fuso: a Jornada lê como horário de São Paulo.
   if (disparo && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(disparo)) {
@@ -24,7 +25,7 @@ export const POST = withOperatorRoute<{ solicitacaoId: string }>(async (req, { e
   }
   return jornadaForward(`/staff/requests/${id}/accept`, {
     method: "POST",
-    body: JSON.stringify({ has_visit: corpo.temVisita, dispatch_at: disparo || null }),
+    body: JSON.stringify({ start_for: inicio, dispatch_at: disparo || null }),
     email,
   });
 });
