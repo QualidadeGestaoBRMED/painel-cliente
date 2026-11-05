@@ -110,19 +110,25 @@ export function ClientePendencias({
             </div>
           </div>
 
-          <ul
-            key={atual.tipo}
-            className="grid animate-fade-in gap-x-10 rounded-2xl border border-border bg-card px-5 pb-3 shadow-sm motion-reduce:animate-none sm:px-6 lg:grid-cols-2"
-          >
+          {/* Cada pendência num cartão próprio: em duas colunas, fica claro onde uma termina e a outra começa. */}
+          <ul key={atual.tipo} className="grid animate-fade-in gap-3 motion-reduce:animate-none lg:grid-cols-2">
             {atual.itens.map((item) => {
               const desde = ha(item.atividade.desde);
               return (
-                <li key={item.unidade.id} className="flex items-center gap-4 border-b border-border py-4">
+                <li
+                  key={item.unidade.id}
+                  className="flex items-center gap-4 rounded-xl border border-[#DFE0E2] bg-white px-[22px] py-4 dark:border-border dark:bg-card"
+                >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-medium text-[#193B4F] dark:text-foreground">{item.unidade.nome}</span>
+                    {/* O tempo esperando fica ao lado do nome da unidade. */}
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <span className="truncate text-[14px] font-medium text-[#193B4F] dark:text-foreground" title={item.unidade.nome}>
+                        {item.unidade.nome}
+                      </span>
+                      {desde ? <span className="shrink-0 text-[12.5px] text-[#767A7B] dark:text-muted-foreground">{desde}</span> : null}
+                    </span>
                     <Detalhe {...item} />
                   </span>
-                  {desde ? <span className="shrink-0 text-[0.8125rem] text-muted-foreground">{desde}</span> : null}
                   <Button
                     size="sm"
                     variant="outline"
