@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Check, ChevronRight, FileSpreadsheet, Loader2, X } from "lucide-react";
 
 import { campoDataHora, data, dataHora } from "@/src/components/operacional/formato";
+import { CopiarLink } from "@/src/components/operacional/copiar-link";
 import { Button } from "@/src/components/ui/button";
+import { linkDaSolicitacao } from "@/src/lib/links-operacional";
 import { cn } from "@/src/lib/utils";
 import type { OperacionalSolicitacao, OperacionalSolicitacaoStatus } from "@/src/types/operacional";
 
-export const STATUS_SOLICITACAO: Array<{ id: OperacionalSolicitacaoStatus; label: string }> = [
+export const STATUS_SOLICITACAO: Array<{
+  id: OperacionalSolicitacaoStatus;
+  label: string;
+}> = [
   { id: "sent", label: "Aguardando" },
   { id: "accepted", label: "Aprovadas" },
   { id: "rejected", label: "Recusadas" },
@@ -32,87 +37,162 @@ type Falha = { mensagem: string; jaDecidida: boolean };
 
 async function enviar(url: string, corpo: unknown): Promise<Falha | null> {
   try {
-    const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
     if (response.ok) return null;
     // A Jornada só acha solicitações aguardando: 404 é decisão já tomada (outra aba, outra pessoa).
     if (response.status === 404) {
-      return { mensagem: "Esta solicitação já foi decidida. A lista foi atualizada.", jaDecidida: true };
+      return {
+        mensagem: "Esta solicitação já foi decidida. A lista foi atualizada.",
+        jaDecidida: true,
+      };
     }
     const dados = await response.json().catch(() => ({}));
-    return { mensagem: dados?.error ?? dados?.detail ?? `Falha (${response.status}).`, jaDecidida: false };
+    return {
+      mensagem: dados?.error ?? dados?.detail ?? `Falha (${response.status}).`,
+      jaDecidida: false,
+    };
   } catch {
     return { mensagem: "A Jornada não respondeu.", jaDecidida: false };
   }
 }
 
-type Decisao = { tipo: "aprovar" | "recusar"; solicitacao: OperacionalSolicitacao };
+// Data de hoje em São Paulo (`YYYY-MM-DD`), para o início quando o cliente não sugeriu data.
+function hojeEmSaoPaulo() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+}
+
+type Decisao = {
+  tipo: "aprovar" | "recusar";
+  solicitacao: OperacionalSolicitacao;
+};
 
 function LinhaSolicitacao({
   solicitacao,
   aguardando,
+  destacada,
   onDecidir,
+  onDestacar,
+  onVerDemanda,
 }: {
   solicitacao: OperacionalSolicitacao;
   aguardando: boolean;
+  destacada: boolean;
   onDecidir: (decisao: Decisao) => void;
+  onDestacar: () => void;
+  onVerDemanda: (id: string) => void;
 }) {
+  const linha = useRef<HTMLLIElement>(null);
+  // Aberta por link: a solicitação rola até a vista.
+  useEffect(() => {
+    if (destacada) linha.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    // Só ao chegar em destaque, não a cada clique na linha.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const total = participantes(solicitacao);
-  const detalhes = [
-    `Enviada em ${data(solicitacao.created_at)} por ${solicitacao.requested_by.replace(/^(client|staff):/, "")}`,
-    solicitacao.start_suggested_for ? `início sugerido ${data(solicitacao.start_suggested_for)}` : null,
-    solicitacao.dispatch_suggested_at ? `questionário sugerido ${dataHora(solicitacao.dispatch_suggested_at)}` : null,
-    total !== null ? `${numero.format(total)} ${total === 1 ? "colaborador" : "colaboradores"}` : null,
-  ].filter(Boolean);
+  const bloqueados = Number(solicitacao.summary?.bloqueado ?? 0);
+  const quem = solicitacao.requested_by.replace(/^(client|staff):/, "");
+  const itens: Array<[string, string, string?]> = [
+    ["Enviada", data(solicitacao.created_at), `por ${quem}`],
+    ["Colaboradores", total !== null ? numero.format(total) : "—", bloqueados > 0 ? `${numero.format(bloqueados)} bloqueados` : undefined],
+    ["Início sugerido", data(solicitacao.start_suggested_for)],
+    ["Disparo sugerido", dataHora(solicitacao.dispatch_suggested_at)],
+  ];
   return (
-    <li className="flex flex-wrap items-start gap-4 py-3.5 pl-11 pr-5 sm:pr-6">
-      <div className="min-w-0 flex-1">
-        <p className="font-display text-[0.9375rem] font-semibold">{solicitacao.unit_name}</p>
-        <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">{detalhes.join(" · ")}</p>
-        <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <FileSpreadsheet className="h-3.5 w-3.5" />
-          {solicitacao.roster_name}
+    <li
+      ref={linha}
+      id={`solicitacao-${solicitacao.id}`}
+      onClick={onDestacar}
+      className={cn("py-3.5 pl-11 pr-5 transition-colors", destacada && "bg-[#007891]/[0.06] shadow-[inset_3px_0_0_#007891]")}
+    >
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold" title={solicitacao.unit_name}>
+          {solicitacao.unit_name}
         </p>
-        {solicitacao.rejection_reason ? <p className="mt-1.5 text-[0.8125rem]">Motivo: {solicitacao.rejection_reason}</p> : null}
+        <CopiarLink caminho={linkDaSolicitacao(solicitacao.id)} rotulo="Copiar link da solicitação" compacto />
+        {solicitacao.demand_id ? (
+          <Button size="sm" variant="outline" onClick={() => onVerDemanda(solicitacao.demand_id!)}>
+            Ver demanda
+          </Button>
+        ) : null}
+        {aguardando ? (
+          <div className="flex shrink-0 gap-1">
+            <Button size="sm" variant="ghost" onClick={() => onDecidir({ tipo: "recusar", solicitacao })} aria-label="Recusar" title="Recusar">
+              <X className="h-4 w-4" />
+            </Button>
+            <Button size="sm" onClick={() => onDecidir({ tipo: "aprovar", solicitacao })}>
+              <Check className="h-4 w-4" />
+              Aprovar
+            </Button>
+          </div>
+        ) : null}
       </div>
-      {aguardando ? (
-        <div className="flex shrink-0 gap-2">
-          <Button size="sm" variant="ghost" onClick={() => onDecidir({ tipo: "recusar", solicitacao })}>
-            <X className="h-4 w-4" />
-            Recusar
-          </Button>
-          <Button size="sm" onClick={() => onDecidir({ tipo: "aprovar", solicitacao })}>
-            <Check className="h-4 w-4" />
-            Aprovar
-          </Button>
-        </div>
+      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+        {itens.map(([rotulo, valor, extra]) => (
+          <div key={rotulo} className="min-w-0">
+            <dt className="text-muted-foreground">{rotulo}</dt>
+            <dd className="truncate font-medium" title={extra ? `${valor} · ${extra}` : valor}>
+              {valor}
+              {extra ? <span className="font-normal text-muted-foreground"> · {extra}</span> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 inline-flex max-w-full items-center gap-1.5 text-xs text-muted-foreground" title={solicitacao.roster_name}>
+        <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">{solicitacao.roster_name}</span>
+      </p>
+      {solicitacao.rejection_reason ? (
+        <p className="mt-2 rounded-md bg-destructive/5 px-2.5 py-1.5 text-xs">
+          <span className="font-medium text-destructive">Motivo: </span>
+          {solicitacao.rejection_reason}
+        </p>
       ) : null}
     </li>
   );
 }
 
-// Fila do suporte agrupada por grupo, como uma tabela dinâmica: o grupo é a linha de cima e
-// abre as solicitações dele.
+// Fila do suporte numa gaveta lateral (abre pelo botão do topo), agrupada por grupo: o grupo é a
+// linha de cima e abre as solicitações dele.
 export function OperacionalSolicitacoes({
+  aberta,
+  onClose,
   solicitacoes,
   status,
   onStatus,
   carregando,
   erro,
   onDecidida,
+  destaque = null,
+  onDestacar = () => undefined,
+  onVerDemanda = () => undefined,
 }: {
+  aberta: boolean;
+  onClose: () => void;
   solicitacoes: OperacionalSolicitacao[];
   status: OperacionalSolicitacaoStatus;
   onStatus: (status: OperacionalSolicitacaoStatus) => void;
   carregando: boolean;
   erro: string | null;
   onDecidida: () => void;
+  // Solicitação em foco (aberta por link ou clicada): fica marcada e vai para a barra de endereço.
+  destaque?: string | null;
+  onDestacar?: (id: string) => void;
+  onVerDemanda?: (demandaId: string) => void;
 }) {
   const [decisao, setDecisao] = useState<Decisao | null>(null);
   const [fechados, setFechados] = useState<Set<string>>(new Set());
   const grupos = useMemo(() => {
     const porGrupo = new Map<string, { id: string; nome: string; itens: OperacionalSolicitacao[] }>();
     for (const item of solicitacoes) {
-      const grupo = porGrupo.get(item.brnet_group_id) ?? { id: item.brnet_group_id, nome: item.group_name, itens: [] };
+      const grupo = porGrupo.get(item.brnet_group_id) ?? {
+        id: item.brnet_group_id,
+        nome: item.group_name,
+        itens: [],
+      };
       grupo.itens.push(item);
       porGrupo.set(item.brnet_group_id, grupo);
     }
@@ -126,82 +206,117 @@ export function OperacionalSolicitacoes({
       return proximo;
     });
 
+  // Com o modal de decisão aberto, o Esc fecha só ele.
+  useEffect(() => {
+    if (!aberta || decisao) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [aberta, decisao, onClose]);
+
+  if (!aberta) return null;
+
   return (
-    <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm" aria-labelledby="solicitacoes-titulo">
-      <header className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4 sm:px-6">
-        <h2 id="solicitacoes-titulo" className="mr-auto font-display text-lg font-semibold">
-          Solicitações por grupo
-        </h2>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar solicitações">
-          {STATUS_SOLICITACAO.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={status === item.id}
-              onClick={() => onStatus(item.id)}
-              className={cn(
-                "inline-flex h-9 items-center rounded-full border px-3.5 text-[0.8125rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                status === item.id ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
-              )}
-            >
-              {item.label}
-              {status === item.id && !carregando ? ` (${solicitacoes.length})` : ""}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      {erro ? (
-        <p className="px-6 py-8 text-center text-sm text-destructive">{erro}</p>
-      ) : carregando ? (
-        <div className="space-y-2 px-6 py-6">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <div key={index} className="h-10 animate-pulse rounded bg-muted" />
-          ))}
-        </div>
-      ) : grupos.length === 0 ? (
-        <p className="px-6 py-8 text-center text-sm text-muted-foreground">
-          {status === "sent" ? "Nenhuma solicitação aguardando decisão." : "Nada por aqui."}
-        </p>
-      ) : (
-        grupos.map((grupo) => {
-          const aberto = !fechados.has(grupo.id);
-          return (
-            <div key={grupo.id}>
+    <div className="fixed inset-0 z-50 flex animate-fade-in justify-end bg-foreground/30" onClick={onClose}>
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="solicitacoes-titulo"
+        onClick={(event) => event.stopPropagation()}
+        className="flex h-full w-full max-w-lg flex-col bg-card shadow-xl"
+      >
+        <header className="space-y-3 border-b border-border px-5 pb-4 pt-5">
+          <div className="flex items-center gap-3">
+            <h2 id="solicitacoes-titulo" className="mr-auto font-display text-xl font-semibold">
+              Solicitações
+            </h2>
+            <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Fechar">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar solicitações">
+            {STATUS_SOLICITACAO.map((item) => (
               <button
+                key={item.id}
                 type="button"
-                onClick={() => alternar(grupo.id)}
-                aria-expanded={aberto}
-                className="flex w-full items-center gap-2 border-b border-border bg-muted/50 px-5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-6"
+                aria-pressed={status === item.id}
+                onClick={() => onStatus(item.id)}
+                className={cn(
+                  "inline-flex h-8 items-center rounded-full border px-3 text-[0.8125rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  status === item.id ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
+                )}
               >
-                <ChevronRight className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", aberto && "rotate-90")} />
-                <span className="truncate font-display text-[0.9375rem] font-semibold">{grupo.nome}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  BR NET {grupo.id} · {grupo.itens.length} {grupo.itens.length === 1 ? "solicitação" : "solicitações"}
-                </span>
+                {item.label}
+                {status === item.id && !carregando ? ` (${solicitacoes.length})` : ""}
               </button>
-              {aberto ? (
-                <ul className="divide-y divide-border border-b border-border">
-                  {grupo.itens.map((solicitacao) => (
-                    <LinhaSolicitacao key={solicitacao.id} solicitacao={solicitacao} aguardando={status === "sent"} onDecidir={setDecisao} />
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          );
-        })
-      )}
+            ))}
+          </div>
+        </header>
 
-      <DecisaoModal
-        decisao={decisao}
-        onClose={() => setDecisao(null)}
-        onFeito={() => {
-          setDecisao(null);
-          onDecidida();
-        }}
-        onDesatualizada={onDecidida}
-      />
-    </section>
+        <div className="flex-1 overflow-y-auto">
+          {erro ? (
+            <p className="px-6 py-8 text-center text-sm text-destructive">{erro}</p>
+          ) : carregando ? (
+            <div className="space-y-2 px-6 py-6">
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={index} className="h-10 animate-pulse rounded bg-muted" />
+              ))}
+            </div>
+          ) : grupos.length === 0 ? (
+            <p className="px-6 py-8 text-center text-sm text-muted-foreground">
+              {status === "sent" ? "Nenhuma solicitação aguardando decisão." : "Nada por aqui."}
+            </p>
+          ) : (
+            grupos.map((grupo) => {
+              const aberto = !fechados.has(grupo.id);
+              return (
+                <div key={grupo.id}>
+                  <button
+                    type="button"
+                    onClick={() => alternar(grupo.id)}
+                    aria-expanded={aberto}
+                    className="flex w-full items-center gap-2 border-b border-border bg-muted/50 px-5 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ChevronRight className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", aberto && "rotate-90")} />
+                    <span className="truncate text-sm font-semibold" title={`BR NET ${grupo.id}`}>
+                      {grupo.nome}
+                    </span>
+                    <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">{grupo.itens.length}</span>
+                  </button>
+                  {aberto ? (
+                    <ul className="divide-y divide-border border-b border-border">
+                      {grupo.itens.map((solicitacao) => (
+                        <LinhaSolicitacao
+                          key={solicitacao.id}
+                          solicitacao={solicitacao}
+                          aguardando={status === "sent"}
+                          destacada={destaque === solicitacao.id}
+                          onDecidir={setDecisao}
+                          onDestacar={() => onDestacar(solicitacao.id)}
+                          onVerDemanda={onVerDemanda}
+                        />
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <DecisaoModal
+          decisao={decisao}
+          onClose={() => setDecisao(null)}
+          onFeito={() => {
+            setDecisao(null);
+            onDecidida();
+          }}
+          onDesatualizada={onDecidida}
+        />
+      </aside>
+    </div>
   );
 }
 
@@ -216,17 +331,22 @@ function DecisaoModal({
   onFeito: () => void;
   onDesatualizada: () => void;
 }) {
-  const [temVisita, setTemVisita] = useState(true);
+  const [inicio, setInicio] = useState("");
   const [disparo, setDisparo] = useState("");
+  // Enquanto o suporte não mexe no disparo, ele acompanha o início (9h do mesmo dia).
+  const [disparoEditado, setDisparoEditado] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  // Cada solicitação começa limpa; a data e hora sugeridas pelo cliente já vêm preenchidas.
+  // Cada solicitação começa limpa, com as datas sugeridas pelo cliente já preenchidas.
   useEffect(() => {
     if (!decisao) return;
-    setTemVisita(true);
-    setDisparo(campoDataHora(decisao.solicitacao.dispatch_suggested_at));
+    const sugerido = campoDataHora(decisao.solicitacao.dispatch_suggested_at);
+    const dia = decisao.solicitacao.start_suggested_for?.slice(0, 10) || sugerido.slice(0, 10) || hojeEmSaoPaulo();
+    setInicio(dia);
+    setDisparo(sugerido || `${dia}T09:00`);
+    setDisparoEditado(Boolean(sugerido));
     setMotivo("");
     setErro(null);
   }, [decisao]);
@@ -248,9 +368,7 @@ function DecisaoModal({
     event.preventDefault();
     setEnviando(true);
     setErro(null);
-    const falha = aprovar
-      ? await enviar(`${base}/aprovar`, { temVisita, disparo: disparo || null })
-      : await enviar(`${base}/recusar`, { motivo });
+    const falha = aprovar ? await enviar(`${base}/aprovar`, { inicio, disparo }) : await enviar(`${base}/recusar`, { motivo });
     setEnviando(false);
     if (!falha) return onFeito();
     setErro(falha.mensagem);
@@ -284,34 +402,34 @@ function DecisaoModal({
         <div className="space-y-4 px-6 py-5 text-sm">
           {aprovar ? (
             <>
-              <fieldset className="space-y-1.5">
-                <legend className="font-medium">Visita técnica</legend>
-                <div className="flex gap-2">
-                  {[
-                    { valor: true, label: "Com visita" },
-                    { valor: false, label: "Sem visita" },
-                  ].map((opcao) => (
-                    <button
-                      key={opcao.label}
-                      type="button"
-                      onClick={() => setTemVisita(opcao.valor)}
-                      aria-pressed={temVisita === opcao.valor}
-                      className={cn(
-                        "h-9 rounded-md border px-3 text-sm font-medium transition-colors",
-                        temVisita === opcao.valor ? "border-primary bg-primary/10 text-primary" : "border-input hover:bg-muted",
-                      )}
-                    >
-                      {opcao.label}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
+              <label className="block space-y-1.5">
+                <span className="font-medium">Início da demanda</span>
+                <input
+                  type="date"
+                  value={inicio}
+                  onChange={(event) => {
+                    setInicio(event.target.value);
+                    if (!disparoEditado && event.target.value) setDisparo(`${event.target.value}T09:00`);
+                  }}
+                  required
+                  className={CAMPO}
+                />
+                <span className="block text-xs text-muted-foreground">Pode ser meses à frente. Até lá, a unidade aparece como não iniciada.</span>
+              </label>
               <label className="block space-y-1.5">
                 <span className="font-medium">Disparo do questionário</span>
-                <input type="datetime-local" value={disparo} onChange={(event) => setDisparo(event.target.value)} required={!temVisita} className={CAMPO} />
+                <input
+                  type="datetime-local"
+                  value={disparo}
+                  onChange={(event) => {
+                    setDisparo(event.target.value);
+                    setDisparoEditado(true);
+                  }}
+                  required
+                  className={CAMPO}
+                />
                 <span className="block text-xs text-muted-foreground">
-                  Horário de Brasília.{" "}
-                  {temVisita ? "Em branco, o questionário sai na véspera da visita." : "Sem visita, data e hora são obrigatórias."}
+                  Horário de Brasília. A visita técnica, se houver, é definida depois pela segurança.
                 </span>
               </label>
             </>
