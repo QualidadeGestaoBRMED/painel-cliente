@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+
 import { CampoBusca } from "@/src/components/cliente/cliente-busca";
 import { faseDe } from "@/src/components/operacional/fases";
 import { normalizeText } from "@/src/core/utils/normalize";
@@ -49,7 +51,8 @@ export function filtrarUnidades(grupo: OperacionalGrupo, termo: string) {
   return grupo.unidades.filter((unidade) => faseDe(unidade) !== "concluida" && (grupoBate || normalizeText(unidade.nome).includes(termo)));
 }
 
-// Seletor compacto; com filtro aplicado fica na cor primária, para ver de relance o que está filtrado.
+// Seletor no padrão dos dashboards da BR MED: pílula branca com um ponto à esquerda. Com filtro
+// aplicado, fica no tom petróleo claro e o ponto acende, para ver de relance o que está filtrado.
 function Seletor<T extends string>({
   rotulo,
   valor,
@@ -65,21 +68,30 @@ function Seletor<T extends string>({
 }) {
   const ativo = valor !== padrao;
   return (
-    <select
-      aria-label={rotulo}
-      value={valor}
-      onChange={(event) => onChange(event.target.value as T)}
+    <label
       className={cn(
-        "h-9 w-40 shrink-0 truncate rounded-md border bg-card pl-3 pr-8 text-[0.8125rem] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        ativo ? "border-primary bg-primary/5 text-primary" : "border-input text-foreground",
+        "relative flex h-[38px] w-44 shrink-0 items-center rounded-[10px] border text-[13.5px] text-[#193B4F] transition-colors focus-within:ring-2 focus-within:ring-[#7EBFCC]",
+        ativo ? "border-[#7EBFCC] bg-[#E8F2F4]" : "border-[#DFE0E2] bg-white hover:bg-[#F7F9FA]",
       )}
     >
-      {opcoes.map((opcao) => (
-        <option key={opcao.id} value={opcao.id}>
-          {opcao.label}
-        </option>
-      ))}
-    </select>
+      <span
+        className={cn("pointer-events-none absolute left-[15px] size-[7px] rounded-full", ativo ? "bg-[#00AFAA]" : "bg-[#C6CBCE]")}
+        aria-hidden="true"
+      />
+      <select
+        aria-label={rotulo}
+        value={valor}
+        onChange={(event) => onChange(event.target.value as T)}
+        className="h-full w-full cursor-pointer appearance-none truncate bg-transparent pl-[31px] pr-8 outline-none"
+      >
+        {opcoes.map((opcao) => (
+          <option key={opcao.id} value={opcao.id}>
+            {opcao.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-2.5 size-3.5" aria-hidden="true" />
+    </label>
   );
 }
 
@@ -98,12 +110,12 @@ export function OperacionalFiltros({
   const ordenados = [...grupos].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 
   return (
-    <div className="flex min-w-0 flex-nowrap items-center gap-3" role="group" aria-label="Filtros">
+    <div className="flex min-w-0 flex-wrap items-center gap-2.5" role="group" aria-label="Filtros">
       <CampoBusca
         valor={filtros.busca}
         onChange={(valor) => mudar("busca", valor)}
         placeholder="Buscar grupo ou unidade"
-        className="min-w-[14rem] max-w-[26rem] flex-1 [&_input]:h-9 [&_input]:text-[0.8125rem]"
+        className="min-w-[14rem] max-w-[26rem] flex-1 [&_input]:h-[38px] [&_input]:rounded-[10px] [&_input]:border-[#DFE0E2] [&_input]:bg-white [&_input]:text-[13.5px] [&_input]:text-[#193B4F] [&_input]:placeholder:text-[#9AA3A8] [&_input:focus-visible]:border-[#7EBFCC] [&_input:focus-visible]:ring-0"
       />
       <Seletor
         rotulo="Grupo"
@@ -130,7 +142,7 @@ export function OperacionalFiltros({
         <button
           type="button"
           onClick={() => onChange(FILTROS_VAZIOS)}
-          className="shrink-0 whitespace-nowrap text-[0.8125rem] font-medium text-primary hover:underline"
+          className="shrink-0 whitespace-nowrap text-[13px] font-medium text-[#007891] hover:underline"
         >
           Limpar
         </button>

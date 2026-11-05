@@ -69,9 +69,10 @@ export function OperacionalKanban({
   const collator = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
   return (
     <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm" aria-label="Kanban das fases">
-      <div className="flex flex-nowrap items-center gap-3 overflow-x-auto border-b border-border px-5 py-3 sm:px-6">{filtros}</div>
-      <div className="overflow-x-auto bg-muted/30">
-        <ol className="grid auto-cols-[minmax(14.5rem,1fr)] grid-flow-col gap-3 p-4 sm:p-5">
+      <div className="border-b border-border px-5 py-3 sm:px-6">{filtros}</div>
+      <div className="bg-muted/30">
+        {/* As seis fases cabem na largura da tela, sem rolagem lateral; em telas menores quebram em linhas. */}
+        <ol className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3 xl:grid-cols-6 xl:gap-2.5 xl:p-4">
           {FASES.map((fase) => {
             const daFase = itens
               .filter((item) => faseDe(item.unidade) === fase.id)
