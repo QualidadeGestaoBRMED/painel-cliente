@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { diasDesde } from "@/src/components/cliente/cliente-jornada-ui";
-import { Dica } from "@/src/components/cliente/cliente-quorum";
+import { Ajuda } from "@/src/components/ui/ajuda";
 import { Button } from "@/src/components/ui/button";
 import { cn } from "@/src/lib/utils";
 import type { ClienteAtividade, ClienteAtividadeTipo, ClienteUnidade } from "@/src/types/cliente";
@@ -71,9 +71,9 @@ export function ClientePendencias({
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="pendencias-titulo">
-      <h2 id="pendencias-titulo" className="flex items-center gap-1.5 font-display text-xl font-semibold leading-tight tracking-tight">
+      <h2 id="pendencias-titulo" className="flex items-center gap-1.5 text-[17px] font-medium leading-tight tracking-[-0.01em] text-[#193B4F] dark:text-foreground">
         O que a BR MED aguarda de você
-        <Dica texto="Essas pendências impedem o avanço da sua demanda." />
+        <Ajuda rotulo="Sobre as pendências" texto="Essas pendências impedem o avanço da sua demanda." />
       </h2>
 
       {!atual ? (
@@ -84,7 +84,7 @@ export function ClientePendencias({
         <>
           {/* Resumo e tipos de pendência numa linha só, fora do cartão: dentro dele fica apenas a lista. */}
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[0.8125rem] text-muted-foreground">
+            <span className="text-[13px] text-[#767A7B] dark:text-muted-foreground">
               {pendencias.length} {pendencias.length === 1 ? "pendência" : "pendências"} em {unidadesComPendencia}{" "}
               {unidadesComPendencia === 1 ? "unidade" : "unidades"}
             </span>
@@ -119,14 +119,14 @@ export function ClientePendencias({
               return (
                 <li key={item.unidade.id} className="flex items-center gap-4 border-b border-border py-4">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display text-[0.9375rem] font-semibold">{item.unidade.nome}</span>
+                    <span className="block truncate text-[14px] font-medium text-[#193B4F] dark:text-foreground">{item.unidade.nome}</span>
                     <Detalhe {...item} />
                   </span>
                   {desde ? <span className="shrink-0 text-[0.8125rem] text-muted-foreground">{desde}</span> : null}
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-[2.125rem] shrink-0 border-primary px-3.5 font-display font-semibold text-primary hover:bg-primary/10 hover:text-primary"
+                    className="h-[2.125rem] shrink-0 border-primary px-3.5 text-[13px] font-medium text-primary hover:bg-primary/10 hover:text-primary"
                     onClick={() => onAgir(item.unidade, atual.tipo)}
                   >
                     {atual.botao}

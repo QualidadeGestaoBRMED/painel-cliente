@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-import { ChevronRight, Lock, Search } from "lucide-react";
+import { Lock, Search } from "lucide-react";
 
 import { diasDesde } from "@/src/components/cliente/cliente-jornada-ui";
 import { formatDiaMes } from "@/src/core/services/cliente-jornada.service";
@@ -161,27 +161,9 @@ const ORDEM: Record<ClienteJornada["situacao"], number> = {
 
 const COLUNAS = "grid-cols-[minmax(0,180px)_minmax(0,1fr)_2.75rem] gap-6";
 const ETAPAS = "grid grid-cols-5 gap-1";
-
-// Grupo de unidades na visão operacional: as linhas são as mesmas do cliente, sob o nome do grupo.
-export type MatrizGrupo = {
-  id: string;
-  nome: string;
-  unidades: ClienteUnidade[];
-  acao?: React.ReactNode;
-};
-
-// O mesmo desenho serve ao cliente (as unidades dele) e ao operacional (todas, agrupadas por grupo).
-const TEXTOS = {
-  cliente: {
-    titulo: "Suas avaliações, etapa por etapa",
-    comCliente: "Depende de você",
-  },
-  operacional: {
-    // Sem título: a linha de filtros já abre a tabela.
-    titulo: null,
-    comCliente: "Com o cliente",
-  },
-} as const;
+const COM_CLIENTE = "Depende de você";
+// A tabela abre com as primeiras unidades (as que mais pedem atenção vêm antes) e um "ver mais".
+const PRIMEIRAS = 3;
 
 function ordenar(unidades: ClienteUnidade[], filtro: Filtro) {
   return unidades
@@ -189,33 +171,19 @@ function ordenar(unidades: ClienteUnidade[], filtro: Filtro) {
     .sort((a, b) => ORDEM[a.jornada.situacao] - ORDEM[b.jornada.situacao] || tempoParado(b.jornada) - tempoParado(a.jornada) || a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
-// A linha abre o detalhe; a última coluna é a lupa (cliente) ou o que a tela passar em `acoes`
-// (o menu do operacional). Ficam lado a lado, e não um dentro do outro, porque são dois botões.
-function LinhaUnidade({
-  unidade,
-  onOpen,
-  acoes,
-  selo,
-}: {
-  unidade: ClienteUnidade;
-  onOpen: (unidade: ClienteUnidade) => void;
-  acoes?: (unidade: ClienteUnidade) => React.ReactNode;
-  selo?: (unidade: ClienteUnidade) => React.ReactNode;
-}) {
+// A linha abre o detalhe; a lupa no fim faz o mesmo. Ficam lado a lado, e não um dentro do outro,
+// porque são dois botões.
+function LinhaUnidade({ unidade, onOpen }: { unidade: ClienteUnidade; onOpen: (unidade: ClienteUnidade) => void }) {
   const celulas = celulasDaUnidade(unidade);
   return (
-    <li id={`demanda-${unidade.id}`} className="group transition-colors hover:bg-muted/40">
-      <div className={cn("grid items-center px-5 sm:px-6", COLUNAS)}>
+    <li className={cn("group grid items-center px-5 transition-colors hover:bg-muted/40 sm:px-6", COLUNAS)}>
         <button
           type="button"
           onClick={() => onOpen(unidade)}
           className="col-span-2 grid grid-cols-subgrid items-center py-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="min-w-0">
-            <span className="block truncate font-display text-[0.9375rem] font-semibold" title={unidade.nome}>
-              {unidade.nome}
-            </span>
-            {selo ? <span className="mt-1 block">{selo(unidade)}</span> : null}
+          <span className="block min-w-0 truncate text-[14px] font-medium text-[#193B4F] dark:text-foreground" title={unidade.nome}>
+            {unidade.nome}
           </span>
           <span className={ETAPAS}>
             {celulas.map((celula, index) => (
@@ -223,78 +191,35 @@ function LinhaUnidade({
             ))}
           </span>
         </button>
-        {acoes ? (
-          acoes(unidade)
-        ) : (
-          <button
-            type="button"
-            onClick={() => onOpen(unidade)}
-            title="Ver detalhes da avaliação"
-            aria-label={`Ver detalhes de ${unidade.nome}`}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-primary transition-colors hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:border-primary group-hover:bg-primary/10"
-          >
-            <Search className="h-[1.125rem] w-[1.125rem]" strokeWidth={2.2} />
-          </button>
-        )}
-      </div>
+        <button
+          type="button"
+          onClick={() => onOpen(unidade)}
+          title="Ver detalhes da avaliação"
+          aria-label={`Ver detalhes de ${unidade.nome}`}
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-primary transition-colors hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:border-primary group-hover:bg-primary/10"
+        >
+          <Search className="h-[1.125rem] w-[1.125rem]" strokeWidth={2.2} />
+        </button>
     </li>
   );
 }
 
-// Cabeçalho do grupo, como a linha de total de uma tabela dinâmica: abre e fecha as unidades dele.
-function CabecalhoGrupo({ grupo, linhas, aberto, onAlternar }: { grupo: MatrizGrupo; linhas: number; aberto: boolean; onAlternar: () => void }) {
-  return (
-    <div className="flex items-center gap-3 border-b border-border bg-muted/50 px-5 py-2.5 sm:px-6">
-      <button
-        type="button"
-        onClick={onAlternar}
-        aria-expanded={aberto}
-        className="flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <ChevronRight className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", aberto && "rotate-90")} />
-        <span className="truncate font-display text-[0.9375rem] font-semibold">{grupo.nome}</span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          BR NET {grupo.id} · {linhas} {linhas === 1 ? "unidade" : "unidades"}
-        </span>
-      </button>
-      {grupo.acao}
-    </div>
-  );
-}
-
-function itensDaLegenda(comCliente: string) {
-  return [
-    [comCliente, "bg-[#00AFAA]"],
-    ["Com a BR MED", "bg-[#9BD5E1]"],
-    ["Data marcada", "bg-card shadow-[inset_0_0_0_1.5px_#7EBFCC]"],
-    ["Concluída", "bg-[#007891]"],
-    ["Aguardando etapas anteriores", "bg-[#F3F3F3] shadow-[inset_0_0_0_1px_#DFE0E2]"],
-  ] as const;
-}
-
-// Legenda sempre à vista, numa linha fina (operacional: a equipe lê a matriz o dia todo).
-function LegendaEmLinha({ comCliente }: { comCliente: string }) {
-  return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Legenda das cores">
-      {itensDaLegenda(comCliente).map(([nome, cor]) => (
-        <li key={nome} className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          <span className={cn("h-2.5 w-5 rounded-full", cor)} aria-hidden="true" />
-          {nome}
-        </li>
-      ))}
-    </ul>
-  );
-}
+const LEGENDA = [
+  [COM_CLIENTE, "bg-[#00AFAA]"],
+  ["Com a BR MED", "bg-[#9BD5E1]"],
+  ["Data marcada", "bg-card shadow-[inset_0_0_0_1.5px_#7EBFCC]"],
+  ["Concluída", "bg-[#007891]"],
+  ["Aguardando etapas anteriores", "bg-[#F3F3F3] shadow-[inset_0_0_0_1px_#DFE0E2]"],
+] as const;
 
 // Legenda recolhida numa pílula, como o botão do guia: abre ao passar o mouse (ou no foco, ou
 // num toque no celular), sem ocupar a linha dos filtros o tempo todo.
-function Legenda({ comCliente }: { comCliente: string }) {
+function Legenda() {
   const [aberta, setAberta] = useState(false);
-  const itens = itensDaLegenda(comCliente);
   const rotulo = (
     <>
       <span className="flex" aria-hidden="true">
-        {itens.slice(0, 4).map(([nome, cor]) => (
+        {LEGENDA.slice(0, 4).map(([nome, cor]) => (
           <span key={nome} className={cn("-ml-1 h-3 w-3 rounded-full ring-2 ring-card first:ml-0", cor)} />
         ))}
       </span>
@@ -321,7 +246,7 @@ function Legenda({ comCliente }: { comCliente: string }) {
             aberta && "max-w-[60rem] pr-4 opacity-100",
           )}
         >
-          {itens.map(([nome, cor]) => (
+          {LEGENDA.map(([nome, cor]) => (
             <span key={nome} className="inline-flex items-center gap-1.5">
               <span className={cn("h-3 w-6 rounded-full", cor)} />
               {nome}
@@ -334,84 +259,39 @@ function Legenda({ comCliente }: { comCliente: string }) {
   );
 }
 
-// Matriz de trilhas: uma linha por unidade, uma coluna por etapa. Substitui o Gantt na
-// visão do cliente e mostra as trilhas paralelas (visita e questionário) lado a lado.
-// Com `grupos`, as unidades vêm agrupadas por grupo (visão operacional).
+// Matriz de trilhas do cliente: uma linha por unidade, uma coluna por etapa, com as trilhas
+// paralelas (visita e questionário) lado a lado. O operacional usa o kanban.
 export function ClienteMatrizTrilhas({
   unidades,
-  grupos,
-  visao = "cliente",
   busca,
   onOpen,
-  acoes,
-  selo,
-  faixa,
 }: {
-  unidades?: ClienteUnidade[];
-  grupos?: MatrizGrupo[];
-  visao?: keyof typeof TEXTOS;
+  unidades: ClienteUnidade[];
   // Campo de busca da página, posto na linha dos filtros.
   busca?: React.ReactNode;
   onOpen: (unidade: ClienteUnidade) => void;
-  // Última coluna de cada linha no lugar da lupa (o menu de ações do operacional).
-  acoes?: (unidade: ClienteUnidade) => React.ReactNode;
-  // Linha extra sob o nome da unidade (a fase, no operacional).
-  selo?: (unidade: ClienteUnidade) => React.ReactNode;
-  // Faixa sob os controles (as fases, no operacional).
-  faixa?: React.ReactNode;
 }) {
   const [filtro, setFiltro] = useState<Filtro>("todas");
-  const [fechados, setFechados] = useState<Set<string>>(new Set());
-  const textos = TEXTOS[visao];
-  const todas = useMemo(() => unidades ?? grupos?.flatMap((grupo) => grupo.unidades) ?? [], [unidades, grupos]);
+  const [todas, setTodas] = useState(false);
   const contagem = {
-    todas: todas.length,
-    cliente: todas.filter((unidade) => unidade.jornada.situacao === "aguardando_cliente").length,
-    brmed: todas.filter((unidade) => unidade.jornada.situacao === "com_brmed").length,
+    todas: unidades.length,
+    cliente: unidades.filter((unidade) => unidade.jornada.situacao === "aguardando_cliente").length,
+    brmed: unidades.filter((unidade) => unidade.jornada.situacao === "com_brmed").length,
   };
-  const linhas = useMemo(() => ordenar(todas, filtro), [todas, filtro]);
-  // Grupos sem unidade no filtro somem; os que têm algo com o cliente vêm primeiro, como as linhas.
-  const blocos = useMemo(
-    () =>
-      (grupos ?? [])
-        .map((grupo) => ({ grupo, linhas: ordenar(grupo.unidades, filtro) }))
-        .filter((bloco) => bloco.linhas.length > 0)
-        .sort((a, b) => ORDEM[a.linhas[0].jornada.situacao] - ORDEM[b.linhas[0].jornada.situacao] || a.grupo.nome.localeCompare(b.grupo.nome, "pt-BR")),
-    [grupos, filtro],
-  );
-  const alternar = (id: string) =>
-    setFechados((atual) => {
-      const proximo = new Set(atual);
-      if (proximo.has(id)) proximo.delete(id);
-      else proximo.add(id);
-      return proximo;
-    });
-  const vazio = grupos ? blocos.length === 0 : linhas.length === 0;
-  const operacional = visao === "operacional";
-  const visiveis = grupos ? blocos.reduce((total, bloco) => total + bloco.linhas.length, 0) : linhas.length;
+  const linhas = useMemo(() => ordenar(unidades, filtro), [unidades, filtro]);
+  const visiveis = todas ? linhas : linhas.slice(0, PRIMEIRAS);
 
   return (
-    <section className="flex flex-col gap-3" aria-label={textos.titulo ?? "Avaliações por grupo"}>
-      {textos.titulo ? <h2 className="font-display text-xl font-semibold leading-tight tracking-tight">{textos.titulo}</h2> : null}
-      {operacional ? null : (
-        <>
+    <section className="flex flex-col gap-3" aria-label="Suas avaliações, etapa por etapa">
+      <h2 className="text-[17px] font-medium leading-tight tracking-[-0.01em] text-[#193B4F] dark:text-foreground">Suas avaliações, etapa por etapa</h2>
       {/* Busca, filtros e legenda numa linha só, fora do cartão: dentro dele fica apenas a tabela. */}
       <div className="flex flex-wrap items-center gap-3">
         {busca}
         <div className="ml-auto flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar unidades">
-          {grupos && blocos.length > 1 ? (
-            <button
-              type="button"
-              onClick={() => setFechados(fechados.size > 0 ? new Set() : new Set(blocos.map((bloco) => bloco.grupo.id)))}
-              className="mr-1 text-[0.8125rem] font-medium text-primary hover:underline"
-            >
-              {fechados.size > 0 ? "Expandir todos" : "Recolher todos"}
-            </button>
-          ) : null}
           {(
             [
               ["todas", "Todas"],
-              ["cliente", textos.comCliente],
+              ["cliente", COM_CLIENTE],
               ["brmed", "Com a BR MED"],
             ] as const
           ).map(([id, label]) => (
@@ -429,41 +309,13 @@ export function ClienteMatrizTrilhas({
             </button>
           ))}
         </div>
-        <Legenda comCliente={textos.comCliente} />
+        <Legenda />
       </div>
-        </>
-      )}
 
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-        {operacional ? (
-          // Operacional: filtros e legenda viram o cabeçalho do próprio cartão da tabela.
-          <div className="border-b border-border">
-            {/* Controles numa linha, as fases numa faixa própria; em tela estreita cada uma rola para o lado. */}
-            <div className="overflow-x-auto px-5 py-3 sm:px-6">{busca}</div>
-            {faixa ? <div className="overflow-x-auto border-t border-border px-5 py-2.5 sm:px-6">{faixa}</div> : null}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border bg-muted/40 px-5 py-2 text-xs text-muted-foreground sm:px-6">
-              <span className="font-medium text-foreground">
-                {visiveis} {visiveis === 1 ? "unidade" : "unidades"}
-                {grupos ? ` em ${blocos.length} ${blocos.length === 1 ? "grupo" : "grupos"}` : ""}
-              </span>
-              {grupos && blocos.length > 1 ? (
-                <button
-                  type="button"
-                  onClick={() => setFechados(fechados.size > 0 ? new Set() : new Set(blocos.map((bloco) => bloco.grupo.id)))}
-                  className="font-medium text-primary hover:underline"
-                >
-                  {fechados.size > 0 ? "Expandir todos" : "Recolher todos"}
-                </button>
-              ) : null}
-              <div className="ml-auto">
-                <LegendaEmLinha comCliente={textos.comCliente} />
-              </div>
-            </div>
-          </div>
-        ) : null}
         <div className="overflow-x-auto">
           <div className="min-w-[64rem]">
-            <div className={cn("grid border-b border-border px-5 py-3 font-display text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:px-6", COLUNAS)}>
+            <div className={cn("grid border-b border-border px-5 py-3 text-[13px] text-[#767A7B] dark:text-muted-foreground sm:px-6", COLUNAS)}>
               <span>Unidade</span>
               <span className={cn(ETAPAS, "text-center")}>
                 {["Início", "Visitas", "Questionário", "Elaboração", "Apresentação"].map((coluna) => (
@@ -472,46 +324,32 @@ export function ClienteMatrizTrilhas({
               </span>
               <span />
             </div>
-            {vazio ? (
+            {linhas.length === 0 ? (
               <p className="px-6 py-10 text-center text-sm text-muted-foreground">Nenhuma unidade neste filtro.</p>
-            ) : grupos ? (
-              blocos.map(({ grupo, linhas: doGrupo }) => {
-                const aberto = !fechados.has(grupo.id);
-                return (
-                  <div key={grupo.id}>
-                    <CabecalhoGrupo grupo={grupo} linhas={doGrupo.length} aberto={aberto} onAlternar={() => alternar(grupo.id)} />
-                    {aberto ? (
-                      <ul className="divide-y divide-border border-b border-border">
-                        {doGrupo.map((unidade) => (
-                          <LinhaUnidade
-                            key={unidade.id}
-                            unidade={unidade}
-                            onOpen={onOpen}
-                            acoes={acoes}
-                            selo={selo}
-                          />
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                );
-              })
             ) : (
-              <ul className="divide-y divide-border">
-                {linhas.map((unidade) => (
-                  <LinhaUnidade
-                            key={unidade.id}
-                            unidade={unidade}
-                            onOpen={onOpen}
-                            acoes={acoes}
-                            selo={selo}
-                          />
-                ))}
-              </ul>
+              <>
+                <ul className="divide-y divide-border">
+                  {visiveis.map((unidade) => (
+                    <LinhaUnidade key={unidade.id} unidade={unidade} onOpen={onOpen} />
+                  ))}
+                </ul>
+                {linhas.length > PRIMEIRAS ? (
+                  // Link de texto, centralizado, sem cara de botão.
+                  <div className="border-t border-border py-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setTodas((atual) => !atual)}
+                      aria-expanded={todas}
+                      className="text-[13px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {todas ? "Ver menos" : `Ver mais (${linhas.length - PRIMEIRAS})`}
+                    </button>
+                  </div>
+                ) : null}
+              </>
             )}
           </div>
         </div>
-
       </div>
     </section>
   );
