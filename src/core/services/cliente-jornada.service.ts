@@ -204,6 +204,33 @@ export function jornadaDaUnidade({
 // Linha do tempo detalhada: cada ida e volta entre BR MED e cliente. O que já tem data vem do
 // Pipefy ou da API COPSOQ; o que acontece mas não é gravado em lugar nenhum aparece como
 // `sem_registro`, com a lacuna correspondente (docs/painel-cliente-lacunas-de-dados.md).
+// Datas sugeridas que venceram sem o cliente escolher: o vencimento (dele) e a vez da BR MED
+// sugerir outras, logo em seguida.
+function eventosDeVencidas(
+  evento: (item: Omit<ClienteEvento, "detalhe" | "lacuna"> & Partial<Pick<ClienteEvento, "detalhe" | "lacuna">>) => void,
+  tipo: "visita" | "apresentacao",
+  vencidas: { em: string; opcoes: string[] },
+) {
+  const nome = tipo === "visita" ? "da visita" : "da apresentação";
+  evento({
+    id: `${tipo}-vencidas`,
+    titulo: `Datas ${nome} venceram sem resposta`,
+    responsavel: "cliente",
+    estado: "feito",
+    data: vencidas.em,
+    detalhe: vencidas.opcoes.length ? `sugeridas: ${vencidas.opcoes.map(formatDiaMes).join(", ")}` : null,
+    fonte: "calculado",
+  });
+  evento({
+    id: `${tipo}-novas-datas`,
+    titulo: `A BR MED vai sugerir novas datas ${nome}`,
+    responsavel: "brmed",
+    estado: "agora",
+    data: null,
+    fonte: "calculado",
+  });
+}
+
 export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): ClienteEvento[] {
   const etapa = (id: ClienteJornadaEtapa["id"]) => jornada.etapas.find((item) => item.id === id) ?? null;
   const solicitacao = etapa("solicitacao");
@@ -232,12 +259,15 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
       fonte: "sem_registro",
       lacuna: "L1",
     });
+    // Datas que venceram sem resposta: fica registrado, e a vez volta para a BR MED.
+    const vencidas = (jornada.visitas ?? []).find((item) => item.status === "a_agendar" && item.vencidas)?.vencidas ?? null;
+    if (vencidas) eventosDeVencidas(evento, "visita", vencidas);
     const escolhida = Boolean(jornada.visitaEm) || visita.status === "concluida";
     evento({
       id: "visita-escolha",
       titulo: "Você escolheu a data da visita",
       responsavel: "cliente",
-      estado: escolhida ? "feito" : pendente("visita") ? "agora" : "pendente",
+      estado: escolhida ? "feito" : pendente("visita") && !vencidas ? "agora" : "pendente",
       data: null,
       detalhe: jornada.visitaEm ? `visita em ${formatDiaMes(jornada.visitaEm)}` : null,
       fonte: "sem_registro",
@@ -330,6 +360,8 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
     fonte: "sem_registro",
     lacuna: "L5",
   });
+  const apresentacaoVencida = jornada.apresentacao?.status === "a_agendar" ? (jornada.apresentacao.vencidas ?? null) : null;
+  if (apresentacaoVencida) eventosDeVencidas(evento, "apresentacao", apresentacaoVencida);
   evento({
     id: "apresentacao-escolha",
     titulo: "Você escolheu a data da apresentação",

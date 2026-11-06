@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 type PageProps = {
-  searchParams: Promise<{ grupo?: string | string[]; protocolo?: string | string[]; visao?: string | string[] }>;
+  searchParams: Promise<{ grupo?: string | string[]; protocolo?: string | string[]; visao?: string | string[]; aba?: string | string[] }>;
 };
 
 // MVP do painel do cliente. Por enquanto exige a sessão interna e o grupo vem da
@@ -30,6 +30,13 @@ export default async function ClientePage({ searchParams }: PageProps) {
   // Login mostrado no topo: a parte do e-mail antes do @.
   const usuario = session.user?.email?.split("@")[0];
   return (
-    <ClientePageClient initialGrupo={grupo} initialProtocolo={primeiro(params.protocolo)} usuario={usuario} operador={operador} />
+    <ClientePageClient
+      initialGrupo={grupo}
+      initialProtocolo={primeiro(params.protocolo)}
+      // `?aba=participantes` abre a unidade direto na aba de participantes (menu do operacional).
+      initialAba={primeiro(params.aba) === "participantes" ? "participantes" : undefined}
+      usuario={usuario}
+      operador={operador}
+    />
   );
 }

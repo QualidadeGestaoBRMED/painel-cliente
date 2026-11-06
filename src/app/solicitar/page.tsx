@@ -4,13 +4,14 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import SolicitarPageClient from "@/src/app/solicitar/solicitar-page-client";
+import { isNr1Operator } from "@/src/lib/nr1-access";
 
 export const metadata: Metadata = {
   title: "Solicitar avaliação | BR MED",
 };
 
 type PageProps = {
-  searchParams: Promise<{ grupo?: string | string[] }>;
+  searchParams: Promise<{ grupo?: string | string[]; nome?: string | string[]; origem?: string | string[] }>;
 };
 
 export default async function SolicitarPage({ searchParams }: PageProps) {
@@ -18,7 +19,16 @@ export default async function SolicitarPage({ searchParams }: PageProps) {
   if (!session) redirect("/login");
 
   const params = await searchParams;
-  const grupo = Array.isArray(params.grupo) ? params.grupo[0] : params.grupo;
+  const primeiro = (valor?: string | string[]) => (Array.isArray(valor) ? valor[0] : valor)?.trim() || null;
   const usuario = session.user?.email?.split("@")[0];
-  return <SolicitarPageClient grupo={grupo?.trim() || null} usuario={usuario} />;
+  // O suporte abre a solicitação em nome do cliente, a partir do painel operacional.
+  const operacional = primeiro(params.origem) === "operacional" && isNr1Operator(session.user?.email);
+  return (
+    <SolicitarPageClient
+      grupo={primeiro(params.grupo)}
+      nomeGrupo={operacional ? primeiro(params.nome) : null}
+      operacional={operacional}
+      usuario={usuario}
+    />
+  );
 }

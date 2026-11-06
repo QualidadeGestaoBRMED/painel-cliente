@@ -91,3 +91,29 @@ export async function jornadaForward(
     return Response.json({ error: "A Jornada não respondeu." }, { status: 502 });
   }
 }
+
+// Arquivo da Jornada (relatório anexado) repassado como veio: `jornadaForward` lê o corpo como texto.
+export async function jornadaDownload(path: string, email: string | null): Promise<Response> {
+  let config: ReturnType<typeof jornadaConfig>;
+  try {
+    config = jornadaConfig();
+  } catch (error) {
+    return Response.json({ error: (error as Error).message }, { status: 500 });
+  }
+  try {
+    const response = await fetch(`${config.baseUrl}/v1${path}`, {
+      headers: { "X-Api-Key": config.apiKey, ...actorHeader(email) },
+      cache: "no-store",
+      signal: AbortSignal.timeout(90_000),
+    });
+    if (!response.ok) return new Response(await response.text(), { status: response.status, headers: { "Content-Type": "application/json" } });
+    const headers = new Headers();
+    for (const name of ["Content-Type", "Content-Disposition"]) {
+      const value = response.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+    return new Response(response.body, { status: 200, headers });
+  } catch {
+    return Response.json({ error: "A Jornada não respondeu." }, { status: 502 });
+  }
+}

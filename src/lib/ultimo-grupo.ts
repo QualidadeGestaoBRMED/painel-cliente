@@ -10,6 +10,16 @@ export function lembrarGrupo(grupo: string) {
   }
 }
 
+// O grupo lembrado deixou de existir na Jornada (banco recriado, seed novo): esquece, para o
+// "ver como cliente" não voltar sempre para uma tela vazia.
+export function esquecerGrupo(grupo: string) {
+  try {
+    if (window.localStorage.getItem(CHAVE) === grupo) window.localStorage.removeItem(CHAVE);
+  } catch {
+    // sem armazenamento: nada a esquecer
+  }
+}
+
 export function ultimoGrupo(): string | null {
   try {
     return window.localStorage.getItem(CHAVE);

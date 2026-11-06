@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { diasDesde } from "@/src/components/cliente/cliente-jornada-ui";
-import { Dica } from "@/src/components/cliente/cliente-quorum";
+import { Ajuda } from "@/src/components/ui/ajuda";
 import { Button } from "@/src/components/ui/button";
 import { cn } from "@/src/lib/utils";
 import type { ClienteAtividade, ClienteAtividadeTipo, ClienteUnidade } from "@/src/types/cliente";
@@ -71,9 +71,9 @@ export function ClientePendencias({
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="pendencias-titulo">
-      <h2 id="pendencias-titulo" className="flex items-center gap-1.5 font-display text-xl font-semibold leading-tight tracking-tight">
+      <h2 id="pendencias-titulo" className="flex items-center gap-1.5 text-[17px] font-medium leading-tight tracking-[-0.01em] text-[#193B4F] dark:text-foreground">
         O que a BR MED aguarda de você
-        <Dica texto="Essas pendências impedem o avanço da sua demanda." />
+        <Ajuda rotulo="Sobre as pendências" texto="Essas pendências impedem o avanço da sua demanda." />
       </h2>
 
       {!atual ? (
@@ -84,7 +84,7 @@ export function ClientePendencias({
         <>
           {/* Resumo e tipos de pendência numa linha só, fora do cartão: dentro dele fica apenas a lista. */}
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-[0.8125rem] text-muted-foreground">
+            <span className="text-[13px] text-[#767A7B] dark:text-muted-foreground">
               {pendencias.length} {pendencias.length === 1 ? "pendência" : "pendências"} em {unidadesComPendencia}{" "}
               {unidadesComPendencia === 1 ? "unidade" : "unidades"}
             </span>
@@ -110,23 +110,29 @@ export function ClientePendencias({
             </div>
           </div>
 
-          <ul
-            key={atual.tipo}
-            className="grid animate-fade-in gap-x-10 rounded-2xl border border-border bg-card px-5 pb-3 shadow-sm motion-reduce:animate-none sm:px-6 lg:grid-cols-2"
-          >
+          {/* Cada pendência num cartão próprio: em duas colunas, fica claro onde uma termina e a outra começa. */}
+          <ul key={atual.tipo} className="grid animate-fade-in gap-3 motion-reduce:animate-none lg:grid-cols-2">
             {atual.itens.map((item) => {
               const desde = ha(item.atividade.desde);
               return (
-                <li key={item.unidade.id} className="flex items-center gap-4 border-b border-border py-4">
+                <li
+                  key={item.unidade.id}
+                  className="flex items-center gap-4 rounded-xl border border-[#DFE0E2] bg-white px-[22px] py-4 dark:border-border dark:bg-card"
+                >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display text-[0.9375rem] font-semibold">{item.unidade.nome}</span>
+                    {/* O tempo esperando fica ao lado do nome da unidade. */}
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <span className="truncate text-[14px] font-medium text-[#193B4F] dark:text-foreground" title={item.unidade.nome}>
+                        {item.unidade.nome}
+                      </span>
+                      {desde ? <span className="shrink-0 text-[12.5px] text-[#767A7B] dark:text-muted-foreground">{desde}</span> : null}
+                    </span>
                     <Detalhe {...item} />
                   </span>
-                  {desde ? <span className="shrink-0 text-[0.8125rem] text-muted-foreground">{desde}</span> : null}
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-[2.125rem] shrink-0 border-primary px-3.5 font-display font-semibold text-primary hover:bg-primary/10 hover:text-primary"
+                    className="h-[2.125rem] shrink-0 border-primary px-3.5 text-[13px] font-medium text-primary hover:bg-primary/10 hover:text-primary"
                     onClick={() => onAgir(item.unidade, atual.tipo)}
                   >
                     {atual.botao}

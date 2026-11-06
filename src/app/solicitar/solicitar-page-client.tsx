@@ -12,7 +12,7 @@ import { cn } from "@/src/lib/utils";
 
 const PASSOS = [
   { titulo: "Envie a solicitação", texto: "Escolha a unidade e anexe a lista de colaboradores." },
-  { titulo: "Nosso suporte aprova o pedido", texto: "Confirmamos as datas e se a avaliação terá visita técnica." },
+  { titulo: "Nosso suporte aprova o pedido", texto: "Confirmamos o início da avaliação e a data do questionário." },
   { titulo: "Acompanhe por aqui", texto: "Quando precisarmos de algo de você, avisaremos nesta página." },
   { titulo: "Receba sua AEP", texto: "Apresentamos o resultado e o documento fica disponível aqui." },
 ];
@@ -106,7 +106,19 @@ function Passo({
 
 // Abertura pelo cliente: a unidade, a data de início sugerida (opcional) e a lista de
 // colaboradores. A planilha é conferida ao anexar; a Jornada confere de novo no envio.
-export default function SolicitarPageClient({ grupo, usuario }: { grupo: string | null; usuario?: string }) {
+// Aberta pelo suporte (`operacional`), a mesma tela cria a solicitação em nome do cliente: ela entra
+// na fila do operacional para aprovar, como qualquer outra.
+export default function SolicitarPageClient({
+  grupo,
+  nomeGrupo = null,
+  operacional = false,
+  usuario,
+}: {
+  grupo: string | null;
+  nomeGrupo?: string | null;
+  operacional?: boolean;
+  usuario?: string;
+}) {
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [unidade, setUnidade] = useState("");
   const [inicio, setInicio] = useState("");
@@ -118,7 +130,7 @@ export default function SolicitarPageClient({ grupo, usuario }: { grupo: string 
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [enviada, setEnviada] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const voltar = grupo ? `/?grupo=${encodeURIComponent(grupo)}` : "/";
+  const voltar = operacional ? "/operacional" : grupo ? `/?grupo=${encodeURIComponent(grupo)}` : "/";
   const planilhaOk = validacao?.estado === "ok";
   const pronta = Boolean(unidade && arquivo && planilhaOk);
   const feitos = [unidade, planilhaOk].filter(Boolean).length;
@@ -182,13 +194,16 @@ export default function SolicitarPageClient({ grupo, usuario }: { grupo: string 
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#2CAD6E] text-white">
               <Check className="h-7 w-7 animate-estouro motion-reduce:animate-none" strokeWidth={3} />
             </span>
-            <h1 className="font-display text-xl font-semibold">Solicitação enviada</h1>
+            <h1 className="font-display text-xl font-semibold">{operacional ? "Solicitação criada" : "Solicitação enviada"}</h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Nosso suporte vai analisar o pedido, confirmar as datas e se haverá visita técnica. Quando
-              precisarmos de algo de você, avisaremos no painel.
+              {operacional
+                ? `Ela está na fila de solicitações${nomeGrupo ? ` de ${nomeGrupo}` : ""}, aguardando aprovação, e já aparece na home do cliente.`
+                : "Nosso suporte vai analisar o pedido e confirmar as datas. Quando precisarmos de algo de você, avisaremos no painel."}
             </p>
             <Button asChild>
-              <Link href={voltar}>Voltar para minhas avaliações</Link>
+              <Link href={operacional ? "/operacional?fila=1" : voltar}>
+                {operacional ? "Ver a fila de solicitações" : "Voltar para minhas avaliações"}
+              </Link>
             </Button>
           </div>
         </div>
@@ -204,9 +219,16 @@ export default function SolicitarPageClient({ grupo, usuario }: { grupo: string 
           <div>
             <Link href={voltar} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
               <ChevronLeft className="h-4 w-4" />
-              Minhas avaliações
+              {operacional ? "Painel operacional" : "Minhas avaliações"}
             </Link>
-            <h1 className="mt-2 font-display text-xl font-semibold tracking-tight sm:text-[1.625rem]">Solicitar avaliação AEP</h1>
+            <h1 className="mt-2 font-display text-xl font-semibold tracking-tight sm:text-[1.625rem]">
+              {operacional ? "Nova solicitação de AEP" : "Solicitar avaliação AEP"}
+            </h1>
+            {operacional ? (
+              <p className="mt-1 text-[0.9375rem] font-medium text-muted-foreground">
+                Em nome de {nomeGrupo ?? "cliente"} · BR NET {grupo}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-start gap-6">
@@ -221,7 +243,7 @@ export default function SolicitarPageClient({ grupo, usuario }: { grupo: string 
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h2 id="solicitacao-titulo" className="font-display text-lg font-semibold">
-                    Sua solicitação
+                    {operacional ? "Solicitação do cliente" : "Sua solicitação"}
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">Escolha a unidade e envie a lista de colaboradores.</p>
                 </div>
@@ -336,7 +358,7 @@ export default function SolicitarPageClient({ grupo, usuario }: { grupo: string 
                     onChange={(event) => setInicio(event.target.value)}
                     className={cn(CAMPO, "max-w-xs")}
                   />
-                  <p className="mt-1.5 text-[0.8125rem] text-muted-foreground">Nossa equipe confirma a data com você.</p>
+                  <p className="mt-1.5 text-[0.8125rem] text-muted-foreground">Sem data, a avaliação começa hoje. Nossa equipe confirma ao aprovar.</p>
                 </Passo>
 
                 <Passo numero={4} titulo="Envio do questionário" opcional feito={Boolean(disparo)} Icone={Send}>
