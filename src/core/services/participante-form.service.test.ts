@@ -25,6 +25,7 @@ import {
   validateParticipanteForm,
   validateParticipantePatch,
   type ParticipanteFormValues,
+  ultimoEnvio,
 } from "@/src/core/services/participante-form.service";
 import type { Participante, ParticipanteListItem } from "@/src/types/participante";
 
@@ -861,5 +862,25 @@ describe("filterParticipantes", () => {
     const originais = [...items];
     filterParticipantes(items, { busca: "", filtro: "todos" });
     expect(items).toEqual(originais);
+  });
+});
+
+describe("ultimoEnvio", () => {
+  it("pega a mensagem mais recente entre todos, ignorando o que não saiu", () => {
+    const participantes = [
+      listItem({ last_notification: [{ channel: "email", status: "SENT", status_at: "2026-08-20T10:00:00Z" }] }),
+      listItem({
+        last_notification: [
+          { channel: "email", status: "PERMANENT_FAILURE", status_at: "2026-08-28T13:51:07Z" },
+          { channel: "whatsapp", status: "NOT_SENT", status_at: "2026-09-01T10:00:00Z" },
+        ],
+      }),
+      listItem({ last_notification: [] }),
+    ];
+    expect(ultimoEnvio(participantes)).toBe("2026-08-28T13:51:07Z");
+  });
+
+  it("sem registro de envio, não inventa data", () => {
+    expect(ultimoEnvio([listItem({ last_notification: [] }), listItem({ last_notification: null })])).toBeNull();
   });
 });

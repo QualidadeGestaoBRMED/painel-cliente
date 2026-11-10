@@ -156,14 +156,10 @@ function Sidebar({ grupos, usuario, recolhida, onNavegar }: { grupos: GrupoMenu[
 export function OperacionalShell({
   grupos,
   usuario,
-  titulo,
-  icone: IconeTitulo,
   children,
 }: {
   grupos: GrupoMenu[];
   usuario?: string;
-  titulo: string;
-  icone: Icone;
   children: ReactNode;
 }) {
   const [recolhida, setRecolhida] = useState(false);
@@ -209,10 +205,6 @@ export function OperacionalShell({
           >
             {recolhida ? <PanelLeftOpen className="size-5" /> : <PanelLeftClose className="size-5" />}
           </button>
-          <div className="flex items-center gap-2">
-            <IconeTitulo className="size-5" />
-            <h1 className="text-[18px] font-semibold">{titulo}</h1>
-          </div>
           <div className="ml-auto flex items-center gap-2">
             <span
               className="flex size-8 items-center justify-center rounded-full bg-[#E5E7EB] text-[14px] font-semibold text-[#193B4F]"

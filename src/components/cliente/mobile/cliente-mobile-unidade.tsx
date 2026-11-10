@@ -17,6 +17,7 @@ import {
   pesquisasDaUnidade,
   situacaoDaPesquisa,
 } from "@/src/components/cliente/cliente-status";
+import { useUnidadeComGhes } from "@/src/components/cliente/use-quorum-ghes";
 import { ClienteMobileParticipantes } from "@/src/components/cliente/mobile/cliente-mobile-participantes";
 import { Chip, ChipRow, SecaoMobile } from "@/src/components/cliente/mobile/mobile-ui";
 import {
@@ -176,7 +177,7 @@ function VisaoGeral({ pesquisa }: { pesquisa: ClientePesquisa }) {
 // A unidade no celular é uma tela própria, não um modal: barra de topo com voltar,
 // abas fixas e conteúdo pensado para rolar com o polegar.
 export function ClienteMobileUnidade({
-  unidade,
+  unidade: base,
   grupo,
   onClose,
 }: {
@@ -184,6 +185,7 @@ export function ClienteMobileUnidade({
   grupo: string;
   onClose: () => void;
 }) {
+  const unidade = useUnidadeComGhes(base);
   const pesquisas = useMemo(() => (unidade ? pesquisasDaUnidade(unidade) : []), [unidade]);
   const [selecionada, setSelecionada] = useState(0);
   const [aba, setAba] = useState<"geral" | "participantes">("geral");
@@ -193,16 +195,16 @@ export function ClienteMobileUnidade({
     setSelecionada(0);
     setAba("geral");
     setRelatorio(false);
-  }, [unidade]);
+  }, [base]);
 
   useEffect(() => {
-    if (!unidade) return;
+    if (!base) return;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = overflow;
     };
-  }, [unidade]);
+  }, [base]);
 
   if (!unidade) return null;
 

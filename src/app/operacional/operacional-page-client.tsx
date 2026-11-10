@@ -277,7 +277,7 @@ export default function OperacionalPageClient({
 
   return (
     <>
-      <OperacionalShell grupos={menu} usuario={usuario} titulo="Kanban" icone={Columns3}>
+      <OperacionalShell grupos={menu} usuario={usuario}>
         <div className="px-4 pb-10 pt-6 sm:px-[34px] sm:pt-[30px]">
           <div className="mx-auto flex w-full max-w-[110rem] flex-col gap-5">
             <div className="flex flex-wrap items-end justify-between gap-5">

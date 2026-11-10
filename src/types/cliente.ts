@@ -99,6 +99,11 @@ export type ClienteAgendamento = {
   opcoes: string[];
   // As últimas datas sugeridas venceram sem resposta e a BR MED ainda não sugeriu outras.
   vencidas?: { em: string; opcoes: string[] } | null;
+  // Linha do tempo (eventos da Jornada): última vez que a BR MED sugeriu datas, que o cliente
+  // escolheu e que foi marcada como realizada.
+  datasEnviadasEm?: string | null;
+  escolhidaEm?: string | null;
+  realizadaEm?: string | null;
 };
 
 export type ClienteVisita = ClienteAgendamento & { numero: number };
@@ -113,6 +118,14 @@ export type ClienteEscolha = {
 export type OperacionalFase = "triagem_st" | "visita_tecnica" | "em_elaboracao" | "com_psicologia" | "apresentacao" | "com_cliente" | "concluida";
 
 export type OperacionalQuestionario = "agendado" | "em_coleta" | "em_analise" | "finalizado";
+
+export type ClienteMarcos = {
+  visitaDatasEnviadasEm: string | null;
+  visitaEscolhidaEm: string | null;
+  apresentacaoDatasEnviadasEm: string | null;
+  apresentacaoEscolhidaEm: string | null;
+  ultimoEnvioEm?: string | null;
+};
 
 export type ClienteJornada = {
   situacao: ClienteSituacao;
@@ -143,6 +156,9 @@ export type ClienteJornada = {
   relatorioQuestionarioEm?: string | null;
   // Quando a ST anexou a AEP e encerrou a elaboração ("AEP pronta").
   aepProntaEm?: string | null;
+  // Datas da linha do tempo ("Com quem está cada etapa"), dos eventos da Jornada; a última vez de cada.
+  // `ultimoEnvioEm` vem do COPSOQ ao abrir a unidade (último envio ou reenvio aos colaboradores).
+  marcos?: ClienteMarcos;
   // Em elaboração: o que a ST está escrevendo (o relatório da visita ou a AEP).
   elaboracao?: "relatorio_visita" | "aep" | null;
   // Só para o operacional (o cliente vê as quatro colunas): fase da demanda e status do questionário.
@@ -204,7 +220,7 @@ export type ClienteParticipante = {
 // Evento da linha do tempo detalhada ("Com quem está cada etapa"). `fonte` diz de onde a
 // data vem; `sem_registro` marca o que aconteceu (ou acontece) mas ainda não é gravado em
 // lugar nenhum: `lacuna` aponta o item em docs/painel-cliente-lacunas-de-dados.md.
-export type ClienteEventoFonte = "pipefy" | "copsoq" | "calculado" | "sem_registro";
+export type ClienteEventoFonte = "pipefy" | "copsoq" | "jornada" | "calculado" | "sem_registro";
 
 export type ClienteEvento = {
   id: string;
