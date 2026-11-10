@@ -15,12 +15,11 @@ import type { ClienteJornada, ClienteJornadaEtapa, ClienteQuorum, ClienteUnidade
 const numero = new Intl.NumberFormat("pt-BR");
 
 // "Como está a participação", com a coleta aberta ou já encerrada, no mesmo desenho de "Onde está sua AEP": o quórum
-// geral em cima e cada grupo (GHE) abaixo, na cor de quem ainda precisa agir.
+// geral em cima e cada grupo (GHE) abaixo, na ordem do número do GHE e na cor de quem ainda precisa agir.
+const ordemGhe = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+
 function BlocoParticipacao({ quorum, onParticipantes }: { quorum: ClienteQuorum; onParticipantes: () => void }) {
-  const ghes = [...quorum.ghes].sort((a, b) => {
-    if (a.atingido !== b.atingido) return a.atingido ? 1 : -1;
-    return b.meta - Math.min(b.respostas, b.meta) - (a.meta - Math.min(a.respostas, a.meta));
-  });
+  const ghes = [...quorum.ghes].sort((a, b) => ordemGhe.compare(a.nome, b.nome));
   return (
     <section
       className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8"

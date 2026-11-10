@@ -9,6 +9,7 @@ import { EtiquetaResponsavel } from "@/src/components/cliente/cliente-jornada-ui
 import { ClienteParticipantes } from "@/src/components/cliente/cliente-participantes";
 import { ClienteRelatorio } from "@/src/components/cliente/cliente-relatorio";
 import { formatData, pesquisasDaUnidade } from "@/src/components/cliente/cliente-status";
+import { useUnidadeComGhes } from "@/src/components/cliente/use-quorum-ghes";
 import { Button } from "@/src/components/ui/button";
 import { cn } from "@/src/lib/utils";
 import type { ClienteUnidade } from "@/src/types/cliente";
@@ -16,7 +17,7 @@ import type { ClienteUnidade } from "@/src/types/cliente";
 export type DetalheAba = "geral" | "participantes";
 
 export function ClienteUnidadeDetalhe({
-  unidade,
+  unidade: base,
   grupo,
   abaInicial = "geral",
   onEscolherData,
@@ -28,6 +29,7 @@ export function ClienteUnidadeDetalhe({
   onEscolherData: (unidade: ClienteUnidade, tipo: "visita" | "apresentacao") => void;
   onClose: () => void;
 }) {
+  const unidade = useUnidadeComGhes(base);
   const pesquisas = useMemo(() => (unidade ? pesquisasDaUnidade(unidade) : []), [unidade]);
   const [selecionada, setSelecionada] = useState(0);
   const [aba, setAba] = useState<DetalheAba>(abaInicial);
@@ -37,10 +39,10 @@ export function ClienteUnidadeDetalhe({
     setSelecionada(0);
     setAba(abaInicial);
     setRelatorio(false);
-  }, [unidade, abaInicial]);
+  }, [base, abaInicial]);
 
   useEffect(() => {
-    if (!unidade) return;
+    if (!base) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -51,7 +53,7 @@ export function ClienteUnidadeDetalhe({
       document.body.style.overflow = overflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [unidade, onClose]);
+  }, [base, onClose]);
 
   if (!unidade) return null;
 
