@@ -889,3 +889,17 @@ export function resumoParticipantes(items: ParticipanteListItem[]) {
       { total: 0, respondidos: 0 },
     );
 }
+
+// Último envio (ou reenvio) da pesquisa a alguém: a mensagem mais recente entre todos os
+// participantes. "NOT_SENT" não saiu; falha conta, porque o envio aconteceu. `null` sem registro.
+export function ultimoEnvio(participantes: Pick<ParticipanteListItem, "last_notification">[]): string | null {
+  let ultimo: string | null = null;
+  for (const participante of participantes) {
+    for (const notificacao of participante.last_notification ?? []) {
+      const em = notificacao.status_at;
+      if (!em || notificacao.status === "NOT_SENT") continue;
+      if (!ultimo || new Date(em).getTime() > new Date(ultimo).getTime()) ultimo = em;
+    }
+  }
+  return ultimo;
+}
