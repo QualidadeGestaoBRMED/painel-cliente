@@ -211,7 +211,9 @@ function arvoreDaUnidade(unidade: ClienteUnidade): No[] {
     },
   ];
   const ramoQuestionario: No =
-    questionario || pesquisa
+    questionario === "arquivado"
+      ? { id: "questionario", titulo: "Questionário (COPSOQ)", quem: "auto", estado: "na", detalhe: "Arquivado" }
+      : questionario || pesquisa
       ? {
           id: "questionario",
           titulo: "Questionário (COPSOQ)",

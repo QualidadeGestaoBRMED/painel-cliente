@@ -23,6 +23,7 @@ export const QUESTIONARIO_LABEL: Record<OperacionalQuestionario, string> = {
   em_coleta: "Em coleta",
   em_analise: "Em análise",
   finalizado: "Finalizado",
+  arquivado: "Arquivado",
 };
 
 // Projeção antiga (sem `fase`) cai em "Com cliente" só para não sumir da tela; o rebuild das homes resolve.

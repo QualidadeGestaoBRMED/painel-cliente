@@ -79,8 +79,14 @@ export function itensDoFluxo(unidade: ClienteUnidade): { visita: Item; questiona
           : { label: "Anexado", tom: "feito", pendente: false, pode: true };
 
   const questionario: Item =
-    jornada.questionario == null
-      ? { label: "Não se aplica", tom: "espera", pendente: false, pode: false, nota: "A demanda não tem questionário." }
+    jornada.questionario == null || jornada.questionario === "arquivado"
+      ? {
+          label: "Não se aplica",
+          tom: "espera",
+          pendente: false,
+          pode: false,
+          nota: jornada.questionario ? "O questionário foi arquivado." : "A demanda não tem questionário.",
+        }
       : jornada.relatorioQuestionarioEm
         ? { label: "Anexado", tom: "feito", pendente: false, pode: true }
         : jornada.questionario === "agendado"

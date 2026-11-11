@@ -117,7 +117,15 @@ export type ClienteEscolha = {
 
 export type OperacionalFase = "triagem_st" | "visita_tecnica" | "em_elaboracao" | "com_psicologia" | "apresentacao" | "com_cliente" | "concluida";
 
-export type OperacionalQuestionario = "agendado" | "em_coleta" | "em_analise" | "finalizado";
+// `arquivado`: o questionário foi descartado (a AEP segue sem ele) ou a demanda foi arquivada.
+export type OperacionalQuestionario = "agendado" | "em_coleta" | "em_analise" | "finalizado" | "arquivado";
+
+// A última chamada ao COPSOQ que desistiu (criar, disparar ou levar o status), até alguém tentar de novo.
+export type OperacionalFalha = {
+  etapa: "create_campaign" | "dispatch_campaign" | "campaign_status";
+  mensagem: string | null;
+  em: string | null;
+};
 
 export type ClienteMarcos = {
   visitaDatasEnviadasEm: string | null;
@@ -164,6 +172,9 @@ export type ClienteJornada = {
   // Só para o operacional (o cliente vê as quatro colunas): fase da demanda e status do questionário.
   fase?: OperacionalFase;
   questionario?: OperacionalQuestionario | null;
+  // A ST decidiu que não haverá apresentação: a AEP é entregue quando fica pronta.
+  semApresentacaoEm?: string | null;
+  falha?: OperacionalFalha | null;
 };
 
 export type ClienteUnidade = {
