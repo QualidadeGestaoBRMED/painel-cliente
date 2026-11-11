@@ -130,6 +130,8 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
   })();
 
   const celApresentacao: Celula = (() => {
+    // Sem apresentação, a AEP é entregue quando fica pronta.
+    if (jornada.semApresentacaoEm) return { tom: "vazio", texto: "Sem apresentação" };
     if (pendente("apresentacao")) return { tom: "cliente", texto: "Agendar" };
     if (jornada.situacao === "concluida" || etapa("apresentacao")?.status === "concluida") {
       return {

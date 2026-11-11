@@ -161,6 +161,8 @@ function tarefasDoCliente(jornada: ClienteJornada): Tarefa[] {
     );
   }
   const apresentacao = etapa("apresentacao");
+  // Sem apresentação, não há data para o cliente escolher: a AEP é entregue quando fica pronta.
+  if (jornada.semApresentacaoEm) return tarefas;
   tarefas.push(
     jornada.situacao === "concluida"
       ? { label: "Agendar a apresentação", detalhe: "Feito · AEP entregue", estado: "feito" }
