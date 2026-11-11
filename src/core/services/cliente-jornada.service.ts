@@ -398,27 +398,31 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
     visitaRealizada(item, numeroDe(item));
   }
 
+  const semApresentacao = Boolean(jornada.semApresentacaoEm);
   const apresentacaoIniciada = Boolean(apresentacao && apresentacao.status !== "pendente");
-  evento({
-    id: "apresentacao-datas",
-    titulo: "Datas da apresentação enviadas a você",
-    responsavel: "brmed",
-    estado: apresentacaoIniciada ? "feito" : "pendente",
-    ...registro(jornada.apresentacao?.datasEnviadasEm ?? marcos?.apresentacaoDatasEnviadasEm, "jornada", "L5"),
-  });
-  const apresentacaoVencida = jornada.apresentacao?.status === "a_agendar" ? (jornada.apresentacao.vencidas ?? null) : null;
-  if (apresentacaoVencida) eventosDeVencidas(evento, "apresentacao", apresentacaoVencida, "");
-  evento({
-    id: "apresentacao-escolha",
-    titulo: "Você escolheu a data da apresentação",
-    responsavel: "cliente",
-    estado: jornada.apresentacaoEm || jornada.situacao === "concluida" ? "feito" : pendente("apresentacao") ? "agora" : "pendente",
-    detalhe: jornada.apresentacaoEm ? `apresentação em ${formatDiaMes(jornada.apresentacaoEm)}` : null,
-    ...registro(jornada.apresentacao?.escolhidaEm ?? marcos?.apresentacaoEscolhidaEm, "jornada", "L6"),
-  });
+  // Sem apresentação, não há datas para o cliente: a AEP é entregue quando fica pronta.
+  if (!semApresentacao) {
+    evento({
+      id: "apresentacao-datas",
+      titulo: "Datas da apresentação enviadas a você",
+      responsavel: "brmed",
+      estado: apresentacaoIniciada ? "feito" : "pendente",
+      ...registro(jornada.apresentacao?.datasEnviadasEm ?? marcos?.apresentacaoDatasEnviadasEm, "jornada", "L5"),
+    });
+    const apresentacaoVencida = jornada.apresentacao?.status === "a_agendar" ? (jornada.apresentacao.vencidas ?? null) : null;
+    if (apresentacaoVencida) eventosDeVencidas(evento, "apresentacao", apresentacaoVencida, "");
+    evento({
+      id: "apresentacao-escolha",
+      titulo: "Você escolheu a data da apresentação",
+      responsavel: "cliente",
+      estado: jornada.apresentacaoEm || jornada.situacao === "concluida" ? "feito" : pendente("apresentacao") ? "agora" : "pendente",
+      detalhe: jornada.apresentacaoEm ? `apresentação em ${formatDiaMes(jornada.apresentacaoEm)}` : null,
+      ...registro(jornada.apresentacao?.escolhidaEm ?? marcos?.apresentacaoEscolhidaEm, "jornada", "L6"),
+    });
+  }
   evento({
     id: "entrega",
-    titulo: "AEP apresentada e entregue",
+    titulo: semApresentacao ? "AEP entregue" : "AEP apresentada e entregue",
     responsavel: "brmed",
     estado: jornada.situacao === "concluida" ? "feito" : "pendente",
     data: jornada.situacao === "concluida" ? jornada.entrega.data : null,

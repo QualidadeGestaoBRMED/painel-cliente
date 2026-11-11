@@ -4,17 +4,24 @@ import { useEffect, useState } from "react";
 
 import Link from "next/link";
 
-import { CalendarPlus, Check, ExternalLink, History, Loader2, Paperclip, Plus, X } from "lucide-react";
+import { AlertTriangle, CalendarPlus, Check, ExternalLink, History, Loader2, Paperclip, Plus, RotateCw, X } from "lucide-react";
 
 import { dataHora } from "@/src/components/operacional/formato";
 import { AnexosDaDemanda, pendenciaDosAnexos, useAnexos } from "@/src/components/operacional/operacional-anexos";
 import { ArvoreDaUnidade } from "@/src/components/operacional/operacional-arvore";
+import { QUESTIONARIO_LABEL } from "@/src/components/operacional/fases";
 import { SeloFase } from "@/src/components/operacional/operacional-kanban";
 import { CopiarLink } from "@/src/components/operacional/copiar-link";
 import { Button } from "@/src/components/ui/button";
 import { linkDaDemanda } from "@/src/lib/links-operacional";
 import { cn } from "@/src/lib/utils";
-import type { ClienteAgendamento, ClienteUnidade, ClienteVisitaStatus } from "@/src/types/cliente";
+import type {
+  ClienteAgendamento,
+  ClienteUnidade,
+  ClienteVisitaStatus,
+  OperacionalFalha,
+  OperacionalQuestionario,
+} from "@/src/types/cliente";
 
 const STATUS: Record<ClienteVisitaStatus, { label: string; cor: string }> = {
   a_agendar: { label: "Sem datas", cor: "bg-[#9BD5E1] text-[#193B4F]" },
@@ -26,10 +33,10 @@ const STATUS: Record<ClienteVisitaStatus, { label: string; cor: string }> = {
 const CAMPO =
   "h-10 w-full rounded-md border border-input bg-card px-3 text-sm focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30";
 
-async function enviar(url: string, corpo?: unknown): Promise<string | null> {
+async function enviar(url: string, corpo?: unknown, method = "POST"): Promise<string | null> {
   try {
     const response = await fetch(url, {
-      method: "POST",
+      method,
       headers: corpo ? { "Content-Type": "application/json" } : undefined,
       body: corpo ? JSON.stringify(corpo) : undefined,
     });
@@ -322,7 +329,8 @@ function descrever(evento: Evento): { texto: string; alerta?: boolean } | null {
     if (acao === "confirmed") return { texto: `Cliente escolheu ${dataHora(String(evento.payload.confirmed_for ?? ""))} (${nome})` };
     if (acao === "done") return { texto: `${nome === "visita" ? "Visita" : "Apresentação"} realizada` };
     if (acao === "added") return { texto: "Visita adicionada" };
-    if (acao === "none") return { texto: "Sem visita" };
+    if (acao === "none") return { texto: tipo === "visit" ? "Sem visita" : "Sem apresentação" };
+    if (acao === "restored") return { texto: "Apresentação de volta" };
     if (acao === "report_attached") return { texto: `Relatório da visita anexado: ${String(evento.payload.filename ?? "")}` };
   }
   switch (evento.type) {
@@ -332,6 +340,20 @@ function descrever(evento: Evento): { texto: string; alerta?: boolean } | null {
       return { texto: "Questionário enviado" };
     case "campaign.quorum_reached":
       return { texto: "Quórum mínimo atingido" };
+    case "campaign.collection_closed":
+      if (evento.payload.reason === "quorum") return { texto: "Quórum atingido: coleta encerrada, em análise" };
+      return { texto: `Questionário: ${STATUS_COPSOQ[String(evento.payload.to)] ?? String(evento.payload.to)}` };
+    case "campaign.renewed":
+      return { texto: "Questionário recriado no COPSOQ (pesquisa nova)" };
+    case "campaign.collection_reopened":
+    case "campaign.status_changed":
+      return { texto: `Questionário: ${STATUS_COPSOQ[String(evento.payload.to)] ?? String(evento.payload.to)}` };
+    case "campaign.failed":
+      return { texto: `${FALHA[evento.payload.effect as OperacionalFalha["etapa"]] ?? "Falha no COPSOQ"}: ${String(evento.payload.failure ?? "")}`, alerta: true };
+    case "campaign.retried":
+      return { texto: "Nova tentativa no COPSOQ" };
+    case "aep.delivered":
+      return { texto: "AEP entregue sem apresentação" };
     case "demand.archived":
       return { texto: `Demanda arquivada${evento.payload.reason ? `: ${evento.payload.reason}` : ""}`, alerta: true };
     case "demand.unarchived":
@@ -347,6 +369,155 @@ function descrever(evento: Evento): { texto: string; alerta?: boolean } | null {
     default:
       return null;
   }
+}
+
+// O status do COPSOQ como o histórico conta a mudança.
+const STATUS_COPSOQ: Record<string, string> = {
+  agendada: "aguardando o disparo",
+  em_andamento: "coleta reaberta",
+  em_avaliacao: "coleta encerrada, em análise",
+  finalizado: "finalizado",
+  arquivado: "arquivado",
+};
+
+const FALHA: Record<OperacionalFalha["etapa"], string> = {
+  create_campaign: "O COPSOQ não criou a pesquisa",
+  dispatch_campaign: "O COPSOQ não disparou o questionário",
+  campaign_status: "O COPSOQ não recebeu o status do questionário",
+};
+
+type AcaoQ = { status: "em_andamento" | "em_avaliacao" | "finalizado" | "arquivado"; rotulo: string; aviso: string; perigo?: boolean };
+
+const ARQUIVAR: AcaoQ = {
+  status: "arquivado",
+  rotulo: "Arquivar",
+  aviso: "O questionário sai da demanda: ninguém responde nem recebe reenvio, e a AEP segue sem ele.",
+  perigo: true,
+};
+const FINALIZAR: AcaoQ = {
+  status: "finalizado",
+  rotulo: "Finalizar",
+  aviso: "A pesquisa fecha no COPSOQ: ninguém mais responde nem recebe reenvio.",
+};
+const REABRIR: AcaoQ = {
+  status: "em_andamento",
+  rotulo: "Reabrir coleta",
+  aviso: "A equipe volta a responder e a receber reenvios (o cliente pediu mais prazo).",
+};
+
+// O que a equipe pode fazer com o questionário em cada status. Só `em_coleta` aceita respostas no COPSOQ.
+const ACOES_Q: Record<OperacionalQuestionario, AcaoQ[]> = {
+  agendado: [{ ...ARQUIVAR, aviso: "O questionário não sai na data. A AEP segue sem ele." }],
+  em_coleta: [
+    {
+      status: "em_avaliacao",
+      rotulo: "Encerrar coleta",
+      aviso: "Ninguém mais responde nem recebe reenvio. A pesquisa vai para a análise da psicologia, mesmo sem o quórum.",
+    },
+    FINALIZAR,
+    ARQUIVAR,
+  ],
+  em_analise: [REABRIR, FINALIZAR, ARQUIVAR],
+  finalizado: [REABRIR],
+  arquivado: [
+    {
+      status: "em_andamento",
+      rotulo: "Reativar",
+      aviso:
+        "Se já tinha saído, a coleta reabre. Se não, uma pesquisa nova é criada no COPSOQ com a planilha da solicitação e sai na data do disparo (o que foi editado nos participantes da anterior não vem junto).",
+    },
+  ],
+};
+
+const TOM_Q: Record<OperacionalQuestionario, Tom> = {
+  agendado: "espera",
+  em_coleta: "cliente",
+  em_analise: "agir",
+  finalizado: "feito",
+  arquivado: "espera",
+};
+
+// O questionário no COPSOQ: o status, encerrar ou reabrir a coleta, e a falha que espera nova tentativa.
+function QuestionarioDaDemanda({ unidade, numero, onAlterada }: { unidade: ClienteUnidade; numero: number; onAlterada: () => void }) {
+  const [confirmando, setConfirmando] = useState<AcaoQ | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const { jornada } = unidade;
+  const questionario = jornada.questionario ?? null;
+  const falha = jornada.falha ?? null;
+  const base = `/api/operacional/demandas/${unidade.id}/questionario`;
+
+  const executar = async (url: string, corpo?: unknown) => {
+    setEnviando(true);
+    setErro(null);
+    const problema = await enviar(url, corpo);
+    setEnviando(false);
+    if (problema) return setErro(problema);
+    setConfirmando(null);
+    onAlterada();
+  };
+
+  if (!questionario) {
+    return (
+      <Bloco numero={numero} titulo="Questionário" status="Sem questionário" tom="espera" ativo={false}>
+        <Nota>A demanda não tem questionário.</Nota>
+      </Bloco>
+    );
+  }
+  const acoes = ACOES_Q[questionario];
+  return (
+    <Bloco numero={numero} titulo="Questionário" status={QUESTIONARIO_LABEL[questionario]} tom={TOM_Q[questionario]} ativo={jornada.fase === "com_psicologia"}>
+      {falha ? (
+        <div className="mb-3 flex flex-wrap items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold text-destructive">{FALHA[falha.etapa]}</p>
+            {falha.mensagem ? <p className="mt-0.5 break-words text-xs text-muted-foreground">{falha.mensagem}</p> : null}
+            {falha.em ? <p className="mt-0.5 text-xs text-muted-foreground">{dataHora(falha.em)}</p> : null}
+          </div>
+          <Button size="sm" variant="outline" onClick={() => executar(`${base}/tentar-de-novo`)} disabled={enviando}>
+            {enviando && !confirmando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
+            Tentar de novo
+          </Button>
+        </div>
+      ) : null}
+      {questionario === "em_coleta" ? <Nota>Só em coleta a equipe responde e recebe reenvio.</Nota> : null}
+      {confirmando ? (
+        <div className="mt-3 rounded-lg bg-muted/50 p-3">
+          <p className="text-sm">{confirmando.aviso}</p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant={confirmando.perigo ? "destructive" : "default"}
+              onClick={() => executar(`${base}/status`, { status: confirmando.status })}
+              disabled={enviando}
+            >
+              {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {confirmando.rotulo}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirmando(null)} disabled={enviando}>
+              Cancelar
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {acoes.map((acao) => (
+            <Button
+              key={acao.status}
+              size="sm"
+              variant="outline"
+              className={cn(acao.perigo && "text-destructive hover:text-destructive")}
+              onClick={() => setConfirmando(acao)}
+            >
+              {acao.rotulo}
+            </Button>
+          ))}
+        </div>
+      )}
+      {erro ? <p className="mt-1.5 text-xs text-destructive">{erro}</p> : null}
+    </Bloco>
+  );
 }
 
 const PRIMEIROS = 8;
@@ -416,6 +587,8 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
   const [adicionando, setAdicionando] = useState(false);
   const [decidindo, setDecidindo] = useState(false);
   const [erroVisita, setErroVisita] = useState<string | null>(null);
+  const [dispensando, setDispensando] = useState(false);
+  const [erroApresentacao, setErroApresentacao] = useState<string | null>(null);
 
   const { jornada } = unidade;
   const fase = jornada.fase ?? "com_cliente";
@@ -444,11 +617,25 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
         ? [STATUS[aberta.status].label, aberta.status === "aguardando_cliente" ? "cliente" : "agir"]
         : [visitas.length > 1 ? `${realizadas} realizadas` : "Realizada", "feito"];
 
-  // 2. Apresentação: só depois da AEP pronta (a Jornada recusa datas antes disso).
+  // 3. Apresentação: só depois da AEP pronta (a Jornada recusa datas antes disso). É opcional: sem ela,
+  // a AEP é entregue quando fica pronta.
   const apresentacao = jornada.apresentacao ?? null;
   const vencidasApresentacao = vencidasDe(historico, "presentation");
+  const semApresentacao = Boolean(jornada.semApresentacaoEm);
   const apresentacaoLiberada = apresentacao !== null && (fase === "apresentacao" || fase === "concluida" || apresentacao.status !== "a_agendar");
-  const statusApresentacao: [string, Tom] = !apresentacaoLiberada
+  const podeDispensar = !semApresentacao && fase !== "concluida" && (!apresentacao || ["a_agendar", "aguardando_cliente"].includes(apresentacao.status));
+  const alterarApresentacao = async (method: "POST" | "DELETE") => {
+    setDecidindo(true);
+    setErroApresentacao(null);
+    const falha = await enviar(`${demanda}/apresentacao/sem-apresentacao`, undefined, method);
+    setDecidindo(false);
+    setDispensando(false);
+    if (falha) setErroApresentacao(falha);
+    else onAlterada();
+  };
+  const statusApresentacao: [string, Tom] = semApresentacao
+    ? ["Sem apresentação", fase === "concluida" ? "feito" : "espera"]
+    : !apresentacaoLiberada
     ? ["Após a AEP pronta", "espera"]
     : apresentacao!.status === "a_agendar"
       ? [vencidasApresentacao ? "Sem datas" : "Sugerir datas", "agir"]
@@ -504,8 +691,24 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
         {erroVisita ? <p className="mt-1.5 text-xs text-destructive">{erroVisita}</p> : null}
       </Bloco>
 
-      <Bloco numero={2} titulo="Apresentação" status={statusApresentacao[0]} tom={statusApresentacao[1]} ativo={fase === "apresentacao"}>
-        {apresentacaoLiberada ? (
+      <QuestionarioDaDemanda unidade={unidade} numero={2} onAlterada={onAlterada} />
+
+      <Bloco numero={3} titulo="Apresentação" status={statusApresentacao[0]} tom={statusApresentacao[1]} ativo={fase === "apresentacao"}>
+        {semApresentacao ? (
+          <>
+            <Nota>
+              {fase === "concluida"
+                ? "A AEP foi entregue sem apresentação."
+                : "A ST decidiu que não haverá apresentação: a AEP é entregue assim que for anexada como pronta."}
+            </Nota>
+            {fase !== "concluida" ? (
+              <Button className="mt-3" variant="outline" size="sm" onClick={() => alterarApresentacao("DELETE")} disabled={decidindo}>
+                {decidindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                Terá apresentação
+              </Button>
+            ) : null}
+          </>
+        ) : apresentacaoLiberada ? (
           <ul>
             <LinhaAgendamento
               agendamento={apresentacao!}
@@ -517,6 +720,27 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
         ) : (
           <Nota>A ST sugere as datas depois de anexar a AEP pronta, na aba Anexos.</Nota>
         )}
+        {podeDispensar ? (
+          dispensando ? (
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 p-3">
+              <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+                {jornada.aepProntaEm ? "A AEP pronta é entregue agora e a demanda fica concluída." : "A AEP é entregue assim que for anexada como pronta."}
+              </p>
+              <Button size="sm" onClick={() => alterarApresentacao("POST")} disabled={decidindo}>
+                {decidindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                Confirmar sem apresentação
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setDispensando(false)} disabled={decidindo}>
+                Cancelar
+              </Button>
+            </div>
+          ) : (
+            <button type="button" className="mt-3 text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => setDispensando(true)}>
+              Não haverá apresentação
+            </button>
+          )
+        ) : null}
+        {erroApresentacao ? <p className="mt-1.5 text-xs text-destructive">{erroApresentacao}</p> : null}
       </Bloco>
     </div>
   );
