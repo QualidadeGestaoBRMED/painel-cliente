@@ -343,6 +343,10 @@ function descrever(evento: Evento): { texto: string; alerta?: boolean } | null {
     case "campaign.collection_closed":
       if (evento.payload.reason === "quorum") return { texto: "Quórum atingido: coleta encerrada, em análise" };
       return { texto: `Questionário: ${STATUS_COPSOQ[String(evento.payload.to)] ?? String(evento.payload.to)}` };
+    case "campaign.processing_requested":
+      return { texto: "Processamento da pesquisa pedido ao COPSOQ" };
+    case "campaign.processed":
+      return { texto: "Pesquisa processada no COPSOQ" };
     case "campaign.renewed":
       return { texto: "Questionário recriado no COPSOQ (pesquisa nova)" };
     case "campaign.collection_reopened":
@@ -384,6 +388,7 @@ const FALHA: Record<OperacionalFalha["etapa"], string> = {
   create_campaign: "O COPSOQ não criou a pesquisa",
   dispatch_campaign: "O COPSOQ não disparou o questionário",
   campaign_status: "O COPSOQ não recebeu o status do questionário",
+  process_campaign: "O COPSOQ não processou a pesquisa",
 };
 
 type AcaoQ = { status: "em_andamento" | "em_avaliacao" | "finalizado" | "arquivado"; rotulo: string; aviso: string; perigo?: boolean };
@@ -412,9 +417,9 @@ const ACOES_Q: Record<OperacionalQuestionario, AcaoQ[]> = {
     {
       status: "em_avaliacao",
       rotulo: "Encerrar coleta",
-      aviso: "Ninguém mais responde nem recebe reenvio. A pesquisa vai para a análise da psicologia, mesmo sem o quórum.",
+      aviso:
+        "Ninguém mais responde nem recebe reenvio. O COPSOQ processa a pesquisa (scores e relatórios) e ela vai para a análise da psicologia, mesmo sem o quórum.",
     },
-    FINALIZAR,
     ARQUIVAR,
   ],
   em_analise: [REABRIR, FINALIZAR, ARQUIVAR],
@@ -481,7 +486,10 @@ function QuestionarioDaDemanda({ unidade, numero, onAlterada }: { unidade: Clien
           </Button>
         </div>
       ) : null}
-      {questionario === "em_coleta" ? <Nota>Só em coleta a equipe responde e recebe reenvio.</Nota> : null}
+      {questionario === "em_coleta" ? <Nota>Só em coleta a equipe responde e recebe reenvio. Para finalizar, encerre a coleta antes: o COPSOQ processa a pesquisa na análise.</Nota> : null}
+      {jornada.processandoDesde ? (
+        <Nota>O COPSOQ está processando a pesquisa (scores e relatórios) desde {dataHora(jornada.processandoDesde)}.</Nota>
+      ) : null}
       {confirmando ? (
         <div className="mt-3 rounded-lg bg-muted/50 p-3">
           <p className="text-sm">{confirmando.aviso}</p>

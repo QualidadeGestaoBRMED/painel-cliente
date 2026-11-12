@@ -122,7 +122,7 @@ export type OperacionalQuestionario = "agendado" | "em_coleta" | "em_analise" | 
 
 // A última chamada ao COPSOQ que desistiu (criar, disparar ou levar o status), até alguém tentar de novo.
 export type OperacionalFalha = {
-  etapa: "create_campaign" | "dispatch_campaign" | "campaign_status";
+  etapa: "create_campaign" | "dispatch_campaign" | "campaign_status" | "process_campaign";
   mensagem: string | null;
   em: string | null;
 };
@@ -175,6 +175,8 @@ export type ClienteJornada = {
   // A ST decidiu que não haverá apresentação: a AEP é entregue quando fica pronta.
   semApresentacaoEm?: string | null;
   falha?: OperacionalFalha | null;
+  // O COPSOQ está processando a pesquisa (scores e relatórios) depois que a coleta fechou: desde quando.
+  processandoDesde?: string | null;
 };
 
 export type ClienteUnidade = {
