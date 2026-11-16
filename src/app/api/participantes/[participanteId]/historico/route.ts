@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
 import { getParticipanteHistorico } from "@/src/core/repositories/participante-remote.repository";
-import { isNr1Operator } from "@/src/lib/nr1-access";
+import { acessoDe, pode } from "@/src/lib/acesso";
 import {
   parseAvaliacaoId,
   parseParticipanteId,
@@ -25,7 +25,7 @@ export async function GET(req: Request, ctx: RouteContext) {
   const session = await auth();
   const email = session?.user?.email ?? null;
   if (!email) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
-  if (!isNr1Operator(email)) {
+  if (!pode(await acessoDe(email), "participants")) {
     return NextResponse.json({ error: "Sem permissão para ver o histórico." }, { status: 403 });
   }
 
@@ -41,7 +41,7 @@ export async function GET(req: Request, ctx: RouteContext) {
   if (!avaliacaoId) return NextResponse.json({ error: "Informe um card id numérico." }, { status: 400 });
 
   try {
-    const historico = await getParticipanteHistorico(avaliacaoId, participanteId);
+    const historico = await getParticipanteHistorico(avaliacaoId, participanteId, email);
     // Sem paginação na API: ela devolve a linha do tempo inteira, e a tela
     // revela por partes ("Carregar eventos anteriores"). Mesma divisão de
     // trabalho da listagem, que também vem completa e é paginada no cliente.

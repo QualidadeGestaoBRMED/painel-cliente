@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import ClientePageClient from "@/src/app/cliente-page-client";
-import { isNr1Operator } from "@/src/lib/nr1-access";
+import { acessoDe, pode } from "@/src/lib/acesso";
 
 export const metadata: Metadata = {
   title: "Acompanhamento NR-01 | BR MED",
@@ -25,7 +25,7 @@ export default async function ClientePage({ searchParams }: PageProps) {
   const grupo = primeiro(params.grupo);
   // O operacional entra pelo painel dele e chega aqui em "ver como cliente", com o grupo na URL,
   // ou pelo seletor do topo (`?visao=cliente`), que abre a tela mesmo sem grupo.
-  const operador = isNr1Operator(session.user?.email);
+  const operador = pode(await acessoDe(session.user?.email), "view");
   if (operador && !grupo && primeiro(params.visao) !== "cliente") redirect("/operacional");
   // Login mostrado no topo: a parte do e-mail antes do @.
   const usuario = session.user?.email?.split("@")[0];

@@ -41,8 +41,8 @@ type RequestOptions = {
   body?: unknown;
   // E-mail do operador logado, para a trilha da API gravar a pessoa em vez da
   // chave (`actor_id: "email:…"` em vez de `api_key:<id>`). Opcional do lado da
-  // API: omitir continua funcionando. Vai em toda escrita — cadastro e disparo;
-  // leitura não manda, porque não gera evento e não há autoria a registrar.
+  // API: omitir continua funcionando. Vai em toda escrita e nas leituras de dados pessoais
+  // (detalhe e histórico), para a Jornada conferir a permissão de participantes.
   operatorEmail?: string | null;
 };
 
@@ -100,10 +100,16 @@ export async function listParticipantes(avaliacaoId: string): Promise<Participan
   return Array.isArray(payload) ? (payload as ParticipanteListItem[]) : [];
 }
 
-export async function getParticipante(avaliacaoId: string, participanteId: string): Promise<Participante> {
+// Dados pessoais sem máscara: vai com o ator, para a Jornada conferir a permissão de participantes.
+export async function getParticipante(
+  avaliacaoId: string,
+  participanteId: string,
+  operatorEmail?: string | null,
+): Promise<Participante> {
   const payload = await callParticipanteApi({
     method: "GET",
     path: `/campaigns/${avaliacaoId}/participants/${participanteId}`,
+    operatorEmail,
   });
   return payload as Participante;
 }
@@ -116,10 +122,12 @@ export async function getParticipante(avaliacaoId: string, participanteId: strin
 export async function getParticipanteHistorico(
   avaliacaoId: string,
   participanteId: string,
+  operatorEmail?: string | null,
 ): Promise<ParticipanteHistorico> {
   const payload = await callParticipanteApi({
     method: "GET",
     path: `/campaigns/${avaliacaoId}/participants/${participanteId}/history`,
+    operatorEmail,
   });
   const events = (payload as ParticipanteHistorico)?.events;
   // A leitura toda depende de `events` ser array: um contrato que mude para

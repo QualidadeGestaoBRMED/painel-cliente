@@ -9,7 +9,9 @@ import { AlertTriangle, CalendarPlus, Check, ExternalLink, History, Loader2, Pap
 import { dataHora } from "@/src/components/operacional/formato";
 import { AnexosDaDemanda, pendenciaDosAnexos, useAnexos } from "@/src/components/operacional/operacional-anexos";
 import { ArvoreDaUnidade } from "@/src/components/operacional/operacional-arvore";
+import { usePode } from "@/src/components/operacional/acesso-context";
 import { QUESTIONARIO_LABEL } from "@/src/components/operacional/fases";
+import { MotivosCheckbox, type MotivoEscolhido } from "@/src/components/operacional/motivos";
 import { SeloFase } from "@/src/components/operacional/operacional-kanban";
 import { CopiarLink } from "@/src/components/operacional/copiar-link";
 import { Button } from "@/src/components/ui/button";
@@ -105,19 +107,6 @@ function SugerirDatas({ url, onFeito, onCancelar }: { url: string; onFeito: () =
 
 // Uma visita ou a apresentação: data e as ações da ST conforme o momento. Sem `titulo` (a
 // apresentação), o status já está no cabeçalho do bloco.
-// Motivos de cancelar uma visita; "Outro" abre o texto livre. Vão para o histórico como um texto só.
-const MOTIVOS_CANCELAR_VISITA = [
-  "Adicionada por engano",
-  "Unidade errada",
-  "A unidade não terá mais visita",
-  "O cliente desistiu da visita",
-] as const;
-const OUTRO = "Outro";
-
-function motivoDoCancelamento(marcados: string[], outro: string): string {
-  return marcados.map((item) => (item === OUTRO ? `${OUTRO}: ${outro.trim()}` : item)).join("; ");
-}
-
 function LinhaAgendamento({
   titulo,
   agendamento,
@@ -135,14 +124,12 @@ function LinhaAgendamento({
   cancelarUrl?: string;
   onAlterada: () => void;
 }) {
+  // Sem a permissão de agendas, só mostra a data e o status.
+  const editavel = usePode()("schedules");
   const [sugerindo, setSugerindo] = useState(false);
   const [cancelando, setCancelando] = useState(false);
-  const [motivos, setMotivos] = useState<string[]>([]);
-  const [outro, setOutro] = useState("");
-  const comOutro = motivos.includes(OUTRO);
-  const motivoValido = motivos.length > 0 && (!comOutro || outro.trim().length >= 3);
-  const alternarMotivo = (item: string) =>
-    setMotivos((atual) => (atual.includes(item) ? atual.filter((marcado) => marcado !== item) : [...atual, item]));
+  // Motivos das Configurações (checkbox; "Outro" abre o texto livre).
+  const [motivo, setMotivo] = useState<MotivoEscolhido>({ texto: "", valido: false });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const meta = STATUS[agendamento.status];
@@ -153,7 +140,7 @@ function LinhaAgendamento({
     if (!cancelarUrl) return;
     setEnviando(true);
     setErro(null);
-    const falha = await enviar(cancelarUrl, { motivo: motivoDoCancelamento(motivos, outro) });
+    const falha = await enviar(cancelarUrl, { motivo: motivo.texto });
     setEnviando(false);
     if (falha) return setErro(falha);
     setCancelando(false);
@@ -189,7 +176,7 @@ function LinhaAgendamento({
         </p>
       ) : null}
 
-      {aberta && !sugerindo && !cancelando ? (
+      {editavel && aberta && !sugerindo && !cancelando ? (
         <div className="mt-2.5 flex flex-wrap gap-2">
           {agendamento.status === "marcada" ? (
             <Button size="sm" onClick={realizada} disabled={enviando}>
@@ -217,39 +204,12 @@ function LinhaAgendamento({
       ) : null}
       {cancelando ? (
         <div className="mt-3 rounded-lg bg-muted/50 p-3">
-          <fieldset>
-            <legend className="text-sm font-medium">Por que a visita foi cancelada?</legend>
-            <div className="mt-2 grid gap-1.5">
-              {[...MOTIVOS_CANCELAR_VISITA, OUTRO].map((item) => (
-                <label key={item} className="flex cursor-pointer items-center gap-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={motivos.includes(item)}
-                    onChange={() => alternarMotivo(item)}
-                    className="h-4 w-4 accent-[#007891]"
-                  />
-                  {item}
-                </label>
-              ))}
-            </div>
-            {comOutro ? (
-              <textarea
-                aria-label="Outro motivo"
-                value={outro}
-                onChange={(event) => setOutro(event.target.value)}
-                maxLength={300}
-                rows={2}
-                autoFocus
-                placeholder="Descreva o motivo"
-                className="mt-2 w-full rounded-md border border-input bg-card px-3 py-2 text-sm focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-              />
-            ) : null}
-          </fieldset>
+          <MotivosCheckbox tipo="visit_cancel" legenda="Por que a visita foi cancelada?" onChange={setMotivo} />
           <p className="mt-1.5 text-xs text-muted-foreground">
             A visita sai da tela do cliente e fica no histórico. Sem outra visita, a demanda volta para a Triagem ST.
           </p>
           <div className="mt-2.5 flex flex-wrap gap-2">
-            <Button size="sm" variant="destructive" onClick={cancelar} disabled={enviando || !motivoValido}>
+            <Button size="sm" variant="destructive" onClick={cancelar} disabled={enviando || !motivo.valido}>
               {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               Cancelar visita
             </Button>
@@ -530,6 +490,7 @@ const TOM_Q: Record<OperacionalQuestionario, Tom> = {
 
 // O questionário no COPSOQ: o status, encerrar ou reabrir a coleta, e a falha que espera nova tentativa.
 function QuestionarioDaDemanda({ unidade, numero, onAlterada }: { unidade: ClienteUnidade; numero: number; onAlterada: () => void }) {
+  const pode = usePode();
   const [confirmando, setConfirmando] = useState<AcaoQ | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -555,7 +516,8 @@ function QuestionarioDaDemanda({ unidade, numero, onAlterada }: { unidade: Clien
       </Bloco>
     );
   }
-  const acoes = ACOES_Q[questionario];
+  const podeQuestionario = pode("questionnaire");
+  const acoes = podeQuestionario ? ACOES_Q[questionario] : [];
   return (
     <Bloco numero={numero} titulo="Questionário" status={QUESTIONARIO_LABEL[questionario]} tom={TOM_Q[questionario]} ativo={jornada.fase === "com_psicologia"}>
       {falha ? (
@@ -566,10 +528,12 @@ function QuestionarioDaDemanda({ unidade, numero, onAlterada }: { unidade: Clien
             {falha.mensagem ? <p className="mt-0.5 break-words text-xs text-muted-foreground">{falha.mensagem}</p> : null}
             {falha.em ? <p className="mt-0.5 text-xs text-muted-foreground">{dataHora(falha.em)}</p> : null}
           </div>
-          <Button size="sm" variant="outline" onClick={() => executar(`${base}/tentar-de-novo`)} disabled={enviando}>
-            {enviando && !confirmando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
-            Tentar de novo
-          </Button>
+          {podeQuestionario ? (
+            <Button size="sm" variant="outline" onClick={() => executar(`${base}/tentar-de-novo`)} disabled={enviando}>
+              {enviando && !confirmando ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCw className="h-4 w-4" />}
+              Tentar de novo
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {questionario === "agendado" ? (
@@ -695,6 +659,7 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
   const [erroVisita, setErroVisita] = useState<string | null>(null);
   const [dispensando, setDispensando] = useState(false);
   const [erroApresentacao, setErroApresentacao] = useState<string | null>(null);
+  const podeAgendar = usePode()("schedules");
 
   const { jornada } = unidade;
   const fase = jornada.fase ?? "com_cliente";
@@ -760,7 +725,13 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
         tom={statusVisita[1]}
         ativo={fase === "triagem_st" || fase === "visita_tecnica"}
       >
-        {emTriagem ? <TemVisita url={`${demanda}/visitas`} decidindo={decidindo} onSemVisita={semVisitaAgora} onFeito={onAlterada} /> : null}
+        {emTriagem ? (
+          podeAgendar ? (
+            <TemVisita url={`${demanda}/visitas`} decidindo={decidindo} onSemVisita={semVisitaAgora} onFeito={onAlterada} />
+          ) : (
+            <Nota>A ST ainda decide se haverá visita.</Nota>
+          )
+        ) : null}
         {semVisita ? <Nota>A ST decidiu que não haverá visita.</Nota> : null}
         {visitas.length > 0 ? (
           <ul className="divide-y divide-border">
@@ -786,7 +757,7 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
               onAlterada();
             }}
           />
-        ) : aberta || emTriagem ? null : (
+        ) : aberta || emTriagem || !podeAgendar ? null : (
           // Depois da triagem: outra visita (ou, se a ST decidiu sem visita, voltar atrás).
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => setAdicionando(true)}>
@@ -808,7 +779,7 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
                 ? "A AEP foi entregue sem apresentação."
                 : "A ST decidiu que não haverá apresentação: a AEP é entregue assim que for anexada como pronta."}
             </Nota>
-            {fase !== "concluida" ? (
+            {fase !== "concluida" && podeAgendar ? (
               <Button className="mt-3" variant="outline" size="sm" onClick={() => alterarApresentacao("DELETE")} disabled={decidindo}>
                 {decidindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                 Terá apresentação
@@ -827,7 +798,7 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
         ) : (
           <Nota>A ST sugere as datas depois de anexar a AEP pronta, na aba Anexos.</Nota>
         )}
-        {podeDispensar ? (
+        {podeDispensar && podeAgendar ? (
           dispensando ? (
             <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 p-3">
               <p className="min-w-0 flex-1 text-sm text-muted-foreground">

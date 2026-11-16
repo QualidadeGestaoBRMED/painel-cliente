@@ -4,7 +4,7 @@ import { getParticipante, updateParticipante } from "@/src/core/repositories/par
 import { selectUltimaModificacaoParticipante } from "@/src/data/participante-audit.data";
 import { validateParticipantePatch } from "@/src/core/services/participante-form.service";
 import { auth } from "@/auth";
-import { isNr1Operator } from "@/src/lib/nr1-access";
+import { acessoDe, pode } from "@/src/lib/acesso";
 import {
   parseAvaliacaoId,
   parseParticipanteId,
@@ -30,7 +30,7 @@ async function requireEmail() {
 export async function GET(req: Request, ctx: RouteContext) {
   const email = await requireEmail();
   if (!email) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
-  if (!isNr1Operator(email)) {
+  if (!pode(await acessoDe(email), "participants")) {
     return NextResponse.json({ error: "Sem permissão para ver os dados completos." }, { status: 403 });
   }
 
@@ -46,7 +46,7 @@ export async function GET(req: Request, ctx: RouteContext) {
     // A trilha é nossa, não da API COPSOQ, então vem junto na mesma resposta em
     // vez de custar uma segunda requisição — este GET já é feito exatamente
     // quando o operador abre um participante.
-    const participante = await getParticipante(avaliacaoId, participanteId);
+    const participante = await getParticipante(avaliacaoId, participanteId, email);
     const ultimaModificacao = await selectUltimaModificacaoParticipante(participanteId).catch(
       (error) => {
         // Trilha indisponível não impede ver o participante.
@@ -77,7 +77,7 @@ type PatchBody = {
 export async function PATCH(req: Request, ctx: RouteContext) {
   const email = await requireEmail();
   if (!email) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
-  if (!isNr1Operator(email)) {
+  if (!pode(await acessoDe(email), "participants")) {
     return NextResponse.json({ error: "Sem permissão para editar participantes." }, { status: 403 });
   }
 

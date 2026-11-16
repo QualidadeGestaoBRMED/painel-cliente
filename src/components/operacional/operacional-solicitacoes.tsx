@@ -6,6 +6,8 @@ import { Check, ChevronRight, FileSpreadsheet, Loader2, X } from "lucide-react";
 
 import { campoDataHora, data, dataHora } from "@/src/components/operacional/formato";
 import { CopiarLink } from "@/src/components/operacional/copiar-link";
+import { usePode } from "@/src/components/operacional/acesso-context";
+import { MotivosCheckbox, type MotivoEscolhido } from "@/src/components/operacional/motivos";
 import { Button } from "@/src/components/ui/button";
 import { linkDaSolicitacao } from "@/src/lib/links-operacional";
 import { cn } from "@/src/lib/utils";
@@ -85,6 +87,7 @@ function LinhaSolicitacao({
   onDestacar: () => void;
   onVerDemanda: (id: string) => void;
 }) {
+  const podeDecidir = usePode()("requests");
   const linha = useRef<HTMLLIElement>(null);
   // Aberta por link: a solicitação rola até a vista.
   useEffect(() => {
@@ -118,7 +121,7 @@ function LinhaSolicitacao({
             Ver demanda
           </Button>
         ) : null}
-        {aguardando ? (
+        {aguardando && podeDecidir ? (
           <div className="flex shrink-0 gap-1">
             <Button size="sm" variant="ghost" onClick={() => onDecidir({ tipo: "recusar", solicitacao })} aria-label="Recusar" title="Recusar">
               <X className="h-4 w-4" />
@@ -335,7 +338,7 @@ function DecisaoModal({
   const [disparo, setDisparo] = useState("");
   // Enquanto o suporte não mexe no disparo, ele acompanha o início (9h do mesmo dia).
   const [disparoEditado, setDisparoEditado] = useState(false);
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState<MotivoEscolhido>({ texto: "", valido: false });
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -347,7 +350,7 @@ function DecisaoModal({
     setInicio(dia);
     setDisparo(sugerido || `${dia}T09:00`);
     setDisparoEditado(Boolean(sugerido));
-    setMotivo("");
+    setMotivo({ texto: "", valido: false });
     setErro(null);
   }, [decisao]);
 
@@ -368,7 +371,7 @@ function DecisaoModal({
     event.preventDefault();
     setEnviando(true);
     setErro(null);
-    const falha = aprovar ? await enviar(`${base}/aprovar`, { inicio, disparo }) : await enviar(`${base}/recusar`, { motivo });
+    const falha = aprovar ? await enviar(`${base}/aprovar`, { inicio, disparo }) : await enviar(`${base}/recusar`, { motivo: motivo.texto });
     setEnviando(false);
     if (!falha) return onFeito();
     setErro(falha.mensagem);
@@ -434,19 +437,10 @@ function DecisaoModal({
               </label>
             </>
           ) : (
-            <label className="block space-y-1.5">
-              <span className="font-medium">Motivo</span>
-              <textarea
-                value={motivo}
-                onChange={(event) => setMotivo(event.target.value)}
-                required
-                minLength={3}
-                maxLength={1000}
-                rows={4}
-                className={cn(CAMPO, "h-auto py-2")}
-              />
-              <span className="block text-xs text-muted-foreground">O cliente lê este texto na home dele.</span>
-            </label>
+            <div className="space-y-1.5">
+              <MotivosCheckbox key={decisao.solicitacao.id} tipo="request_reject" legenda="Motivo" onChange={setMotivo} />
+              <span className="block text-xs text-muted-foreground">O cliente lê o motivo na home dele.</span>
+            </div>
           )}
           {erro ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-destructive">{erro}</p> : null}
         </div>
@@ -455,7 +449,7 @@ function DecisaoModal({
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" variant={aprovar ? "default" : "destructive"} disabled={enviando}>
+          <Button type="submit" variant={aprovar ? "default" : "destructive"} disabled={enviando || (!aprovar && !motivo.valido)}>
             {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {aprovar ? "Aprovar" : "Recusar"}
           </Button>

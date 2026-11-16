@@ -23,11 +23,20 @@ painel interno ia para o Neon, por enquanto vai só para o log do servidor
 
 Até o login do BR NET (última fase da Jornada), o painel exige o login Google
 `@grupobrmed.com.br`, e o grupo vem da URL (`/?grupo=<id do grupo>`), escolhido na faixa
-"Pré-visualização interna". Operar participantes exige o e-mail em `ALLOWED_EMAILS_NR_01`.
+"Pré-visualização interna".
 
-Quem está em `ALLOWED_EMAILS_NR_01` é o operacional: entra em `/operacional` (abrir `/` sem grupo
-leva para lá), vê todos os grupos e a fila de solicitações, e abre a tela de qualquer grupo em
-"Ver como cliente" (`/?grupo=<id>`), com o caminho de volta na faixa do topo.
+O que cada pessoa pode fazer vem da Jornada (`GET /v1/staff/me`), a única que sabe:
+
+- **superadmin:** quem está em `ALLOWED_EMAILS_NR_01` **do back** (o front não tem essa lista). Pode
+  tudo e é o único que vê **Configurações** (`/configuracoes`): pessoas do operacional e suas
+  permissões, motivos dos formulários, prazos e regras, e o histórico das alterações;
+- **operacional:** quem o superadmin cadastrou, com as permissões marcadas para cada um. Entra em
+  `/operacional` (abrir `/` sem grupo leva para lá) e só vê os botões das ações que pode fazer; a
+  Jornada recusa (403) qualquer outra;
+- **demais e-mails do domínio:** só a visão do cliente.
+
+Com a Jornada fora do ar, ninguém opera (fail closed). "Ver como cliente" (`/?grupo=<id>`) abre a
+tela de qualquer grupo, com o caminho de volta na faixa do topo.
 
 ## Rodar
 
@@ -45,7 +54,6 @@ Com o back rodando localmente (`docker compose up` em `../painel-nr01-cliente-ba
 | Variável | Para quê |
 |---|---|
 | `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `NEXTAUTH_URL` | login interno |
-| `ALLOWED_EMAILS_NR_01` | quem opera participantes |
 | `JORNADA_API_URL`, `JORNADA_API_KEY` | back: painel do grupo, participantes e reenvio |
 | `NEXT_PUBLIC_BRNET_URL` | link de volta ao BR NET |
 

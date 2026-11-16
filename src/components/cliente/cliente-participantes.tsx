@@ -22,7 +22,7 @@ import type { ParticipanteListItem } from "@/src/types/participante";
 // Aba de participantes do painel do cliente. A lista é desenhada aqui, no padrão
 // do /cliente; formulário, envio de convite e exclusão são os do painel interno
 // (mesmas regras, mesma API). Quem pode alterar continua sendo a API que diz
-// (`podeGerenciar`, allowlist ALLOWED_EMAILS_NR_01).
+// (`podeGerenciar`, a permissão de participantes que a Jornada dá a cada pessoa).
 
 type Filtro = "todos" | "respondidos" | "pendentes";
 // Mesmas fatias do gráfico "Situação dos convites", para o clique no gráfico e o

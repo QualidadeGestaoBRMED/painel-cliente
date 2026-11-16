@@ -7,7 +7,7 @@ import {
   ReenvioRemoteError,
 } from "@/src/core/repositories/reenvio-remote.repository";
 import { PARTICIPANTE_CANAIS } from "@/src/core/services/participante-form.service";
-import { isNr1Operator } from "@/src/lib/nr1-access";
+import { acessoDe, pode } from "@/src/lib/acesso";
 import {
   parseAvaliacaoId,
   parseParticipanteId,
@@ -46,7 +46,7 @@ async function autorizar() {
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return { erro: NextResponse.json({ error: "Não autenticado." }, { status: 401 }) };
-  if (!isNr1Operator(email)) {
+  if (!pode(await acessoDe(email), "reminders")) {
     return { erro: NextResponse.json({ error: "Sem permissão para reenviar a pesquisa." }, { status: 403 }) };
   }
   return { email };
