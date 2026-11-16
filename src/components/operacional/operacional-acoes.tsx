@@ -7,6 +7,8 @@ import { Archive, ArchiveRestore, EllipsisVertical, Link2, Loader2, Send, Users,
 import Link from "next/link";
 
 import { dataHora } from "@/src/components/operacional/formato";
+import { usePode } from "@/src/components/operacional/acesso-context";
+import { MotivosCheckbox, type MotivoEscolhido } from "@/src/components/operacional/motivos";
 import { Button } from "@/src/components/ui/button";
 import { linkDaDemanda } from "@/src/lib/links-operacional";
 import { cn } from "@/src/lib/utils";
@@ -102,7 +104,8 @@ export function MenuAcoesUnidade({
   };
 
   const pesquisa = unidade.pesquisaEmColeta;
-  const podeReenviar = Boolean(pesquisa?.coletaAberta && pesquisa.id);
+  const pode = usePode();
+  const podeReenviar = Boolean(pesquisa?.coletaAberta && pesquisa.id) && pode("reminders");
   const item =
     "flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
 
@@ -161,19 +164,23 @@ export function MenuAcoesUnidade({
               <Link2 className="h-3.5 w-3.5 text-primary" />
               Copiar link
             </button>
-            <span className="my-1 block h-px bg-border" />
-            <button
-              type="button"
-              role="menuitem"
-              className={cn(item, "text-destructive")}
-              onClick={() => {
-                fechar();
-                onAcao("arquivar");
-              }}
-            >
-              <Archive className="h-3.5 w-3.5" />
-              Arquivar demanda
-            </button>
+            {pode("demands") ? (
+              <>
+                <span className="my-1 block h-px bg-border" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={cn(item, "text-destructive")}
+                  onClick={() => {
+                    fechar();
+                    onAcao("arquivar");
+                  }}
+                >
+                  <Archive className="h-3.5 w-3.5" />
+                  Arquivar demanda
+                </button>
+              </>
+            ) : null}
           </div>
         </>
       ) : null}
@@ -271,7 +278,7 @@ export function ArquivarModal({
   onClose: () => void;
   onFeito: () => void;
 }) {
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState<MotivoEscolhido>({ texto: "", valido: false });
   const [confirmando, setConfirmando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -287,7 +294,7 @@ export function ArquivarModal({
     const resposta = await chamar(`/api/operacional/demandas/${unidade.id}/arquivar`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ motivo }),
+      body: JSON.stringify({ motivo: motivo.texto }),
     });
     setEnviando(false);
     if (resposta.ok) onFeito();
@@ -305,37 +312,26 @@ export function ArquivarModal({
                 {unidade.nome} sai da home do cliente e do kanban. Se o questionário ainda não saiu, ele fica parado. Dá para desarquivar depois.
               </p>
               <p className="rounded-md bg-muted px-3 py-2">
-                <span className="font-medium">Motivo:</span> {motivo.trim()}
+                <span className="font-medium">Motivo:</span> {motivo.texto}
               </p>
             </>
           ) : (
-            <>
-              <p className="text-muted-foreground">
-                A demanda sai da home do cliente e do kanban. Se o questionário ainda não saiu, ele fica parado. Dá para desarquivar depois.
-              </p>
-              <label className="block space-y-1.5">
-                <span className="font-medium">Motivo</span>
-                <textarea
-                  value={motivo}
-                  onChange={(event) => setMotivo(event.target.value)}
-                  required
-                  minLength={3}
-                  maxLength={500}
-                  rows={3}
-                  placeholder="Ex.: cliente cancelou o contrato"
-                  className={CAMPO}
-                />
-                <span className="block text-xs text-muted-foreground">Só a equipe BR MED vê.</span>
-              </label>
-            </>
+            <p className="text-muted-foreground">
+              A demanda sai da home do cliente e do kanban. Se o questionário ainda não saiu, ele fica parado. Dá para desarquivar depois.
+            </p>
           )}
+          {/* Fica montado na confirmação, só escondido: voltar não perde o que foi marcado. */}
+          <div className={confirmando ? "hidden" : "space-y-1.5"}>
+            <MotivosCheckbox tipo="demand_archive" legenda="Motivo" onChange={setMotivo} />
+            <span className="block text-xs text-muted-foreground">Só a equipe BR MED vê.</span>
+          </div>
           {erro ? <p className="rounded-md bg-destructive/10 px-3 py-2 text-destructive">{erro}</p> : null}
         </div>
         <footer className="flex justify-end gap-2 border-t border-border bg-muted/40 px-6 py-4">
           <Button type="button" variant="ghost" onClick={confirmando ? () => setConfirmando(false) : onClose} disabled={enviando}>
             {confirmando ? "Voltar" : "Cancelar"}
           </Button>
-          <Button type="submit" variant="destructive" disabled={enviando || motivo.trim().length < 3}>
+          <Button type="submit" variant="destructive" disabled={enviando || !motivo.valido}>
             {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Archive className="h-4 w-4" />}
             {confirmando ? "Sim, arquivar" : "Continuar"}
           </Button>
@@ -357,6 +353,7 @@ type Arquivada = {
 
 // Gaveta com as demandas arquivadas, para consultar o motivo e desarquivar.
 export function ArquivadasGaveta({ aberta, onClose, onAlterada }: { aberta: boolean; onClose: () => void; onAlterada: () => void }) {
+  const podeDesarquivar = usePode()("demands");
   const [lista, setLista] = useState<Arquivada[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [voltando, setVoltando] = useState<string | null>(null);
@@ -427,10 +424,12 @@ export function ArquivadasGaveta({ aberta, onClose, onAlterada }: { aberta: bool
                     </p>
                     {item.reason ? <p className="mt-1 text-xs">{item.reason}</p> : null}
                   </div>
-                  <Button size="sm" variant="outline" onClick={() => desarquivar(item.id)} disabled={voltando === item.id}>
-                    {voltando === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArchiveRestore className="h-4 w-4" />}
-                    Desarquivar
-                  </Button>
+                  {podeDesarquivar ? (
+                    <Button size="sm" variant="outline" onClick={() => desarquivar(item.id)} disabled={voltando === item.id}>
+                      {voltando === item.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArchiveRestore className="h-4 w-4" />}
+                      Desarquivar
+                    </Button>
+                  ) : null}
                 </li>
               ))}
             </ul>

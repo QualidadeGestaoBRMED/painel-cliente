@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Download, FileText, FileUp, Loader2, Paperclip, Plus, Trash2 } from "lucide-react";
 
 import { dataHora } from "@/src/components/operacional/formato";
+import { usePode } from "@/src/components/operacional/acesso-context";
 import { Button } from "@/src/components/ui/button";
 import { cn } from "@/src/lib/utils";
 import type { ClienteUnidade } from "@/src/types/cliente";
@@ -364,6 +365,7 @@ export function AnexosDaDemanda({
   onAlterada: () => void;
 }) {
   const [anexando, setAnexando] = useState(false);
+  const pode = usePode();
   const demanda = `/api/operacional/demandas/${unidade.id}`;
   const base = `${demanda}/anexos`;
   const itens = itensDoFluxo(unidade);
@@ -377,7 +379,7 @@ export function AnexosDaDemanda({
           numero={1}
           titulo="Relatório da visita"
           quem="ST"
-          item={itens.visita}
+          item={{ ...itens.visita, pode: itens.visita.pode && pode("visit_report") }}
           arquivos={doTipo("visit_report")}
           url={`${demanda}/relatorio-visita`}
           rotuloEnviar="Anexar relatório"
@@ -388,7 +390,7 @@ export function AnexosDaDemanda({
           numero={2}
           titulo="Relatório do questionário"
           quem="Psicologia"
-          item={itens.questionario}
+          item={{ ...itens.questionario, pode: itens.questionario.pode && pode("questionnaire_report") }}
           arquivos={doTipo("campaign_report")}
           url={`${demanda}/relatorio-questionario`}
           rotuloEnviar="Anexar relatório"
@@ -399,7 +401,7 @@ export function AnexosDaDemanda({
           numero={3}
           titulo="AEP"
           quem="ST"
-          item={itens.aep}
+          item={{ ...itens.aep, pode: itens.aep.pode && pode("aep") }}
           arquivos={doTipo("aep")}
           url={`${demanda}/aep`}
           rotuloEnviar="Anexar e marcar AEP pronta"
@@ -411,7 +413,7 @@ export function AnexosDaDemanda({
       <Secao
         titulo="Outros anexos"
         acao={
-          anexando ? null : (
+          anexando || !pode("attachments") ? null : (
             <Button variant="outline" size="sm" onClick={() => setAnexando(true)}>
               <Plus className="h-4 w-4" />
               Anexar arquivo
@@ -442,7 +444,7 @@ export function AnexosDaDemanda({
         ) : (
           <ul className="divide-y divide-border">
             {outros.map((documento) => (
-              <LinhaArquivo key={documento.id} documento={documento} base={base} onRemovido={onAlterada} />
+              <LinhaArquivo key={documento.id} documento={documento} base={base} onRemovido={pode("attachments") ? onAlterada : undefined} />
             ))}
           </ul>
         )}
