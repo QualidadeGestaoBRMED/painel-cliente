@@ -105,11 +105,25 @@ function SugerirDatas({ url, onFeito, onCancelar }: { url: string; onFeito: () =
 
 // Uma visita ou a apresentação: data e as ações da ST conforme o momento. Sem `titulo` (a
 // apresentação), o status já está no cabeçalho do bloco.
+// Motivos de cancelar uma visita; "Outro" abre o texto livre. Vão para o histórico como um texto só.
+const MOTIVOS_CANCELAR_VISITA = [
+  "Adicionada por engano",
+  "Unidade errada",
+  "A unidade não terá mais visita",
+  "O cliente desistiu da visita",
+] as const;
+const OUTRO = "Outro";
+
+function motivoDoCancelamento(marcados: string[], outro: string): string {
+  return marcados.map((item) => (item === OUTRO ? `${OUTRO}: ${outro.trim()}` : item)).join("; ");
+}
+
 function LinhaAgendamento({
   titulo,
   agendamento,
   base,
   vencidas,
+  cancelarUrl,
   onAlterada,
 }: {
   titulo?: string;
@@ -117,14 +131,34 @@ function LinhaAgendamento({
   base: string;
   // As últimas datas sugeridas que venceram sem resposta, enquanto a BR MED não sugere outras.
   vencidas?: Vencidas | null;
+  // Só a visita em aberto pode ser cancelada (adicionada por engano, ou que não vai mais acontecer).
+  cancelarUrl?: string;
   onAlterada: () => void;
 }) {
   const [sugerindo, setSugerindo] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
+  const [motivos, setMotivos] = useState<string[]>([]);
+  const [outro, setOutro] = useState("");
+  const comOutro = motivos.includes(OUTRO);
+  const motivoValido = motivos.length > 0 && (!comOutro || outro.trim().length >= 3);
+  const alternarMotivo = (item: string) =>
+    setMotivos((atual) => (atual.includes(item) ? atual.filter((marcado) => marcado !== item) : [...atual, item]));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const meta = STATUS[agendamento.status];
   const semResposta = agendamento.status === "a_agendar" ? vencidas : null;
   const aberta = agendamento.status !== "realizada";
+
+  const cancelar = async () => {
+    if (!cancelarUrl) return;
+    setEnviando(true);
+    setErro(null);
+    const falha = await enviar(cancelarUrl, { motivo: motivoDoCancelamento(motivos, outro) });
+    setEnviando(false);
+    if (falha) return setErro(falha);
+    setCancelando(false);
+    onAlterada();
+  };
 
   const realizada = async () => {
     setEnviando(true);
@@ -155,7 +189,7 @@ function LinhaAgendamento({
         </p>
       ) : null}
 
-      {aberta && !sugerindo ? (
+      {aberta && !sugerindo && !cancelando ? (
         <div className="mt-2.5 flex flex-wrap gap-2">
           {agendamento.status === "marcada" ? (
             <Button size="sm" onClick={realizada} disabled={enviando}>
@@ -173,6 +207,56 @@ function LinhaAgendamento({
                 ? "Remarcar"
                 : "Trocar datas"}
           </Button>
+          {cancelarUrl ? (
+            <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setCancelando(true)}>
+              <X className="h-4 w-4" />
+              Cancelar visita
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {cancelando ? (
+        <div className="mt-3 rounded-lg bg-muted/50 p-3">
+          <fieldset>
+            <legend className="text-sm font-medium">Por que a visita foi cancelada?</legend>
+            <div className="mt-2 grid gap-1.5">
+              {[...MOTIVOS_CANCELAR_VISITA, OUTRO].map((item) => (
+                <label key={item} className="flex cursor-pointer items-center gap-2.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={motivos.includes(item)}
+                    onChange={() => alternarMotivo(item)}
+                    className="h-4 w-4 accent-[#007891]"
+                  />
+                  {item}
+                </label>
+              ))}
+            </div>
+            {comOutro ? (
+              <textarea
+                aria-label="Outro motivo"
+                value={outro}
+                onChange={(event) => setOutro(event.target.value)}
+                maxLength={300}
+                rows={2}
+                autoFocus
+                placeholder="Descreva o motivo"
+                className="mt-2 w-full rounded-md border border-input bg-card px-3 py-2 text-sm focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+              />
+            ) : null}
+          </fieldset>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            A visita sai da tela do cliente e fica no histórico. Sem outra visita, a demanda volta para a Triagem ST.
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            <Button size="sm" variant="destructive" onClick={cancelar} disabled={enviando || !motivoValido}>
+              {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              Cancelar visita
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setCancelando(false)} disabled={enviando}>
+              Voltar
+            </Button>
+          </div>
         </div>
       ) : null}
       {sugerindo ? (
@@ -329,6 +413,7 @@ function descrever(evento: Evento): { texto: string; alerta?: boolean } | null {
     if (acao === "confirmed") return { texto: `Cliente escolheu ${dataHora(String(evento.payload.confirmed_for ?? ""))} (${nome})` };
     if (acao === "done") return { texto: `${nome === "visita" ? "Visita" : "Apresentação"} realizada` };
     if (acao === "added") return { texto: "Visita adicionada" };
+    if (acao === "canceled") return { texto: `Visita cancelada${evento.payload.reason ? `: ${evento.payload.reason}` : ""}`, alerta: true };
     if (acao === "none") return { texto: tipo === "visit" ? "Sem visita" : "Sem apresentação" };
     if (acao === "restored") return { texto: "Apresentação de volta" };
     if (acao === "report_attached") return { texto: `Relatório da visita anexado: ${String(evento.payload.filename ?? "")}` };
@@ -528,6 +613,12 @@ function QuestionarioDaDemanda({ unidade, numero, onAlterada }: { unidade: Clien
   );
 }
 
+// Visita realizada, ou marcada para uma data que já passou (aconteceu, ou deveria): marca-se como realizada.
+function podeCancelarVisita(visita: ClienteAgendamento): boolean {
+  if (visita.status === "realizada") return false;
+  return !(visita.status === "marcada" && visita.data && new Date(visita.data).getTime() <= Date.now());
+}
+
 const PRIMEIROS = 8;
 
 // O que aconteceu, do mais novo ao mais antigo; os primeiros eventos e um "Ver mais" para o resto.
@@ -673,6 +764,7 @@ function AgendasDaDemanda({ unidade, historico, onAlterada }: { unidade: Cliente
                 agendamento={visita}
                 base={`${demanda}/agendamentos/visita`}
                 vencidas={visita.status === "a_agendar" ? vencidasDe(historico, "visit") : null}
+                cancelarUrl={podeCancelarVisita(visita) ? `${demanda}/visitas/cancelar` : undefined}
                 onAlterada={onAlterada}
               />
             ))}
