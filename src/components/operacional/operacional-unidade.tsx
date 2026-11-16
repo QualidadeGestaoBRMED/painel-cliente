@@ -497,7 +497,8 @@ const REABRIR: AcaoQ = {
 
 // O que a equipe pode fazer com o questionário em cada status. Só `em_coleta` aceita respostas no COPSOQ.
 const ACOES_Q: Record<OperacionalQuestionario, AcaoQ[]> = {
-  agendado: [{ ...ARQUIVAR, aviso: "O questionário não sai na data. A AEP segue sem ele." }],
+  // Antes do disparo não há coleta para mexer: para o questionário não sair, arquiva-se a demanda.
+  agendado: [],
   em_coleta: [
     {
       status: "em_avaliacao",
@@ -571,6 +572,12 @@ function QuestionarioDaDemanda({ unidade, numero, onAlterada }: { unidade: Clien
           </Button>
         </div>
       ) : null}
+      {questionario === "agendado" ? (
+        <Nota>
+          {jornada.questionarioPrevistoEm ? `O questionário sai em ${dataHora(jornada.questionarioPrevistoEm)}. ` : "O questionário ainda não saiu. "}
+          Se a demanda não vai mais acontecer, arquive a demanda pelo menu ⋮: o disparo é cancelado.
+        </Nota>
+      ) : null}
       {questionario === "em_coleta" ? <Nota>Só em coleta a equipe responde e recebe reenvio. Para finalizar, encerre a coleta antes: o COPSOQ processa a pesquisa na análise.</Nota> : null}
       {jornada.processandoDesde ? (
         <Nota>O COPSOQ está processando a pesquisa (scores e relatórios) desde {dataHora(jornada.processandoDesde)}.</Nota>
@@ -593,7 +600,7 @@ function QuestionarioDaDemanda({ unidade, numero, onAlterada }: { unidade: Clien
             </Button>
           </div>
         </div>
-      ) : (
+      ) : acoes.length ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {acoes.map((acao) => (
             <Button
@@ -607,7 +614,7 @@ function QuestionarioDaDemanda({ unidade, numero, onAlterada }: { unidade: Clien
             </Button>
           ))}
         </div>
-      )}
+      ) : null}
       {erro ? <p className="mt-1.5 text-xs text-destructive">{erro}</p> : null}
     </Bloco>
   );
