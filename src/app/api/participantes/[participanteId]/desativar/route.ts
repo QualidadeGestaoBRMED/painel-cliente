@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
 import { desativarParticipante } from "@/src/core/repositories/participante-remote.repository";
-import { isNr1Operator } from "@/src/lib/nr1-access";
+import { acessoDe, pode } from "@/src/lib/acesso";
 import {
   parseAvaliacaoId,
   parseParticipanteId,
@@ -23,7 +23,7 @@ export async function POST(req: Request, ctx: RouteContext) {
   const session = await auth();
   const email = session?.user?.email;
   if (!email) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
-  if (!isNr1Operator(email)) {
+  if (!pode(await acessoDe(email), "participants")) {
     return NextResponse.json({ error: "Sem permissão para desativar participantes." }, { status: 403 });
   }
 

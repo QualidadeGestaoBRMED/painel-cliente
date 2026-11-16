@@ -2,8 +2,9 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 
-import { Archive, CheckCircle2, Columns3, Inbox, RefreshCw, Users, XCircle } from "lucide-react";
+import { Archive, CheckCircle2, Columns3, Inbox, RefreshCw, Settings, Users, XCircle } from "lucide-react";
 
+import { AcessoProvider } from "@/src/components/operacional/acesso-context";
 import { faseDe } from "@/src/components/operacional/fases";
 import { FILTROS_VAZIOS, OperacionalFiltros, filtrarUnidades, grupoNoFiltro, type Filtros } from "@/src/components/operacional/operacional-filtros";
 import { OperacionalKanban, type KanbanItem } from "@/src/components/operacional/operacional-kanban";
@@ -23,6 +24,7 @@ import { normalizeText } from "@/src/core/utils/normalize";
 import { ultimoGrupo, urlVisaoCliente } from "@/src/lib/ultimo-grupo";
 import { linkDaDemanda, linkDaSolicitacao } from "@/src/lib/links-operacional";
 import { cn } from "@/src/lib/utils";
+import type { Acesso } from "@/src/types/acesso";
 import type { ClienteUnidade } from "@/src/types/cliente";
 import type { OperacionalGrupo, OperacionalSolicitacao, OperacionalSolicitacaoStatus } from "@/src/types/operacional";
 
@@ -55,11 +57,13 @@ function ListSkeleton() {
 const ORDEM_STATUS: OperacionalSolicitacaoStatus[] = ["sent", "accepted", "rejected"];
 
 export default function OperacionalPageClient({
+  acesso,
   usuario,
   filaAberta: filaInicial = false,
   demandaInicial,
   solicitacaoInicial,
 }: {
+  acesso: Acesso;
   usuario?: string;
   filaAberta?: boolean;
   // Aberta por link: `/operacional/demandas/<id>` ou `/operacional/solicitacoes/<id>`.
@@ -273,10 +277,14 @@ export default function OperacionalPageClient({
       ],
     },
     { titulo: "Visões", itens: [{ rotulo: "Visão do cliente", icone: Users, href: visaoCliente }] },
+    // Configurações: só o superadmin vê (e a rota confere de novo).
+    ...(acesso.papel === "superadmin"
+      ? [{ titulo: "Sistema", itens: [{ rotulo: "Configurações", icone: Settings, href: "/configuracoes" }] }]
+      : []),
   ];
 
   return (
-    <>
+    <AcessoProvider acesso={acesso}>
       <OperacionalShell grupos={menu} usuario={usuario}>
         <div className="px-4 pb-10 pt-6 sm:px-[34px] sm:pt-[30px]">
           <div className="mx-auto flex w-full max-w-[110rem] flex-col gap-5">
@@ -289,7 +297,7 @@ export default function OperacionalPageClient({
                 <div className="mt-[7px] text-sm text-[#767A7B]">Todos os grupos e empresas</div>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <NovaSolicitacao />
+                {acesso.papel === "superadmin" || acesso.permissoes.includes("requests") ? <NovaSolicitacao /> : null}
                 <button
                   type="button"
                   onClick={recarregar}
@@ -386,6 +394,6 @@ export default function OperacionalPageClient({
         onClose={() => setArquivadasAbertas(false)}
         onAlterada={() => window.setTimeout(carregarGrupos, 1500)}
       />
-    </>
+    </AcessoProvider>
   );
 }

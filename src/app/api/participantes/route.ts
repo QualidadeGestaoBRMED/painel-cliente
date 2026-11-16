@@ -13,7 +13,7 @@ import {
   validateParticipanteForm,
 } from "@/src/core/services/participante-form.service";
 import { withAuthenticatedRoute } from "@/src/lib/api-route";
-import { isNr1Operator } from "@/src/lib/nr1-access";
+import { acessoDe, pode } from "@/src/lib/acesso";
 import {
   parseAvaliacaoId,
   participanteErrorResponse,
@@ -45,7 +45,7 @@ export const GET = withAuthenticatedRoute(async (req, { email }) => {
       // A API não expõe a modalidade da campanha; inferimos pelo
       // identifier_type de quem já está cadastrado (§6 do contrato).
       modalidade: inferModalidade(participantes),
-      podeGerenciar: isNr1Operator(email),
+      podeGerenciar: pode(await acessoDe(email), "participants"),
     });
   } catch (error) {
     return participanteErrorResponse(error, "Falha ao listar participantes.");
@@ -65,7 +65,7 @@ type CreateBody = {
 
 // Criar não convida: só cadastra, sem disparar e-mail nem WhatsApp.
 export const POST = withAuthenticatedRoute(async (req, { email }) => {
-  if (!isNr1Operator(email)) {
+  if (!pode(await acessoDe(email), "participants")) {
     return NextResponse.json({ error: "Sem permissão para cadastrar participantes." }, { status: 403 });
   }
 
