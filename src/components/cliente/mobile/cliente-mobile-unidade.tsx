@@ -5,9 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ClipboardList, FileDown } from "lucide-react";
 
 import { FaixaPonto, faixaPorId, type Faixa } from "@/src/components/cliente/cliente-faixas";
-import { RespostasSemana } from "@/src/components/cliente/cliente-respostas-semana";
 import { BarraAnimada, Contagem } from "@/src/components/cliente/cliente-motion";
-import { PesquisaStepper, intervaloDaPesquisa } from "@/src/components/cliente/cliente-pesquisa-geral";
+import { PesquisaStepper } from "@/src/components/cliente/cliente-pesquisa-geral";
 import { PesquisaEvolucao, temEvolucao } from "@/src/components/cliente/cliente-pesquisa-evolucao";
 import { QuorumExplicacao } from "@/src/components/cliente/cliente-quorum";
 import { ClienteRelatorio } from "@/src/components/cliente/cliente-relatorio";
@@ -162,7 +161,6 @@ function VisaoGeral({ pesquisa }: { pesquisa: ClientePesquisa }) {
       </SecaoMobile>
       <Grupos pesquisa={pesquisa} />
       <OndeReforcar pesquisa={pesquisa} />
-      <RespostasSemana {...intervaloDaPesquisa(pesquisa)} totalRespostas={pesquisa.quorum?.totalRespostas ?? null} />
       {temEvolucao(pesquisa) ? (
         <SecaoMobile titulo="Evolução da pesquisa" descricao={`Quanto tempo cada etapa levou, da abertura até ${pesquisa.status === "concluida" ? "a finalização" : "hoje"}.`}>
           <div className="rounded-2xl border border-border bg-card p-4">

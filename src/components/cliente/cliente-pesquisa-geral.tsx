@@ -4,7 +4,6 @@ import { Check, ClipboardList } from "lucide-react";
 
 import { useEntrada } from "@/src/components/cliente/cliente-motion";
 import { Secao } from "@/src/components/cliente/cliente-secao";
-import { RespostasSemana } from "@/src/components/cliente/cliente-respostas-semana";
 import { PesquisaEvolucao, temEvolucao } from "@/src/components/cliente/cliente-pesquisa-evolucao";
 import {
   ParticipacaoRing,
@@ -159,15 +158,6 @@ function OndeReforcar({ pesquisa }: { pesquisa: ClientePesquisa }) {
   );
 }
 
-// Intervalo da coleta, da abertura até hoje (ou até a finalização).
-export function intervaloDaPesquisa(pesquisa: ClientePesquisa) {
-  const agora = Date.now();
-  const inicio = pesquisa.inicioColeta ? new Date(pesquisa.inicioColeta).getTime() : agora - 6 * 86_400_000;
-  const fins = pesquisa.etapas.map((etapa) => (etapa.fim ? new Date(etapa.fim).getTime() : 0));
-  const fim = pesquisa.status === "concluida" ? Math.max(...fins, inicio) : agora;
-  return { inicio, fim: Math.max(fim, inicio + 86_400_000) };
-}
-
 export function PesquisaGeral({ pesquisa }: { pesquisa: ClientePesquisa }) {
   const quorum = pesquisa.quorum;
   return (
@@ -206,8 +196,6 @@ export function PesquisaGeral({ pesquisa }: { pesquisa: ClientePesquisa }) {
       ) : null}
 
       <OndeReforcar pesquisa={pesquisa} />
-
-      <RespostasSemana {...intervaloDaPesquisa(pesquisa)} totalRespostas={quorum?.totalRespostas ?? null} />
 
       {temEvolucao(pesquisa) ? (
         <Secao
