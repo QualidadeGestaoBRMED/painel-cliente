@@ -86,11 +86,6 @@ const PASSOS_MODAL: Passo[] = [
       "Do mais urgente ao menos: os grupos que mais precisam de respostas, com o que fazer e a mensagem-chave sugerida. O reforço é de mobilização do grupo, não de cobrança individual.",
   },
   {
-    alvo: "modal-quando",
-    titulo: "Quando as pessoas respondem",
-    texto: "Mostra em quais dias e horários as respostas chegam. Use para escolher o melhor momento de reforçar a divulgação.",
-  },
-  {
     alvo: "modal-evolucao",
     titulo: "Evolução da pesquisa",
     texto: "Quanto tempo cada etapa levou desde a abertura da coleta. A linha tracejada marca o dia de hoje.",
