@@ -2,9 +2,10 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Settings } from "lucide-react";
 
 import { LogoutButton } from "@/src/components/auth/logout-button";
 import { AjudaLink, GuiaBotao } from "@/src/components/cliente/cliente-ajuda";
@@ -82,7 +83,7 @@ function GrupoSeletor({ grupos, grupoId, onChange }: { grupos: GrupoDoEmail[]; g
   );
 }
 
-// Faixa do topo no padrão do BR NET: marca à esquerda; à direita, volta ao BR NET (quando configurado), guia, ajuda e sair.
+// Faixa do topo no padrão do BR NET: marca à esquerda; à direita, volta ao BR NET (quando configurado), Admin, guia, ajuda e sair.
 function ClienteTopbar({
   usuario,
   admin,
@@ -107,6 +108,15 @@ function ClienteTopbar({
           </a>
         ) : null}
         <span className="hidden h-8 w-px bg-white/35 sm:block" aria-hidden="true" />
+        {admin ? (
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-[0.8125rem] font-medium transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            <Settings className="h-3.5 w-3.5" />
+            Admin
+          </Link>
+        ) : null}
         <GuiaBotao />
         <AjudaLink />
         <LogoutButton variant="topo" />
@@ -478,8 +488,13 @@ export default function ClientePageClient({
               <CardContent className="py-10 text-center">
                 <p className="text-sm font-semibold">Nenhuma unidade liberada para o seu e-mail ainda.</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {admin ? "Cadastre o grupo no banco do painel para vê-lo aqui." : "Fale com o seu gestor de conta BR MED para liberar o acesso."}
+                  {admin ? "Cadastre um grupo na aba Admin para vê-lo aqui." : "Fale com o seu gestor de conta BR MED para liberar o acesso."}
                 </p>
+                {admin ? (
+                  <Link href="/admin" className="mt-3 inline-block text-sm font-medium text-primary hover:underline">
+                    Abrir a aba Admin
+                  </Link>
+                ) : null}
               </CardContent>
             </Card>
           ) : (
