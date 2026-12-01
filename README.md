@@ -1,61 +1,65 @@
 # painel-nr01-cliente-front
 
-Painel do cliente NR-01 (acompanhamento das AEPs), separado do painel interno
-(`painel-copsoq`). Next.js 16, React 19, Tailwind 3.
+Painel do cliente NR-01: acompanhamento das AEPs de cada grupo, unidade por unidade.
+Next.js 16, React 19, Tailwind 3.
 
-O navegador só fala com as rotas `/api/*` deste projeto; as chamadas à Jornada
-são feitas no servidor, com as chaves fora do navegador.
+Este MVP não depende do backend (Jornada) nem do operacional. Ele lê duas fontes, sempre no servidor:
 
-## De onde vem cada dado
-
-| Tela | Fonte | Onde no código |
+| Fonte | O que vem dela | Onde no código |
 |---|---|---|
-| Home, matriz de etapas, pendências, detalhe da unidade | **Jornada** (`painel-nr01-cliente-back`): `GET /v1/groups/{id}/dashboard`, que já devolve o `ClientePainel` pronto | `src/lib/jornada-api.ts`, `src/app/api/painel/route.ts` |
-| Aba Participantes, lembrar participantes | **Jornada**: `/v1/campaigns/{id}/participants` e `/reminders` (a Jornada repassa ao COPSOQ) | `src/core/repositories/*-remote.repository.ts`, `src/app/api/participantes/**` |
-| Solicitar avaliação | lista de unidades vem do painel da Jornada; o envio ainda não grava | `src/app/solicitar` |
-| Painel operacional (`/operacional`) | **Jornada**: `GET /v1/staff/overview` (todos os grupos, com as unidades da home de cada cliente, na mesma matriz do cliente agrupada por grupo) e a fila `/v1/staff/requests`, também agrupada por grupo (aprovar/recusar); abrir uma unidade mostra as visitas da demanda para a ST sugerir datas, marcar como realizada e adicionar outra visita | `src/app/operacional`, `src/components/operacional`, `src/app/api/operacional/**` |
+| **Snapshot do Pipefy**, gravado pelo `painel-copsoq` no Neon a cada 30 min (só leitura) | Unidades, etapas, datas, quórum guardado, indicadores do topo | `src/data/snapshot.data.ts`, `src/core/services/cliente-painel.service.ts` |
+| **API do COPSOQ** | Quórum ao vivo por GHE, participantes (com contatos mascarados), último envio, data do quórum atingido | `src/lib/copsoq-api.ts` |
 
-Não há Pipefy nem banco neste projeto. A trilha de alterações em participantes, que no
-painel interno ia para o Neon, por enquanto vai só para o log do servidor
-(`src/data/participante-audit.data.ts`) até virar evento na Jornada.
+O que o snapshot não traz está em [docs/lacunas-do-snapshot.md](docs/lacunas-do-snapshot.md).
+
+## Telas
+
+| Rota | O que é |
+|---|---|
+| `/` | Painel do cliente: indicadores, matriz de etapas, pendências, detalhe da unidade (rastreio, quórum, participantes só de leitura, informativo para imprimir) e o sino de notificações |
+| `/admin` | Aba Admin: liga cada `grupo_id` do BR NET a um grupo do snapshot e define quem vê o quê |
 
 ## Acesso
 
-Até o login do BR NET (última fase da Jornada), o painel exige o login Google
-`@grupobrmed.com.br`, e o grupo vem da URL (`/?grupo=<id do grupo>`), escolhido na faixa
-"Pré-visualização interna".
+- **Login:** Google. Entra quem é admin ou tem acesso cadastrado na aba Admin; os outros e-mails são recusados.
+- **Admin:** os e-mails de `ALLOWED_EMAILS_NR_01` (a mesma lista do painel-copsoq). Vê todos os grupos cadastrados e entra em `/admin`.
+- **Cliente:** vê só os grupos em que foi cadastrado. Em cada grupo, vê só as unidades marcadas (nenhuma marcada = o grupo inteiro).
+  O recorte é feito no servidor: o navegador nunca recebe unidade fora do acesso. As rotas que recebem o id de uma pesquisa
+  conferem se ela é de uma unidade visível antes de ir ao COPSOQ.
 
-O que cada pessoa pode fazer vem da Jornada (`GET /v1/staff/me`), a única que sabe:
+O snapshot não guarda o `grupo_id` do BR NET, só o nome do grupo. Por isso a aba Admin liga os dois uma vez por grupo.
+O COPSOQ sugere o par a partir das avaliações do grupo.
 
-- **superadmin:** quem está em `ALLOWED_EMAILS_NR_01` **do back** (o front não tem essa lista). Pode
-  tudo e é o único que vê **Configurações** (`/configuracoes`): pessoas do operacional e suas
-  permissões, motivos dos formulários, prazos e regras, e o histórico das alterações;
-- **operacional:** quem o superadmin cadastrou, com as permissões marcadas para cada um. Entra em
-  `/operacional` (abrir `/` sem grupo leva para lá) e só vê os botões das ações que pode fazer; a
-  Jornada recusa (403) qualquer outra;
-- **demais e-mails do domínio:** só a visão do cliente.
+## Notificações
 
-Com a Jornada fora do ar, ninguém opera (fail closed). "Ver como cliente" (`/?grupo=<id>`) abre a
-tela de qualquer grupo, com o caminho de volta na faixa do topo.
+O sino do topo avisa quando uma pesquisa das unidades visíveis atinge o quórum. A data vem do COPSOQ
+(`quorum_reached_at`); para pesquisas que o COPSOQ não lista pelo grupo, vem do fim da coleta no snapshot. Só entram
+os quóruns dos últimos 30 dias. Abrir o sino marca os avisos como lidos (`painel_cliente_notificacoes_lidas`).
+
+## Banco
+
+`DATABASE_URL` é o banco deste painel. As tabelas (`painel_cliente_grupos`, `painel_cliente_acessos`,
+`painel_cliente_notificacoes_lidas`) são criadas na primeira leitura. `SNAPSHOT_DATABASE_URL` é o Neon do
+painel-copsoq, do qual só se lê. Se ficar vazio, o snapshot é lido do `DATABASE_URL`.
 
 ## Rodar
 
 ```bash
 cp .env.example .env.local   # preencher
 npm install
-npm run dev                  # http://localhost:3000/?grupo=<id>
+npm run dev                  # http://localhost:3000
 ```
-
-Com o back rodando localmente (`docker compose up` em `../painel-nr01-cliente-back`), use
-`JORNADA_API_URL=http://localhost:8100` (porta do `docker compose` do back; chave de dev `dev-key`).
 
 ## Variáveis
 
 | Variável | Para quê |
 |---|---|
-| `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `NEXTAUTH_URL` | login interno |
-| `JORNADA_API_URL`, `JORNADA_API_KEY` | back: painel do grupo, participantes e reenvio |
-| `NEXT_PUBLIC_BRNET_URL` | link de volta ao BR NET |
+| `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `NEXTAUTH_URL` | Login Google |
+| `DATABASE_URL` | Banco do painel (acessos e notificações lidas) |
+| `SNAPSHOT_DATABASE_URL` | Neon do painel-copsoq, só leitura |
+| `BASE_URL_API_NR_01`, `API_KEY_NR_01` | API do COPSOQ (escopos `assessments:read` e `participants:read`) |
+| `ALLOWED_EMAILS_NR_01` | Admins, separados por vírgula |
+| `NEXT_PUBLIC_BRNET_URL` | Opcional: link "Voltar ao BR NET" no topo |
 
 ## Verificar
 
