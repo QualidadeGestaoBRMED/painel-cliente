@@ -10,7 +10,6 @@ import { eventosDaJornada, formatDiaMes } from "@/src/core/services/cliente-jorn
 import { cn } from "@/src/lib/utils";
 import type {
   ClienteAtividadeTipo,
-  ClienteVisita,
   ClienteEvento,
   ClienteJornada,
   ClienteJornadaEtapa,
@@ -43,7 +42,7 @@ function dias(inicio: string | null, fim: string | null) {
 }
 
 type No = {
-  // Etapa, "entrega", ou `visita-N` para as visitas além da primeira.
+  // Etapa ou "entrega".
   id: string;
   titulo: string;
   sub: string;
@@ -51,8 +50,8 @@ type No = {
   responsavel: ClienteResponsavel;
   // Atividade do cliente que este nó representa (a visita em aberto, o questionário, a apresentação).
   tipo?: ClienteAtividadeTipo;
-  // Etapa do cliente em aberto: o nó vira um cadeado fechado que ele abre para agir.
-  acao?: ClienteAtividadeTipo;
+  // Questionário em aberto: o nó vira um cadeado fechado que o cliente abre para ver quem falta responder.
+  acao?: "questionario";
   x: number;
   y: number;
   rotuloAcima?: boolean;
@@ -62,25 +61,8 @@ type No = {
 const PASSO = 210;
 const X_ELABORACAO = 620;
 
-function subDaVisita(visita: ClienteVisita) {
-  switch (visita.status) {
-    case "realizada":
-      return visita.data ? `realizada ${formatDiaMes(visita.data)}` : "realizada";
-    case "marcada":
-      return `marcada para ${formatDiaMes(visita.data)}`;
-    case "aguardando_cliente":
-      return "escolha a data";
-    default:
-      // A visita nasce com datas: sem nenhuma em aberto, as sugeridas venceram.
-      return visita.vencidas
-        ? `datas venceram ${formatDiaMes(visita.vencidas.em)} · a BR MED vai sugerir novas`
-        : "a BR MED vai sugerir novas datas";
-  }
-}
-
 // Monta os nós do rastreio. Visita e questionário correm em paralelo (duas trilhas);
 // a elaboração só começa quando as duas terminam. Serviço sem uma delas vira linha reta.
-// Visitas pedidas depois pela segurança entram na sequência, entre a elaboração e a apresentação.
 function nosDoRastreio(unidade: ClienteUnidade): No[] {
   const { jornada } = unidade;
   const etapa = (id: ClienteJornadaEtapa["id"]) => jornada.etapas.find((item) => item.id === id) ?? null;
@@ -104,23 +86,7 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
     x: 70,
     y: 180,
   });
-  const visitas = jornada.visitas ?? [];
-  const [primeira, ...extras] = visitas;
-  if (visita && primeira) {
-    // Com a lista de visitas, a primeira é lida dela: a etapa volta a "atual" quando a segurança pede outra.
-    nos.push({
-      id: "visita",
-      titulo: "Visita técnica",
-      sub: subDaVisita(primeira),
-      estado: primeira.status === "realizada" ? "feito" : ESTADO[visita.status],
-      // Datas vencidas: a vez é da BR MED, que sugere outras.
-      responsavel: primeira.status === "a_agendar" ? "brmed" : "cliente",
-      tipo: "visita",
-      x: 340,
-      y: paralelo ? 100 : 180,
-      rotuloAcima: paralelo,
-    });
-  } else if (visita) {
+  if (visita) {
     const estado = ESTADO[visita.status];
     nos.push({
       id: "visita",
@@ -134,7 +100,7 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
           : jornada.visitaEm
             ? `marcada para ${formatDiaMes(jornada.visitaEm)}`
             : estado === "agora"
-              ? "agende a data"
+              ? "a BR MED combina a data com você"
               : "a agendar",
       estado,
       responsavel: "cliente",
@@ -188,21 +154,7 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
       y: 180,
     });
   }
-  // Cada visita a mais é um nó da sequência; a que está em aberto é a etapa de agora.
   let x = X_ELABORACAO;
-  for (const extra of extras) {
-    x += PASSO;
-    nos.push({
-      id: `visita-${extra.numero}`,
-      titulo: `Visita técnica ${extra.numero}`,
-      sub: subDaVisita(extra),
-      estado: extra.status === "realizada" ? "feito" : "agora",
-      responsavel: "cliente",
-      tipo: "visita",
-      x,
-      y: 180,
-    });
-  }
   if (apresentacao) {
     const estado = ESTADO[apresentacao.status];
     nos.push({
@@ -213,11 +165,9 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
           ? "realizada"
           : jornada.apresentacaoEm
             ? `marcada para ${formatDiaMes(jornada.apresentacaoEm)}`
-            : jornada.apresentacao?.vencidas
-              ? `datas venceram ${formatDiaMes(jornada.apresentacao.vencidas.em)} · a BR MED vai sugerir novas`
             : estado === "agora"
-              ? "agende a data"
-              : "você escolhe a data",
+              ? "a BR MED combina a data com você"
+              : "a data é combinada com você",
       estado,
       responsavel: "cliente",
       tipo: "apresentacao",
@@ -236,7 +186,7 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
     y: 180,
   });
   const abertas = new Set(jornada.atividades.map((atividade) => atividade.tipo));
-  return nos.map((no) => (no.estado === "agora" && no.tipo && abertas.has(no.tipo) ? { ...no, acao: no.tipo } : no));
+  return nos.map((no) => (no.estado === "agora" && no.tipo === "questionario" && abertas.has(no.tipo) ? { ...no, acao: no.tipo } : no));
 }
 
 function feito(no: No | undefined) {
@@ -289,11 +239,7 @@ function Cadeado({ cor, abrindo }: { cor: string; abrindo: boolean }) {
   );
 }
 
-const ROTULO_ACAO: Record<ClienteAtividadeTipo, string> = {
-  visita: "Agendar a visita técnica",
-  questionario: "Ver os participantes que ainda não responderam",
-  apresentacao: "Agendar a apresentação",
-};
+const ROTULO_ACAO = "Ver os participantes que ainda não responderam";
 
 function Marcador({ no, abrindo, onAgir }: { no: No; abrindo: boolean; onAgir: (no: No) => void }) {
   const agora = no.estado === "agora";
@@ -331,8 +277,8 @@ function Marcador({ no, abrindo, onAgir }: { no: No; abrindo: boolean; onAgir: (
         <button
           type="button"
           onClick={() => onAgir(no)}
-          aria-label={ROTULO_ACAO[no.acao]}
-          title={ROTULO_ACAO[no.acao]}
+          aria-label={ROTULO_ACAO}
+          title={ROTULO_ACAO}
           className={cn(
             "absolute flex cursor-pointer items-center justify-center rounded-full bg-card transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
             abrindo && "animate-estouro motion-reduce:animate-none",
@@ -381,10 +327,8 @@ function DesenhoRastreio({
   const fim = porId("entrega") as No;
   const trilhas = [porId("visita"), porId("questionario")].filter((no): no is No => Boolean(no));
   const elab = porId("elaboracao");
-  const extras = nos.filter((no) => no.id.startsWith("visita-"));
   const apres = porId("apresentacao");
-  const sequencia = [elab, ...extras, apres, fim].filter((no): no is No => Boolean(no));
-  // Visitas extras alargam o desenho; a rolagem horizontal já existe para telas estreitas.
+  const sequencia = [elab, apres, fim].filter((no): no is No => Boolean(no));
   const largura = Math.max(1120, fim.x + 80);
   const trechos: Array<[No, No]> = [
     ...trilhas.map((no): [No, No] => [sol, no]),
@@ -469,17 +413,16 @@ export function RastreioAep({
 }: {
   unidade: ClienteUnidade;
   onDetalhes: () => void;
-  onAgir: (tipo: ClienteAtividadeTipo) => void;
+  onAgir: () => void;
 }) {
   const [abrindo, setAbrindo] = useState<string | null>(null);
-  // O cadeado abre (devagar, para o cliente ver) e, em seguida, a ação da etapa (escolher a data ou ver os participantes).
+  // O cadeado abre (devagar, para o cliente ver) e, em seguida, a aba de participantes.
   const agir = (no: No) => {
     if (!no.acao) return;
-    const tipo = no.acao;
     setAbrindo(no.id);
     window.setTimeout(() => {
       setAbrindo(null);
-      onAgir(tipo);
+      onAgir();
     }, 900);
   };
   const nos = useMemo(() => nosDoRastreio(unidade), [unidade]);
@@ -512,7 +455,7 @@ export function RastreioAep({
 }
 
 // Texto de apoio de cada evento: a data quando existe, o detalhe, ou o aviso de que a data
-// ainda não é registrada (a lacuna fica anotada em docs/painel-cliente-lacunas-de-dados.md).
+// não é registrada (a lacuna fica anotada em docs/lacunas-do-snapshot.md).
 function descricaoDoEvento(evento: ClienteEvento) {
   const partes = [evento.data ? formatDiaMes(evento.data) : null, evento.detalhe].filter(Boolean);
   if (partes.length > 0) return partes.join(" · ");

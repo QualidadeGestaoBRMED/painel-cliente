@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { withAuthenticatedRoute } from "@/src/lib/api-route";
-import { jornadaForward } from "@/src/lib/jornada-api";
-import { parseAvaliacaoId } from "@/src/lib/participantes-route";
+import { quorumDoCopsoq } from "@/src/core/services/cliente-quorum.service";
+import { statusQuorum } from "@/src/lib/copsoq-api";
+import { withPesquisaRoute } from "@/src/lib/pesquisa-route";
 
-// Quórum de uma pesquisa (com os GHEs), lido ao vivo do COPSOQ pela Jornada. A home traz só uma cópia.
-export const GET = withAuthenticatedRoute(async (req) => {
-  const avaliacaoId = parseAvaliacaoId(new URL(req.url).searchParams.get("cardId"));
-  if (!avaliacaoId) return NextResponse.json({ error: "Informe um card id numérico." }, { status: 400 });
-  return jornadaForward(`/campaigns/${avaliacaoId}/quorum`);
-});
+// Quórum ao vivo de uma pesquisa, com os GHEs, direto do COPSOQ. A home traz a cópia do snapshot.
+export const GET = withPesquisaRoute(async ({ avaliacaoId }) =>
+  NextResponse.json(quorumDoCopsoq(await statusQuorum(avaliacaoId))),
+);

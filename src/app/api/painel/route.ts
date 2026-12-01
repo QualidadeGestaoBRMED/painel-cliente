@@ -1,22 +1,24 @@
 import { NextResponse } from "next/server";
 
+import { escopoDe, painelDoEscopo } from "@/src/lib/acesso";
 import { withAuthenticatedRoute } from "@/src/lib/api-route";
-import { getGroupDashboard, JornadaApiError } from "@/src/lib/jornada-api";
 
-// Painel do cliente, repassado da Jornada. O navegador chama esta rota; a chave da Jornada fica
-// no servidor.
-//
-// Por enquanto o grupo vem da query (`?grupo=`) e a rota exige a sessão interna (Google da
-// BR MED). Com o login do BR NET, o grupo passa a sair da sessão e a query deixa de dar acesso.
-export const GET = withAuthenticatedRoute(async (req) => {
-  const grupo = new URL(req.url).searchParams.get("grupo")?.trim();
-  if (!grupo) return NextResponse.json({ painel: null });
-
+// Painel do cliente montado do snapshot do Pipefy, recortado no servidor pelo que o e-mail pode
+// ver. `?grupo=<grupo_id>` escolhe entre os grupos do e-mail; sem ele, vale o primeiro.
+// `grupos` vai junto para o seletor de quem tem mais de um.
+export const GET = withAuthenticatedRoute(async (req, { email }) => {
   try {
-    return NextResponse.json({ painel: await getGroupDashboard(grupo) });
+    const escopos = await escopoDe(email);
+    const grupos = escopos.map((escopo) => ({ id: escopo.grupoId, nome: escopo.grupoNome }));
+    const pedido = new URL(req.url).searchParams.get("grupo")?.trim();
+    const escopo = pedido ? escopos.find((item) => item.grupoId === pedido) : escopos[0];
+    if (!escopo) {
+      if (pedido) return NextResponse.json({ error: "Grupo não encontrado." }, { status: 404 });
+      return NextResponse.json({ grupos, painel: null });
+    }
+    return NextResponse.json({ grupos, grupoId: escopo.grupoId, painel: await painelDoEscopo(escopo) });
   } catch (error) {
-    const status = error instanceof JornadaApiError && error.status === 500 ? 500 : 502;
-    const message = error instanceof Error ? error.message : "Falha ao montar o painel do cliente.";
-    return NextResponse.json({ error: message }, { status });
+    console.error("[painel] falha ao montar", error);
+    return NextResponse.json({ error: "Não foi possível montar o painel agora." }, { status: 502 });
   }
 });

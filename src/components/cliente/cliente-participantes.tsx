@@ -1,37 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 
-import { CheckCircle2, IdCard, Loader2, Lock, Pencil, Plus, Search, X } from "lucide-react";
+import { Loader2, Lock, Search } from "lucide-react";
 
-import {
-  EnvioModal,
-  ExclusaoModal,
-  ParticipanteForm,
-  type DestinatarioEnvio,
-  type FormMode,
-} from "@/src/components/dashboard/participantes-panel";
 import { Button } from "@/src/components/ui/button";
 import { conviteDoParticipante } from "@/src/core/services/cliente-participantes.service";
-import { motivoBloqueioEdicao } from "@/src/core/services/participante-form.service";
 import { normalizeText } from "@/src/core/utils/normalize";
 import { cn } from "@/src/lib/utils";
 import type { ParticipanteListItem } from "@/src/types/participante";
 
-// Aba de participantes do painel do cliente. A lista é desenhada aqui, no padrão
-// do /cliente; formulário, envio de convite e exclusão são os do painel interno
-// (mesmas regras, mesma API). Quem pode alterar continua sendo a API que diz
-// (`podeGerenciar`, a permissão de participantes que a Jornada dá a cada pessoa).
+// Aba de participantes do painel do cliente: só leitura, com os contatos mascarados pelo COPSOQ.
+// Cadastro, edição e reenvio de convite continuam com a BR MED, no painel-copsoq.
 
 type Filtro = "todos" | "respondidos" | "pendentes";
 // Mesmas fatias do gráfico "Situação dos convites", para o clique no gráfico e o
 // subfiltro falarem a mesma língua. Convite sem status conhecido conta como recebido.
 type FiltroConvite = "todos" | "receberam" | "nao-entregue" | "nao-enviado";
-type Acao =
-  | { kind: "form"; mode: FormMode }
-  | { kind: "enviar"; item: DestinatarioEnvio; origem?: "cadastro" | "edicao" }
-  | { kind: "excluir"; item: ParticipanteListItem };
 
 const PAGE_SIZE = 25;
 
@@ -85,23 +70,16 @@ function Segmentado<T extends string>({
   );
 }
 
-// Estado e ações da aba de participantes (carga, filtros, avisos e os modais de
-// editar / enviar convite / excluir), compartilhados pela versão desktop e pela
+// Estado da aba de participantes (carga e filtros), compartilhado pela versão desktop e pela
 // versão de celular — as duas só desenham.
 export function useParticipantesCliente(pesquisaId: string, coletaAberta: boolean) {
   const [items, setItems] = useState<ParticipanteListItem[] | null>(null);
-  const [podeGerenciar, setPodeGerenciar] = useState(false);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [acao, setAcao] = useState<Acao | null>(null);
   const [busca, setBusca] = useState("");
   const [ghe, setGhe] = useState("todos");
   const [filtro, setFiltro] = useState<Filtro>(coletaAberta ? "pendentes" : "todos");
   const [filtroConvite, setFiltroConvite] = useState<FiltroConvite>("todos");
-  const [montado, setMontado] = useState(false);
-
-  useEffect(() => setMontado(true), []);
 
   const carregar = useCallback(async () => {
     if (!pesquisaId) return;
@@ -111,12 +89,10 @@ export function useParticipantesCliente(pesquisaId: string, coletaAberta: boolea
       const response = await fetch(`/api/participantes?cardId=${encodeURIComponent(pesquisaId)}`, { cache: "no-store" });
       const payload = (await response.json().catch(() => ({}))) as {
         participantes?: ParticipanteListItem[];
-        podeGerenciar?: boolean;
         error?: string;
       };
       if (!response.ok) throw new Error(payload.error ?? "Não foi possível carregar os participantes.");
       setItems((payload.participantes ?? []).filter((item) => item.active));
-      setPodeGerenciar(Boolean(payload.podeGerenciar));
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Não foi possível carregar os participantes.");
     } finally {
@@ -127,20 +103,6 @@ export function useParticipantesCliente(pesquisaId: string, coletaAberta: boolea
   useEffect(() => {
     void carregar();
   }, [carregar]);
-
-  useEffect(() => {
-    if (!aviso) return;
-    const timer = setTimeout(() => setAviso(null), 8000);
-    return () => clearTimeout(timer);
-  }, [aviso]);
-
-  // Formulário aberto acompanha o item mais recente da listagem (o aviso de canal lê `last_notification` dele).
-  useEffect(() => {
-    if (!items || acao?.kind !== "form" || acao.mode.kind === "create") return;
-    const mode = acao.mode;
-    const fresco = items.find((item) => item.id === mode.item.id);
-    if (fresco && fresco !== mode.item) setAcao({ kind: "form", mode: { kind: mode.kind, item: fresco } });
-  }, [items, acao]);
 
   const ghes = useMemo(() => {
     const collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
@@ -168,71 +130,10 @@ export function useParticipantesCliente(pesquisaId: string, coletaAberta: boolea
       .sort((a, b) => collator.compare(a.name ?? "", b.name ?? ""));
   }, [items, filtro, filtroConvite, ghe, busca]);
 
-  // Os modais do painel interno são `fixed`; renderizados dentro do modal da
-  // unidade eles herdariam a rolagem dele. O portal os põe direto na tela.
-  const modais =
-    acao && montado
-      ? createPortal(
-          // O formulário do painel interno foi desenhado sob zoom 1.25; aqui a base
-          // já está em 110%, então 1.25 / 1.1 dá o mesmo tamanho final.
-          <div className="sm:[zoom:1.136]">
-          {acao.kind === "form" ? (
-            <ParticipanteForm
-              cardId={pesquisaId}
-              mode={acao.mode}
-              onClose={() => setAcao(null)}
-              onExcluir={
-                acao.mode.kind === "edit"
-                  ? () => {
-                      const item = (acao.mode as { item: ParticipanteListItem }).item;
-                      setAcao({ kind: "excluir", item });
-                    }
-                  : undefined
-              }
-              onSaved={(mensagem, salvo, origem) => {
-                setAviso(mensagem);
-                void carregar();
-                setAcao({ kind: "enviar", item: salvo, origem });
-              }}
-            />
-          ) : acao.kind === "enviar" ? (
-            <EnvioModal
-              cardId={pesquisaId}
-              item={acao.item}
-              origem={acao.origem}
-              onClose={() => setAcao(null)}
-              onEnviado={(mensagem) => {
-                setAcao(null);
-                setAviso(mensagem);
-                void carregar();
-              }}
-              onDesatualizado={() => void carregar()}
-            />
-          ) : (
-            <ExclusaoModal
-              cardId={pesquisaId}
-              item={acao.item}
-              onClose={() => setAcao(null)}
-              onExcluido={(mensagem) => {
-                setAcao(null);
-                setAviso(mensagem);
-                void carregar();
-              }}
-            />
-          )}
-          </div>,
-          document.body,
-        )
-      : null;
-
   return {
     items,
-    podeGerenciar,
     loading,
     erro,
-    aviso,
-    setAviso,
-    setAcao,
     busca,
     setBusca,
     ghe,
@@ -244,21 +145,14 @@ export function useParticipantesCliente(pesquisaId: string, coletaAberta: boolea
     setFiltroConvite,
     visiveis,
     carregar,
-    modais,
   };
 }
-
-export type ParticipantesCliente = ReturnType<typeof useParticipantesCliente>;
 
 export function ClienteParticipantes({ pesquisaId, coletaAberta }: { pesquisaId: string; coletaAberta: boolean }) {
   const {
     items,
-    podeGerenciar,
     loading,
     erro,
-    aviso,
-    setAviso,
-    setAcao,
     busca,
     setBusca,
     ghe,
@@ -270,7 +164,6 @@ export function ClienteParticipantes({ pesquisaId, coletaAberta }: { pesquisaId:
     setFiltroConvite,
     visiveis,
     carregar,
-    modais,
   } = useParticipantesCliente(pesquisaId, coletaAberta);
   const [page, setPage] = useState(1);
 
@@ -324,15 +217,9 @@ export function ClienteParticipantes({ pesquisaId, coletaAberta }: { pesquisaId:
           <div>
             <h3 className="text-sm font-semibold">Participantes</h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              {podeGerenciar ? "Clique no lápis para alterar um cadastro e ver as atividades." : "Lista de colaboradores convidados."}
+              Colaboradores convidados. Para incluir ou corrigir alguém, fale com o seu gestor de conta BR MED.
             </p>
           </div>
-          {podeGerenciar ? (
-            <Button size="sm" className="w-full sm:w-auto" onClick={() => setAcao({ kind: "form", mode: { kind: "create" } })}>
-              <Plus className="h-4 w-4" />
-              Adicionar participante
-            </Button>
-          ) : null}
         </header>
 
         <div className="space-y-2 border-b border-border px-4 py-3 sm:px-6">
@@ -374,16 +261,6 @@ export function ClienteParticipantes({ pesquisaId, coletaAberta }: { pesquisaId:
           ) : null}
         </div>
 
-        {aviso ? (
-          <div className="flex animate-fade-in items-start gap-2 border-b border-border bg-primary/10 px-4 py-2.5 text-sm text-primary sm:px-6">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="flex-1">{aviso}</span>
-            <button type="button" onClick={() => setAviso(null)} aria-label="Fechar aviso" className="text-primary/70 hover:text-primary">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        ) : null}
-
         {pageRows.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground sm:px-6">
             {items.length === 0 ? "Nenhum participante cadastrado nesta pesquisa ainda." : "Nenhum participante bate com o filtro."}
@@ -392,7 +269,6 @@ export function ClienteParticipantes({ pesquisaId, coletaAberta }: { pesquisaId:
           <ul key={`${filtro}-${filtroConvite}-${ghe}-${safePage}`} className="animate-fade-in divide-y divide-border/70">
             {pageRows.map((item) => {
               const lotacao = [item.ghe ? `GHE ${item.ghe}` : null, item.sector, item.role].filter(Boolean).join(" · ");
-              const bloqueio = motivoBloqueioEdicao(item);
               return (
                 <li
                   key={item.id}
@@ -402,20 +278,6 @@ export function ClienteParticipantes({ pesquisaId, coletaAberta }: { pesquisaId:
                     <p className="truncate text-sm font-medium">{item.name || "Sem nome cadastrado"}</p>
                     {lotacao ? <p className="mt-0.5 truncate text-xs text-muted-foreground">{lotacao}</p> : null}
                   </div>
-                  {podeGerenciar ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAcao({ kind: "form", mode: bloqueio ? { kind: "view", item } : { kind: "edit", item } });
-                        void carregar();
-                      }}
-                      title={bloqueio ? `${bloqueio} Você ainda pode ver os dados e as atividades.` : "Alterar cadastro e ver atividades"}
-                      aria-label={bloqueio ? "Ver participante" : "Editar participante"}
-                      className="col-start-2 row-start-1 inline-flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:h-8 sm:w-8"
-                    >
-                      {bloqueio ? <IdCard className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
-                    </button>
-                  ) : null}
                 </li>
               );
             })}
@@ -447,8 +309,6 @@ export function ClienteParticipantes({ pesquisaId, coletaAberta }: { pesquisaId:
           ) : null}
         </div>
       </section>
-
-      {modais}
     </div>
   );
 }

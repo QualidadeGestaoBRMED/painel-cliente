@@ -1,13 +1,7 @@
-import type { ClienteEtapa, ClienteEtapaStatus, ClientePesquisa, ClienteServico, ClienteUnidade } from "@/src/types/cliente";
+import type { ClienteEtapa, ClientePesquisa, ClienteServico, ClienteUnidade } from "@/src/types/cliente";
 
 // Mesma gramática de cor do painel interno: verde (primary) finalizado, ciano
 // claro (secondary) em andamento, cinza pendente.
-export const ETAPA_DOT: Record<ClienteEtapaStatus, string> = {
-  concluida: "border-primary bg-primary",
-  atual: "border-secondary bg-secondary",
-  pendente: "border-border bg-card",
-};
-
 // Em que pé está a pesquisa da unidade. É o eixo do painel do cliente: abas,
 // ordem da lista e destaque saem daqui.
 export type PesquisaSituacao = "precisa_respostas" | "minimo_atingido" | "em_analise" | "concluida" | "nao_iniciada";

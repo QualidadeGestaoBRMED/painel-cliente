@@ -9,7 +9,6 @@ import type {
   ClienteServico,
   ClienteSituacao,
   ClienteUnidadeStatus,
-  ClienteVisita,
 } from "@/src/types/cliente";
 
 // Datas que a jornada precisa e que só existem nas linhas do snapshot (não nas etapas).
@@ -202,37 +201,9 @@ export function jornadaDaUnidade({
   };
 }
 
-// Linha do tempo detalhada: cada ida e volta entre BR MED e cliente. O que já tem data vem do
-// Pipefy ou da API COPSOQ; o que acontece mas não é gravado em lugar nenhum aparece como
-// `sem_registro`, com a lacuna correspondente (docs/painel-cliente-lacunas-de-dados.md).
-// Datas sugeridas que venceram sem o cliente escolher: o vencimento (dele) e a vez da BR MED
-// sugerir outras, logo em seguida.
-function eventosDeVencidas(
-  evento: (item: Omit<ClienteEvento, "detalhe" | "lacuna"> & Partial<Pick<ClienteEvento, "detalhe" | "lacuna">>) => void,
-  tipo: "visita" | "apresentacao",
-  vencidas: { em: string; opcoes: string[] },
-  numero: string,
-) {
-  const nome = tipo === "visita" ? "da visita" : "da apresentação";
-  evento({
-    id: `${tipo}${numero}-vencidas`,
-    titulo: `Datas ${nome} venceram sem resposta`,
-    responsavel: "cliente",
-    estado: "feito",
-    data: vencidas.em,
-    detalhe: vencidas.opcoes.length ? `sugeridas: ${vencidas.opcoes.map(formatDiaMes).join(", ")}` : null,
-    fonte: "calculado",
-  });
-  evento({
-    id: `${tipo}${numero}-novas-datas`,
-    titulo: `A BR MED vai sugerir novas datas ${nome}`,
-    responsavel: "brmed",
-    estado: "agora",
-    data: null,
-    fonte: "calculado",
-  });
-}
-
+// Linha do tempo detalhada: cada ida e volta entre BR MED e cliente. O que tem data vem do
+// snapshot do Pipefy ou da API COPSOQ; o que acontece mas não é gravado em lugar nenhum aparece
+// sem data, como `sem_registro`, com a lacuna correspondente (docs/lacunas-do-snapshot.md).
 export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): ClienteEvento[] {
   const etapa = (id: ClienteJornadaEtapa["id"]) => jornada.etapas.find((item) => item.id === id) ?? null;
   const solicitacao = etapa("solicitacao");
@@ -245,98 +216,38 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
   const eventos: ClienteEvento[] = [];
   const evento = (item: Omit<ClienteEvento, "detalhe" | "lacuna"> & Partial<Pick<ClienteEvento, "detalhe" | "lacuna">>) =>
     eventos.push({ detalhe: null, lacuna: null, ...item });
-  // Data gravada (evento da Jornada ou COPSOQ); sem ela, o item fica marcado como sem registro.
-  const marcos = jornada.marcos;
-  const registro = (data: string | null | undefined, fonte: ClienteEvento["fonte"], lacuna: string) =>
-    data ? { data, fonte, lacuna: null } : { data: null, fonte: "sem_registro" as const, lacuna };
+  const semRegistro = (lacuna: string) => ({ data: null, fonte: "sem_registro" as const, lacuna });
 
   evento({ id: "solicitacao", titulo: "Solicitação recebida", responsavel: "brmed", estado: "feito", data: solicitacao?.inicio ?? null, fonte: "pipefy" });
   const iniciada = jornada.situacao !== "nao_iniciada";
-  evento({ id: "inicio-programado", titulo: "Início programado", responsavel: "brmed", estado: iniciada ? "feito" : "pendente", ...registro(jornada.inicioPrevistoEm, "jornada", "L14") });
+  evento({ id: "inicio-programado", titulo: "Início programado", responsavel: "brmed", estado: iniciada ? "feito" : "pendente", ...semRegistro("L14") });
 
-  // Com a lista de visitas da Jornada, cada visita tem a própria sequência; a primeira fica aqui e as
-  // pedidas depois pela segurança entram entre a elaboração e a apresentação.
-  const visitas = jornada.visitas?.length ? jornada.visitas : null;
-  const sequenciaDaVisita = (item: ClienteVisita, numero: string) => {
-    const sufixo = visitas && visitas.length > 1 ? ` ${item.numero}` : "";
-    const id = (nome: string) => `visita${numero}-${nome}`;
-    evento({
-      id: id("datas"),
-      titulo: `Datas da visita${sufixo} enviadas a você`,
-      responsavel: "brmed",
-      estado: item.status !== "a_agendar" || item.vencidas || item.datasEnviadasEm ? "feito" : "pendente",
-      ...registro(item.datasEnviadasEm, "jornada", "L1"),
-    });
-    if (item.status === "a_agendar" && item.vencidas) eventosDeVencidas(evento, "visita", item.vencidas, numero);
-    evento({
-      id: id("escolha"),
-      titulo: `Você escolheu a data da visita${sufixo}`,
-      responsavel: "cliente",
-      estado: item.data || item.status === "realizada" ? "feito" : item.status === "aguardando_cliente" ? "agora" : "pendente",
-      detalhe: item.data ? `visita em ${formatDiaMes(item.data)}` : null,
-      ...registro(item.escolhidaEm, "jornada", "L2"),
-    });
-  };
-  const visitaRealizada = (item: ClienteVisita, numero: string) => {
-    const sufixo = visitas && visitas.length > 1 ? ` ${item.numero}` : "";
-    const realizada = item.status === "realizada";
-    evento({
-      id: `visita${numero}-realizada`,
-      titulo: realizada ? `Visita técnica${sufixo} realizada` : `Visita técnica${sufixo}`,
-      responsavel: "brmed",
-      estado: realizada || passou(item.data) ? "feito" : item.data ? "agora" : "pendente",
-      data: item.data ?? item.realizadaEm ?? null,
-      detalhe: !realizada && item.data ? "marcada" : null,
-      fonte: "jornada",
-    });
-  };
-  const numeroDe = (item: ClienteVisita) => (item.numero > 1 ? `-${item.numero}` : "");
-
-  if (visita && visitas) {
-    sequenciaDaVisita(visitas[0], "");
-  } else if (visita) {
-    const iniciada = visita.status !== "pendente";
+  if (visita) {
     evento({
       id: "visita-datas",
       titulo: "Datas da visita enviadas a você",
       responsavel: "brmed",
-      estado: iniciada ? "feito" : "pendente",
-      ...registro(marcos?.visitaDatasEnviadasEm, "jornada", "L1"),
+      estado: visita.status !== "pendente" ? "feito" : "pendente",
+      ...semRegistro("L1"),
     });
-    // Datas que venceram sem resposta: fica registrado, e a vez volta para a BR MED.
-    const vencidas = (jornada.visitas ?? []).find((item) => item.status === "a_agendar" && item.vencidas)?.vencidas ?? null;
-    if (vencidas) eventosDeVencidas(evento, "visita", vencidas, "");
-    const escolhida = Boolean(jornada.visitaEm) || visita.status === "concluida";
     evento({
       id: "visita-escolha",
       titulo: "Você escolheu a data da visita",
       responsavel: "cliente",
-      estado: escolhida ? "feito" : pendente("visita") && !vencidas ? "agora" : "pendente",
+      estado: jornada.visitaEm || visita.status === "concluida" ? "feito" : pendente("visita") ? "agora" : "pendente",
       detalhe: jornada.visitaEm ? `visita em ${formatDiaMes(jornada.visitaEm)}` : null,
-      ...registro(marcos?.visitaEscolhidaEm, "jornada", "L2"),
+      ...semRegistro("L2"),
     });
   }
 
   if (questionario) {
-    if (jornada.questionarioPrevistoEm) {
-      evento({
-        id: "questionario-programado",
-        titulo: "Questionário programado",
-        responsavel: "brmed",
-        estado: "feito",
-        data: null,
-        detalhe: `envio em ${formatDiaMes(jornada.questionarioPrevistoEm)}`,
-        fonte: "calculado",
-        lacuna: null,
-      });
-    }
     evento({
       id: "questionario-disparo",
       titulo: "Questionário enviado à sua equipe",
       responsavel: "brmed",
       estado: questionario.inicio ? "feito" : "pendente",
       data: questionario.inicio,
-      fonte: "copsoq",
+      fonte: "pipefy",
     });
     if (questionario.status !== "pendente") {
       evento({
@@ -344,15 +255,14 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
         titulo: "Lembretes e reenvios aos colaboradores",
         responsavel: "cliente",
         estado: questionario.status === "atual" ? "agora" : "feito",
-        detalhe: marcos?.ultimoEnvioEm ? "último envio" : null,
-        ...registro(marcos?.ultimoEnvioEm, "copsoq", "L4"),
+        ...(jornada.ultimoEnvioEm
+          ? { data: jornada.ultimoEnvioEm, detalhe: "último envio", fonte: "copsoq" as const }
+          : semRegistro("L4")),
       });
     }
   }
 
-  if (visita && visitas) {
-    visitaRealizada(visitas[0], "");
-  } else if (visita) {
+  if (visita) {
     const realizada = visita.status === "concluida";
     evento({
       id: "visita-realizada",
@@ -376,7 +286,7 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
         jornada.quorumEm && questionario.inicio
           ? `em ${Math.max(1, Math.round((new Date(jornada.quorumEm).getTime() - new Date(questionario.inicio).getTime()) / 86_400_000))} dias`
           : null,
-      fonte: "copsoq",
+      fonte: "pipefy",
     });
   }
 
@@ -393,36 +303,24 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
     });
   }
 
-  for (const item of visitas?.slice(1) ?? []) {
-    sequenciaDaVisita(item, numeroDe(item));
-    visitaRealizada(item, numeroDe(item));
-  }
-
-  const semApresentacao = Boolean(jornada.semApresentacaoEm);
-  const apresentacaoIniciada = Boolean(apresentacao && apresentacao.status !== "pendente");
-  // Sem apresentação, não há datas para o cliente: a AEP é entregue quando fica pronta.
-  if (!semApresentacao) {
-    evento({
-      id: "apresentacao-datas",
-      titulo: "Datas da apresentação enviadas a você",
-      responsavel: "brmed",
-      estado: apresentacaoIniciada ? "feito" : "pendente",
-      ...registro(jornada.apresentacao?.datasEnviadasEm ?? marcos?.apresentacaoDatasEnviadasEm, "jornada", "L5"),
-    });
-    const apresentacaoVencida = jornada.apresentacao?.status === "a_agendar" ? (jornada.apresentacao.vencidas ?? null) : null;
-    if (apresentacaoVencida) eventosDeVencidas(evento, "apresentacao", apresentacaoVencida, "");
-    evento({
-      id: "apresentacao-escolha",
-      titulo: "Você escolheu a data da apresentação",
-      responsavel: "cliente",
-      estado: jornada.apresentacaoEm || jornada.situacao === "concluida" ? "feito" : pendente("apresentacao") ? "agora" : "pendente",
-      detalhe: jornada.apresentacaoEm ? `apresentação em ${formatDiaMes(jornada.apresentacaoEm)}` : null,
-      ...registro(jornada.apresentacao?.escolhidaEm ?? marcos?.apresentacaoEscolhidaEm, "jornada", "L6"),
-    });
-  }
+  evento({
+    id: "apresentacao-datas",
+    titulo: "Datas da apresentação enviadas a você",
+    responsavel: "brmed",
+    estado: apresentacao && apresentacao.status !== "pendente" ? "feito" : "pendente",
+    ...semRegistro("L5"),
+  });
+  evento({
+    id: "apresentacao-escolha",
+    titulo: "Você escolheu a data da apresentação",
+    responsavel: "cliente",
+    estado: jornada.apresentacaoEm || jornada.situacao === "concluida" ? "feito" : pendente("apresentacao") ? "agora" : "pendente",
+    detalhe: jornada.apresentacaoEm ? `apresentação em ${formatDiaMes(jornada.apresentacaoEm)}` : null,
+    ...semRegistro("L6"),
+  });
   evento({
     id: "entrega",
-    titulo: semApresentacao ? "AEP entregue" : "AEP apresentada e entregue",
+    titulo: "AEP apresentada e entregue",
     responsavel: "brmed",
     estado: jornada.situacao === "concluida" ? "feito" : "pendente",
     data: jornada.situacao === "concluida" ? jornada.entrega.data : null,

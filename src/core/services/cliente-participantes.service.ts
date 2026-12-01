@@ -1,4 +1,4 @@
-import { nuncaHouveEnvio, recebeuConvite } from "@/src/core/services/participante-form.service";
+import { nuncaHouveEnvio, recebeuConvite } from "@/src/core/services/participante-envio.service";
 import type { ClienteConvite, ClienteParticipante } from "@/src/types/cliente";
 import type { ParticipanteListItem } from "@/src/types/participante";
 

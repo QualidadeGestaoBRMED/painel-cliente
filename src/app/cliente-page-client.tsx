@@ -2,18 +2,16 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ArrowLeft, ChevronDown, Eye, Plus, X } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
+import { LogoutButton } from "@/src/components/auth/logout-button";
 import { AjudaLink, GuiaBotao } from "@/src/components/cliente/cliente-ajuda";
 import { ClientePendencias } from "@/src/components/cliente/cliente-atividades";
 import { CampoBusca } from "@/src/components/cliente/cliente-busca";
-import { ClienteEscolherData } from "@/src/components/cliente/cliente-escolher-data";
 import { diasDesde } from "@/src/components/cliente/cliente-jornada-ui";
 import { ClienteMatrizTrilhas } from "@/src/components/cliente/cliente-matriz-trilhas";
-import { ClienteSolicitacoes } from "@/src/components/cliente/cliente-solicitacoes";
 import { Contagem } from "@/src/components/cliente/cliente-motion";
 import { SITUACAO_META, pesquisasDaUnidade, situacaoDaPesquisa, type PesquisaSituacao } from "@/src/components/cliente/cliente-status";
 import { ClienteUnidadeDetalhe, type DetalheAba } from "@/src/components/cliente/cliente-unidade-detalhe";
@@ -24,8 +22,7 @@ import { FAIXAS, type Faixa } from "@/src/components/cliente/cliente-faixas";
 import { Ajuda } from "@/src/components/ui/ajuda";
 import { Card, CardContent } from "@/src/components/ui/card";
 import { normalizeText } from "@/src/core/utils/normalize";
-import { esquecerGrupo, lembrarGrupo } from "@/src/lib/ultimo-grupo";
-import type { ClienteAtividadeTipo, ClientePainel, ClienteSolicitacao, ClienteUnidade } from "@/src/types/cliente";
+import type { ClienteAtividadeTipo, ClientePainel, ClienteUnidade } from "@/src/types/cliente";
 
 
 // Abas do celular: a home mobile ainda segue a situação da pesquisa.
@@ -55,139 +52,70 @@ async function fetchJson<T>(url: string): Promise<T> {
   return payload;
 }
 
+type GrupoDoEmail = { id: string; nome: string };
+type RespostaPainel = { grupos: GrupoDoEmail[]; grupoId?: string; painel: ClientePainel | null };
+
 // Painéis já baixados nesta aba, por grupo. Sobrevive a sair e voltar da rota (o módulo continua vivo).
-const painelEmMemoria = new Map<string, { painel: ClientePainel | null; buscadoEm: number }>();
+const painelEmMemoria = new Map<string, RespostaPainel & { buscadoEm: number }>();
 
-// A Jornada atualiza a projeção do grupo a cada evento; um painel mais velho que isso é rebaixado.
-const VALIDADE_MS = 30_000;
+// O snapshot do Pipefy é regravado a cada 30 minutos; um painel mais velho que isso é rebaixado.
+const VALIDADE_MS = 5 * 60_000;
 
-// Pré-visualização interna: enquanto não existe login do BR NET, quem é da BR MED informa
-// o grupo aqui. Sai quando o grupo passar a vir da sessão. O operacional chega aqui pelo
-// "ver como cliente" e tem o caminho de volta ao painel dele.
-function PreviewBar({
-  grupo,
-  operador,
-  onChange,
-}: {
-  grupo: string | null;
-  operador: boolean;
-  onChange: (grupo: string) => void;
-}) {
-  const [valor, setValor] = useState(grupo ?? "");
-  // Sem grupo não há o que mostrar: abre direto no campo.
-  const [aberta, setAberta] = useState(!grupo);
-  useEffect(() => setValor(grupo ?? ""), [grupo]);
-  useEffect(() => setAberta(!grupo), [grupo]);
-  const titulo = operador ? "Vendo como cliente" : "Pré-visualização interna";
-
-  // Flutua no canto (o botão de ajuda fica à direita) para não empurrar os blocos da página:
-  // o layout fica idêntico ao que o cliente vê.
-  if (!aberta) {
-    return (
-      <button
-        type="button"
-        onClick={() => setAberta(true)}
-        title={`${titulo}: o cliente verá apenas o próprio grupo.`}
-        className="fixed bottom-4 left-4 z-[55] inline-flex h-9 max-w-[calc(100vw-6rem)] items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50/95 px-3 text-xs font-semibold text-amber-900 shadow-md backdrop-blur transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-      >
-        <Eye className="h-3.5 w-3.5 shrink-0" />
-        <span className="truncate">
-          {titulo}
-          {grupo ? ` · ${grupo}` : ""}
-        </span>
-      </button>
-    );
-  }
-
+// Quem tem acesso a mais de um grupo escolhe qual ver.
+function GrupoSeletor({ grupos, grupoId, onChange }: { grupos: GrupoDoEmail[]; grupoId: string | null; onChange: (id: string) => void }) {
+  if (grupos.length < 2) return null;
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (valor.trim()) onChange(valor.trim());
-      }}
-      className="fixed bottom-4 left-4 z-[55] flex w-[min(20rem,calc(100vw-6rem))] flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 shadow-lg"
-    >
-      <div className="flex items-center gap-1.5">
-        <Eye className="h-3.5 w-3.5 shrink-0" />
-        <span className="font-semibold">{titulo}</span>
-        {grupo ? (
-          <button
-            type="button"
-            onClick={() => setAberta(false)}
-            aria-label="Recolher"
-            className="ml-auto inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        ) : null}
-      </div>
-      <p className="text-amber-800/80">O cliente verá apenas o próprio grupo.</p>
-      <label className="flex flex-col gap-1">
-        <span className="text-amber-800/80">Ver como grupo</span>
-        <input
-          value={valor}
-          onChange={(event) => setValor(event.target.value)}
-          placeholder="id do grupo no BR NET"
-          className="h-8 w-full min-w-0 rounded-md border border-amber-300 bg-white px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-        />
-      </label>
-      {operador ? (
-        <Link
-          href="/operacional"
-          className="inline-flex items-center gap-1 self-start rounded-md border border-amber-300 bg-white px-2 py-1 font-semibold hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Painel operacional
-        </Link>
-      ) : null}
-    </form>
+    <label className="flex items-center gap-2 text-[13px] text-[#767A7B] dark:text-muted-foreground">
+      Grupo
+      <select
+        value={grupoId ?? ""}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {grupos.map((grupo) => (
+          <option key={grupo.id} value={grupo.id}>
+            {grupo.nome}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
-// Faixa do BR NET no topo: marca à esquerda, saída clara para o produto de origem à direita.
-export function ClienteTopbar({ usuario }: { usuario?: string }) {
+// Faixa do topo no padrão do BR NET: marca à esquerda; à direita, volta ao BR NET (quando configurado), guia, ajuda e sair.
+function ClienteTopbar({
+  usuario,
+  admin,
+}: {
+  usuario?: string;
+  admin: boolean;
+}) {
   return (
     <header data-topbar className="sticky top-0 z-50 flex h-14 items-center gap-7 bg-[#273b4b] px-4 text-white shadow-[0_1px_0_rgba(0,0,0,0.2)] sm:px-5">
       <img src="/marca-br-med-branco.png" alt="BR MED Saúde Corporativa" width={220} height={41} className="h-[1.375rem] w-auto" />
-      {/* Atalhos do BR NET, como no protótipo: só a partir de telas largas. */}
-      <nav aria-label="Menu do BR NET" className="hidden items-center gap-5 text-[0.8125rem] font-medium lg:flex">
-        {["Menu", "eSocial"].map((item) => (
-          <span key={item} className="inline-flex items-center gap-0.5 whitespace-nowrap opacity-90">
-            {item}
-            <ChevronDown className="h-3 w-3" />
-          </span>
-        ))}
-        <span className="whitespace-nowrap opacity-90">Portal de Serviços</span>
-      </nav>
       <div className="ml-auto flex items-center gap-3.5">
         {usuario ? (
           <span className="hidden whitespace-nowrap text-[0.8125rem] opacity-90 md:inline">Representante MED de Grupo :: {usuario}</span>
         ) : null}
-        <a
-          href={process.env.NEXT_PUBLIC_BRNET_URL ?? "/"}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-white/75 px-3 py-1.5 text-[0.8125rem] font-medium transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Voltar
-        </a>
+        {process.env.NEXT_PUBLIC_BRNET_URL ? (
+          <a
+            href={process.env.NEXT_PUBLIC_BRNET_URL}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-white/75 px-3 py-1.5 text-[0.8125rem] font-medium transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Voltar ao BR NET
+          </a>
+        ) : null}
         <span className="hidden h-8 w-px bg-white/35 sm:block" aria-hidden="true" />
         <GuiaBotao />
         <AjudaLink />
+        <LogoutButton variant="topo" />
       </div>
     </header>
   );
 }
 
-// `nome` é o que aparece; `grupo` é o id do BR NET que segue para a solicitação.
-function ClienteTitulo({
-  grupo,
-  nome,
-  solicitacoes,
-}: {
-  grupo: string | null;
-  nome: string | null;
-  solicitacoes: ClienteSolicitacao[];
-}) {
+function ClienteTitulo({ nome, seletor }: { nome: string | null; seletor: React.ReactNode }) {
   return (
     <div className="mb-1 mt-1 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
@@ -196,16 +124,7 @@ function ClienteTitulo({
         </h1>
         <p className="mt-1 truncate text-[14px] text-[#767A7B] dark:text-muted-foreground">{nome ?? " "}</p>
       </div>
-      <div className="flex items-center gap-2">
-        <ClienteSolicitacoes solicitacoes={solicitacoes} />
-        <Link
-          href={grupo ? `/solicitar?grupo=${encodeURIComponent(grupo)}` : "/solicitar"}
-          className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-        >
-          <Plus className="h-4 w-4" />
-          Solicitar avaliação
-        </Link>
-      </div>
+      {seletor}
     </div>
   );
 }
@@ -215,20 +134,8 @@ const numero = new Intl.NumberFormat("pt-BR");
 
 // Números do topo: quanto do contrato já foi entregue, o que depende do cliente (com a pendência
 // mais antiga) e como estão as demais. O total de unidades aparece no "de N" das entregues.
-function ResumoAvaliacoes({
-  unidades,
-  solicitacoes,
-  loading,
-}: {
-  unidades: ClienteUnidade[];
-  solicitacoes: ClienteSolicitacao[];
-  loading: boolean;
-}) {
-  // Solicitação aguardando a BR MED já conta como unidade não iniciada; a unidade que já está na
-  // jornada (nova avaliação dela) não entra duas vezes, e recusada não conta.
-  const naJornada = new Set(unidades.map((unidade) => unidade.nome));
-  const aguardando = solicitacoes.filter((item) => item.status === "aguardando_brmed" && !naJornada.has(item.unidade)).length;
-  const total = unidades.length + aguardando;
+function ResumoAvaliacoes({ unidades, loading }: { unidades: ClienteUnidade[]; loading: boolean }) {
+  const total = unidades.length;
   const conta = (situacao: ClienteUnidade["jornada"]["situacao"]) => unidades.filter((unidade) => unidade.jornada.situacao === situacao).length;
   const entregues = conta("concluida");
   const comVoce = conta("aguardando_cliente");
@@ -246,16 +153,16 @@ function ResumoAvaliacoes({
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       <BigNumber
         rotulo="AEPs entregues"
-        ajuda="Unidades com a AEP apresentada e entregue, sobre todas as solicitações (inclui as que aguardam a BR MED)."
+        ajuda="Unidades com a AEP apresentada e entregue, sobre todas as unidades do contrato."
         loading={loading}
         valor={entregues}
-        destaque={`${percentualEntregue}% das solicitações`}
+        destaque={`${percentualEntregue}% das unidades`}
         corDestaque="#007891"
         detalhe={`de ${numero.format(total)} ${total === 1 ? "unidade" : "unidades"}`}
       />
       <BigNumber
         rotulo="Pendências suas"
-        ajuda="Ações que dependem de você agora: escolher datas, engajar a equipe no questionário. Conta cada ação, e a mais antiga diz há quanto tempo ela espera."
+        ajuda="Ações que dependem de você agora: combinar as datas com a BR MED, engajar a equipe no questionário. Conta cada ação, e a mais antiga diz há quanto tempo ela espera."
         loading={loading}
         valor={pendencias.length}
         destaque={
@@ -272,7 +179,7 @@ function ResumoAvaliacoes({
         loading={loading}
         valor={iniciadas}
         destaque={`de ${numero.format(total)}`}
-        detalhe={`${total - iniciadas} ainda não ${total - iniciadas === 1 ? "iniciada" : "iniciadas"}${aguardando > 0 ? ` · ${aguardando} aguardando a BR MED` : ""}`}
+        detalhe={`${total - iniciadas} ainda não ${total - iniciadas === 1 ? "iniciada" : "iniciadas"}`}
       />
       <BigNumber
         rotulo="Em andamento"
@@ -366,7 +273,7 @@ function resumoDoGrupo(itens: UnidadeComPesquisa[]): ResumoGrupo {
   };
 }
 
-// A URL acompanha a demanda aberta (`?protocolo=<id da demanda>`), para o link abrir direto nela.
+// A URL acompanha o grupo e a demanda aberta (`?protocolo=<id da demanda>`), para o link abrir direto nela.
 function urlDoPainel(grupo: string | null, protocolo: string | null) {
   const params = new URLSearchParams();
   if (grupo) params.set("grupo", grupo);
@@ -380,16 +287,17 @@ export default function ClientePageClient({
   initialProtocolo,
   initialAba,
   usuario,
-  operador = false,
+  admin,
 }: {
   initialGrupo?: string;
   initialProtocolo?: string;
   initialAba?: DetalheAba;
   usuario?: string;
-  operador?: boolean;
+  admin: boolean;
 }) {
   const router = useRouter();
-  const [grupo, setGrupo] = useState<string | null>(initialGrupo ?? null);
+  const [grupoId, setGrupoId] = useState<string | null>(initialGrupo ?? null);
+  const [grupos, setGrupos] = useState<GrupoDoEmail[]>([]);
   const [painel, setPainel] = useState<ClientePainel | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -398,37 +306,28 @@ export default function ClientePageClient({
   const [busca, setBusca] = useState("");
   const [aberta, setAberta] = useState<ClienteUnidade | null>(null);
   const [abaDetalhe, setAbaDetalhe] = useState<DetalheAba>("geral");
-  const [escolhendo, setEscolhendo] = useState<{ unidade: ClienteUnidade; tipo: "visita" | "apresentacao" } | null>(null);
-  // Sobe depois de uma ação do cliente (data escolhida): baixa o painel de novo sem limpar a tela.
-  const [recarga, setRecarga] = useState(0);
   const buscaAplicada = useDeferredValue(busca);
-  // Demanda pedida na URL, aberta assim que o painel do grupo dela chegar.
+  // Demanda pedida na URL, aberta assim que o painel do grupo chegar.
   const protocoloPendente = useRef(initialProtocolo ?? null);
-  // Voltar a um grupo já visto mostra o que está na memória na hora e rebaixa se estiver velho.
-  // O seletor do painel operacional volta para o último grupo visto.
-  useEffect(() => {
-    if (operador && grupo) lembrarGrupo(grupo);
-  }, [operador, grupo]);
 
+  // Sem grupo na URL, o servidor responde com o primeiro grupo do e-mail.
   useEffect(() => {
-    if (!grupo) {
-      setPainel(null);
-      setLoading(false);
-      return;
-    }
     let cancelado = false;
-    const guardado = painelEmMemoria.get(grupo);
+    const chave = grupoId ?? "";
+    const guardado = painelEmMemoria.get(chave);
 
-    const aplicar = (dados: { painel: ClientePainel | null }) => {
+    const aplicar = (dados: RespostaPainel) => {
       if (cancelado) return;
-      if (!dados.painel) esquecerGrupo(grupo);
+      setGrupos(dados.grupos);
       setPainel(dados.painel);
+      if (!grupoId && dados.grupoId) setGrupoId(dados.grupoId);
       setError(null);
       setLoading(false);
     };
     const baixar = async () => {
-      const dados = await fetchJson<{ painel: ClientePainel | null }>(`/api/painel?grupo=${encodeURIComponent(grupo)}`);
-      painelEmMemoria.set(grupo, { ...dados, buscadoEm: Date.now() });
+      const dados = await fetchJson<RespostaPainel>(grupoId ? `/api/painel?grupo=${encodeURIComponent(grupoId)}` : "/api/painel");
+      painelEmMemoria.set(chave, { ...dados, buscadoEm: Date.now() });
+      if (dados.grupoId) painelEmMemoria.set(dados.grupoId, { ...dados, buscadoEm: Date.now() });
       aplicar(dados);
     };
     const falhar = (err: Error) => {
@@ -439,7 +338,7 @@ export default function ClientePageClient({
 
     if (guardado) {
       aplicar(guardado);
-      if (recarga > 0 || Date.now() - guardado.buscadoEm > VALIDADE_MS) baixar().catch(() => undefined);
+      if (Date.now() - guardado.buscadoEm > VALIDADE_MS) baixar().catch(() => undefined);
     } else {
       setLoading(true);
       baixar().catch(falhar);
@@ -447,11 +346,11 @@ export default function ClientePageClient({
     return () => {
       cancelado = true;
     };
-  }, [grupo, recarga]);
+  }, [grupoId]);
 
   const trocarGrupo = useCallback(
     (proximo: string) => {
-      setGrupo(proximo);
+      setGrupoId(proximo);
       setAba("todas");
       setFaixas([]);
       setBusca("");
@@ -485,11 +384,14 @@ export default function ClientePageClient({
     () => (termo ? unidades.filter((unidade) => normalizeText(unidade.nome).includes(termo)) : unidades),
     [unidades, termo],
   );
-  const abrir = useCallback((unidade: ClienteUnidade, abaInicial: DetalheAba = "geral") => {
-    setAbaDetalhe(abaInicial);
-    setAberta(unidade);
-    window.history.replaceState(null, "", urlDoPainel(grupo, unidade.id));
-  }, [grupo]);
+  const abrir = useCallback(
+    (unidade: ClienteUnidade, abaInicial: DetalheAba = "geral") => {
+      setAbaDetalhe(abaInicial);
+      setAberta(unidade);
+      window.history.replaceState(null, "", urlDoPainel(grupoId, unidade.id));
+    },
+    [grupoId],
+  );
 
   useEffect(() => {
     const protocolo = protocoloPendente.current;
@@ -497,24 +399,22 @@ export default function ClientePageClient({
     protocoloPendente.current = null;
     const unidade = painel.unidades.find((item) => item.id === protocolo);
     if (unidade) abrir(unidade, initialAba);
-    else window.history.replaceState(null, "", urlDoPainel(grupo, null));
-  }, [painel, grupo, abrir, initialAba]);
+    else window.history.replaceState(null, "", urlDoPainel(grupoId, null));
+  }, [painel, grupoId, abrir, initialAba]);
 
-  // O botão da atividade resolve ali mesmo: data em modal, lembrete na aba de participantes.
+  // Questionário abre a aba de participantes; visita e apresentação abrem a unidade (a data é combinada com a BR MED).
   const agir = useCallback(
-    (unidade: ClienteUnidade, tipo: ClienteAtividadeTipo) => {
-      if (tipo === "questionario") abrir(unidade, "participantes");
-      else setEscolhendo({ unidade, tipo });
-    },
+    (unidade: ClienteUnidade, tipo: ClienteAtividadeTipo) => abrir(unidade, tipo === "questionario" ? "participantes" : "geral"),
     [abrir],
   );
 
   const fecharDetalhe = useCallback(() => {
     setAberta(null);
-    window.history.replaceState(null, "", urlDoPainel(grupo, null));
-  }, [grupo]);
-  const fecharEscolha = useCallback(() => setEscolhendo(null), []);
+    window.history.replaceState(null, "", urlDoPainel(grupoId, null));
+  }, [grupoId]);
   const isMobile = useIsMobile();
+  const nomeDoGrupo = painel?.grupo ?? grupos.find((item) => item.id === grupoId)?.nome ?? null;
+  const seletor = <GrupoSeletor grupos={grupos} grupoId={grupoId} onChange={trocarGrupo} />;
 
   // Celular: desenho próprio (não o desktop espremido). Mesmos dados.
   if (isMobile) {
@@ -537,9 +437,9 @@ export default function ClientePageClient({
       .map((item) => item.unidade);
     return (
       <>
-        <PreviewBar grupo={grupo} operador={operador} onChange={trocarGrupo} />
         <ClienteMobileHome
-          grupo={painel?.grupo ?? grupo}
+          grupo={nomeDoGrupo}
+          seletor={seletor}
           loading={loading}
           erro={error}
           resumo={resumoDoGrupo(itens)}
@@ -561,11 +461,10 @@ export default function ClientePageClient({
 
   return (
     <main className="min-h-screen bg-background">
-      <ClienteTopbar usuario={usuario} />
-      <PreviewBar grupo={grupo} operador={operador} onChange={trocarGrupo} />
+      <ClienteTopbar usuario={usuario} admin={admin} />
       <div className="container py-6 sm:py-8">
         <div className="mx-auto flex w-full max-w-[87.5rem] flex-col gap-5">
-          <ClienteTitulo grupo={grupo} nome={painel?.grupo ?? grupo} solicitacoes={loading ? [] : painel?.solicitacoes ?? []} />
+          <ClienteTitulo nome={nomeDoGrupo} seletor={seletor} />
 
           {error ? (
             <Card>
@@ -577,22 +476,15 @@ export default function ClientePageClient({
           ) : !loading && !painel ? (
             <Card>
               <CardContent className="py-10 text-center">
-                <p className="text-sm font-semibold">
-                  {grupo ? `Nenhuma avaliação encontrada para o grupo ${grupo}.` : "Informe o grupo para ver as avaliações."}
-                </p>
+                <p className="text-sm font-semibold">Nenhuma unidade liberada para o seu e-mail ainda.</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {grupo ? "O grupo ainda não tem demandas na Jornada." : "Use o campo de pré-visualização no canto da tela."}
+                  {admin ? "Cadastre o grupo no banco do painel para vê-lo aqui." : "Fale com o seu gestor de conta BR MED para liberar o acesso."}
                 </p>
-                {operador ? (
-                  <Link href="/operacional" className="mt-3 inline-block text-sm font-medium text-primary hover:underline">
-                    Escolher um grupo no painel operacional
-                  </Link>
-                ) : null}
               </CardContent>
             </Card>
           ) : (
             <>
-              <ResumoAvaliacoes unidades={unidades} solicitacoes={painel?.solicitacoes ?? []} loading={loading} />
+              <ResumoAvaliacoes unidades={unidades} loading={loading} />
 
               {loading ? <ListSkeleton /> : (
                 <ClienteMatrizTrilhas
@@ -608,20 +500,7 @@ export default function ClientePageClient({
         </div>
       </div>
 
-      <ClienteUnidadeDetalhe
-        unidade={aberta}
-        grupo={painel?.grupo ?? ""}
-        abaInicial={abaDetalhe}
-        onEscolherData={(unidade, tipo) => setEscolhendo({ unidade, tipo })}
-        onClose={fecharDetalhe}
-      />
-      <ClienteEscolherData
-        unidade={escolhendo?.unidade ?? null}
-        tipo={escolhendo?.tipo ?? "visita"}
-        onClose={fecharEscolha}
-        // A Jornada remonta a home logo depois do evento (relay e worker); espera ela antes de baixar.
-        onEscolhida={() => window.setTimeout(() => setRecarga((atual) => atual + 1), 1500)}
-      />
+      <ClienteUnidadeDetalhe unidade={aberta} grupo={painel?.grupo ?? ""} abaInicial={abaDetalhe} onClose={fecharDetalhe} />
     </main>
   );
 }

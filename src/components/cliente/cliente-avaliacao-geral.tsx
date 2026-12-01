@@ -118,7 +118,7 @@ function BlocoParticipacao({ quorum, onParticipantes }: { quorum: ClienteQuorum;
   );
 }
 
-type Tarefa = { label: string; detalhe: string; estado: "feito" | "pendente" | "bloqueado"; data?: "visita" | "apresentacao" };
+type Tarefa = { label: string; detalhe: string; estado: "feito" | "pendente" | "bloqueado" };
 
 function tarefasDoCliente(jornada: ClienteJornada): Tarefa[] {
   const tarefas: Tarefa[] = [];
@@ -137,9 +137,8 @@ function tarefasDoCliente(jornada: ClienteJornada): Tarefa[] {
           : visita.status === "atual"
             ? {
                 label: "Agendar a visita técnica",
-                detalhe: "Precisamos dessa data para dar continuidade à sua AEP",
+                detalhe: "A BR MED vai combinar a data com você para dar continuidade à sua AEP",
                 estado: "pendente",
-                data: "visita",
               }
             : { label: "Agendar a visita técnica", detalhe: "Liberado mais adiante", estado: "bloqueado" },
     );
@@ -161,8 +160,6 @@ function tarefasDoCliente(jornada: ClienteJornada): Tarefa[] {
     );
   }
   const apresentacao = etapa("apresentacao");
-  // Sem apresentação, não há data para o cliente escolher: a AEP é entregue quando fica pronta.
-  if (jornada.semApresentacaoEm) return tarefas;
   tarefas.push(
     jornada.situacao === "concluida"
       ? { label: "Agendar a apresentação", detalhe: "Feito · AEP entregue", estado: "feito" }
@@ -175,22 +172,15 @@ function tarefasDoCliente(jornada: ClienteJornada): Tarefa[] {
         : apresentacao?.status === "atual"
           ? {
               label: "Agendar a apresentação",
-              detalhe: "A AEP é entregue na apresentação",
+              detalhe: "A AEP é entregue na apresentação; a BR MED vai combinar a data com você",
               estado: "pendente",
-              data: "apresentacao",
             }
           : { label: "Agendar a apresentação", detalhe: "Liberado ao fim da elaboração", estado: "bloqueado" },
   );
   return tarefas;
 }
 
-function SuasAtividades({
-  jornada,
-  onEscolherData,
-}: {
-  jornada: ClienteJornada;
-  onEscolherData: (tipo: "visita" | "apresentacao") => void;
-}) {
+function SuasAtividades({ jornada }: { jornada: ClienteJornada }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-6 shadow-sm" aria-labelledby="suas-atividades-titulo">
       <h3 id="suas-atividades-titulo" className="font-display text-lg font-semibold">
@@ -234,11 +224,6 @@ function SuasAtividades({
                 {tarefa.detalhe}
               </span>
             </span>
-            {tarefa.data ? (
-              <Button size="sm" className="shrink-0" onClick={() => onEscolherData(tarefa.data as "visita" | "apresentacao")}>
-                Ver datas
-              </Button>
-            ) : null}
           </li>
         ))}
       </ul>
@@ -248,11 +233,9 @@ function SuasAtividades({
 
 export function AvaliacaoGeral({
   unidade,
-  onEscolherData,
   onParticipantes,
 }: {
   unidade: ClienteUnidade;
-  onEscolherData: (tipo: "visita" | "apresentacao") => void;
   onParticipantes: () => void;
 }) {
   const [detalhes, setDetalhes] = useState(false);
@@ -264,13 +247,13 @@ export function AvaliacaoGeral({
       <RastreioAep
         unidade={unidade}
         onDetalhes={() => setDetalhes(true)}
-        onAgir={(tipo) => (tipo === "questionario" ? onParticipantes() : onEscolherData(tipo))}
+        onAgir={onParticipantes}
       />
       <ComQuemEstaModal unidade={unidade} aberto={detalhes} onClose={() => setDetalhes(false)} />
 
       {quorum ? <BlocoParticipacao quorum={quorum} onParticipantes={onParticipantes} /> : null}
 
-      <SuasAtividades jornada={unidade.jornada} onEscolherData={onEscolherData} />
+      <SuasAtividades jornada={unidade.jornada} />
 
       <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
         <UserRound className="h-3.5 w-3.5" />

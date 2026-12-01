@@ -2,50 +2,59 @@ import "server-only";
 
 import { cache } from "react";
 
-import { actorHeader, jornadaConfig } from "@/src/lib/jornada-api";
-import type { Acesso, Permissao } from "@/src/types/acesso";
+import { buildClientePainel, recortarUnidades } from "@/src/core/services/cliente-painel.service";
+import { acessosDoEmail, listarGrupos } from "@/src/data/acessos.data";
+import { snapshotDoGrupo } from "@/src/data/snapshot.data";
+import type { ClientePainel, ClienteUnidade } from "@/src/types/cliente";
 
-export type { Acesso, Permissao } from "@/src/types/acesso";
+// Admin é quem está em ALLOWED_EMAILS_NR_01 (a mesma lista do painel-copsoq): vê todos os grupos
+// cadastrados e é o único que entra na aba Admin. Os demais veem só os grupos e as unidades em que
+// foram cadastrados; sem cadastro, nada.
+export function ehAdmin(email: string | null | undefined): boolean {
+  const alvo = String(email ?? "").trim().toLowerCase();
+  if (!alvo) return false;
+  return (process.env.ALLOWED_EMAILS_NR_01 ?? "")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .includes(alvo);
+}
 
-const TODAS: Permissao[] = [
-  "view",
-  "requests",
-  "schedules",
-  "visit_report",
-  "questionnaire_report",
-  "aep",
-  "questionnaire",
-  "participants",
-  "reminders",
-  "demands",
-  "attachments",
-];
+// Um grupo que o e-mail pode ver. `unidades` vazio: todas as unidades do grupo.
+export type Escopo = { grupoId: string; grupoNome: string; unidades: string[] };
 
-export const SEM_ACESSO: Acesso = { papel: "nenhum", permissoes: [] };
-
-// O que a pessoa pode fazer na BR MED, segundo a Jornada (a única que sabe): superadmin é quem está
-// em `ALLOWED_EMAILS_NR_01` do back; operacional, quem foi cadastrado nas Configurações. Com a
-// Jornada fora do ar ninguém opera (fail closed): sem ela o operacional não tem dados de qualquer jeito.
-export const acessoDe = cache(async (email: string | null | undefined): Promise<Acesso> => {
-  if (!email) return SEM_ACESSO;
-  try {
-    const { baseUrl, apiKey } = jornadaConfig();
-    const response = await fetch(`${baseUrl}/v1/staff/me`, {
-      headers: { "X-Api-Key": apiKey, ...actorHeader(email) },
-      cache: "no-store",
-      signal: AbortSignal.timeout(5_000),
-    });
-    if (!response.ok) return SEM_ACESSO;
-    const corpo = (await response.json()) as { role?: string; permissions?: string[] };
-    if (corpo.role === "superadmin") return { papel: "superadmin", permissoes: TODAS };
-    if (corpo.role !== "operational") return SEM_ACESSO;
-    const permissoes = (corpo.permissions ?? []).filter((item): item is Permissao => TODAS.includes(item as Permissao));
-    return { papel: "operacional", permissoes };
-  } catch {
-    return SEM_ACESSO;
-  }
+export const escopoDe = cache(async (email: string): Promise<Escopo[]> => {
+  const grupos = await listarGrupos();
+  if (ehAdmin(email)) return grupos.map(({ grupoId, grupoNome }) => ({ grupoId, grupoNome, unidades: [] }));
+  const porId = new Map(grupos.map((grupo) => [grupo.grupoId, grupo.grupoNome]));
+  return (await acessosDoEmail(email.toLowerCase())).flatMap(({ grupoId, unidades }) => {
+    const grupoNome = porId.get(grupoId);
+    return grupoNome ? [{ grupoId, grupoNome, unidades }] : [];
+  });
 });
 
-export function pode(acesso: Acesso, permissao: Permissao): boolean {
-  return acesso.papel === "superadmin" || acesso.permissoes.includes(permissao);
+// Painel de todo o grupo, como o snapshot tem.
+export async function painelDoGrupo(grupoNome: string): Promise<ClientePainel> {
+  const { rows, pesquisaItems, atualizadoEm } = await snapshotDoGrupo(grupoNome);
+  return buildClientePainel({ rows, pesquisaItems, grupo: grupoNome, atualizadoEm });
+}
+
+// Painel recortado no servidor: o navegador nunca recebe unidade fora do escopo.
+export async function painelDoEscopo(escopo: Escopo): Promise<ClientePainel> {
+  return recortarUnidades(await painelDoGrupo(escopo.grupoNome), escopo.unidades);
+}
+
+function idsDasPesquisas(unidade: ClienteUnidade): string[] {
+  return [unidade.pesquisaEmColeta, ...unidade.servicos.map((servico) => servico.pesquisa)].flatMap((pesquisa) =>
+    pesquisa ? [pesquisa.id] : [],
+  );
+}
+
+// A pesquisa (avaliação do COPSOQ) pertence a uma unidade que o e-mail vê? Toda rota que recebe um
+// id de pesquisa confere isto antes de ir ao COPSOQ.
+export async function podeVerPesquisa(email: string, avaliacaoId: string): Promise<boolean> {
+  for (const escopo of await escopoDe(email)) {
+    const painel = await painelDoEscopo(escopo);
+    if (painel.unidades.some((unidade) => idsDasPesquisas(unidade).includes(avaliacaoId))) return true;
+  }
+  return false;
 }

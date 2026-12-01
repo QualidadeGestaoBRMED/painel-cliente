@@ -2,12 +2,10 @@
 
 import { Check, Info } from "lucide-react";
 
-import { BarraAnimada, Contagem, useContagem, useEntrada } from "@/src/components/cliente/cliente-motion";
+import { useContagem, useEntrada } from "@/src/components/cliente/cliente-motion";
 import { plural } from "@/src/components/cliente/cliente-status";
 import { cn } from "@/src/lib/utils";
 import type { ClienteQuorum } from "@/src/types/cliente";
-
-const numero = new Intl.NumberFormat("pt-BR");
 
 export function ParticipacaoRing({ percentual, atingido }: { percentual: number; atingido: boolean }) {
   const entrou = useEntrada();
@@ -62,38 +60,6 @@ export function Dica({ texto, rotulo }: { texto: React.ReactNode; rotulo?: strin
   );
 }
 
-export function QuorumResumoNumeros({ quorum }: { quorum: ClienteQuorum }) {
-  const taxa = quorum.totalColaboradores > 0 ? Math.round((quorum.totalRespostas / quorum.totalColaboradores) * 100) : 0;
-  const ghesOk = quorum.ghes.filter((ghe) => ghe.atingido).length;
-  const itens: Array<{ label: string; value: React.ReactNode; dica?: string }> = [
-    { label: "Respostas recebidas", value: <Contagem valor={quorum.totalRespostas} /> },
-    { label: "Colaboradores convidados", value: <Contagem valor={quorum.totalColaboradores} /> },
-    { label: "Taxa de resposta", value: <Contagem valor={taxa} sufixo="%" /> },
-    {
-      label: "GHEs com quórum atingido",
-      dica: "GHE (Grupo Homogêneo de Exposição): grupo de colaboradores expostos a riscos semelhantes.",
-      value: (
-        <>
-          <Contagem valor={ghesOk} /> de {quorum.ghes.length}
-        </>
-      ),
-    },
-  ];
-  return (
-    <dl className="grid flex-1 grid-cols-2 gap-x-6 gap-y-4">
-      {itens.map((item) => (
-        <div key={item.label}>
-          <dt className="flex items-center gap-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">
-            {item.label}
-            {item.dica ? <Dica texto={item.dica} /> : null}
-          </dt>
-          <dd className="mt-1 font-display text-[1.3125rem] font-semibold leading-none tabular-nums">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 export function QuorumExplicacao({ quorum, coletaAberta }: { quorum: ClienteQuorum; coletaAberta: boolean }) {
   const faltam = Math.max(0, quorum.respostasNecessarias - quorum.respostasConsideradas);
   const pendentes = quorum.ghes.filter((ghe) => !ghe.atingido).length;
@@ -135,47 +101,5 @@ export function QuorumExplicacao({ quorum, coletaAberta }: { quorum: ClienteQuor
         )}
       </p>
     </div>
-  );
-}
-
-// Um grupo por linha: nome, barra de respostas sobre convidados, contagem e o estado do quórum.
-// Com a coleta aberta, GHEs com pendência primeiro: é onde o cliente precisa agir.
-export function QuorumGhes({ quorum, coletaAberta }: { quorum: ClienteQuorum; coletaAberta: boolean }) {
-  const ghes = coletaAberta
-    ? [...quorum.ghes].sort((a, b) => {
-        if (a.atingido !== b.atingido) return a.atingido ? 1 : -1;
-        return b.meta - Math.min(b.respostas, b.meta) - (a.meta - Math.min(a.respostas, a.meta));
-      })
-    : quorum.ghes;
-
-  return (
-    <ul className="grid gap-3">
-      {ghes.map((ghe, index) => {
-        const percentual = ghe.meta > 0 ? Math.min(100, (ghe.respostas / ghe.meta) * 100) : 0;
-        return (
-          <li
-            key={ghe.nome}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 text-[0.8125rem] sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)_88px_120px] sm:gap-3"
-          >
-            <span className="truncate" title={ghe.nome}>
-              {ghe.nome}
-            </span>
-            {/* No celular a barra desce para a linha de baixo, de ponta a ponta. */}
-            <BarraAnimada
-              className="col-span-2 row-start-2 h-2 sm:col-span-1 sm:row-start-auto"
-              value={percentual}
-              atraso={300 + index * 80}
-              indicatorClassName={ghe.atingido ? "bg-primary" : "bg-[#9bbcc4]"}
-            />
-            <span className="text-right tabular-nums text-muted-foreground">
-              {numero.format(ghe.respostas)} / {numero.format(ghe.meta)} mín.
-            </span>
-            <span className={cn("text-right text-xs sm:text-left", ghe.atingido ? "font-medium text-primary" : "text-muted-foreground")}>
-              {ghe.atingido ? "Quórum atingido" : "Abaixo do quórum"}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
   );
 }

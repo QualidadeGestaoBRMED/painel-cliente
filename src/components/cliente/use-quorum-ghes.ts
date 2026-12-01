@@ -45,15 +45,9 @@ export function useUnidadeComGhes(unidade: ClienteUnidade | null): ClienteUnidad
     // A pesquisa aparece em dois lugares: em cada serviço e em `pesquisaEmColeta` (lida pelo rastreio).
     const comQuorum = <T extends ClientePesquisa | null>(pesquisa: T): T =>
       pesquisa && aoVivo[pesquisa.id] ? { ...pesquisa, quorum: aoVivo[pesquisa.id] } : pesquisa;
-    const marcos = unidade.jornada.marcos ?? {
-      visitaDatasEnviadasEm: null,
-      visitaEscolhidaEm: null,
-      apresentacaoDatasEnviadasEm: null,
-      apresentacaoEscolhidaEm: null,
-    };
     return {
       ...unidade,
-      jornada: ultimoEnvioEm ? { ...unidade.jornada, marcos: { ...marcos, ultimoEnvioEm } } : unidade.jornada,
+      jornada: ultimoEnvioEm ? { ...unidade.jornada, ultimoEnvioEm } : unidade.jornada,
       pesquisaEmColeta: comQuorum(unidade.pesquisaEmColeta),
       servicos: unidade.servicos.map((servico) =>
         servico.pesquisa ? { ...servico, pesquisa: comQuorum(servico.pesquisa) } : servico,

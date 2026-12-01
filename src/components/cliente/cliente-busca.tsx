@@ -4,7 +4,7 @@ import { Search, X } from "lucide-react";
 
 import { cn } from "@/src/lib/utils";
 
-// Campo de busca das telas de avaliações (cliente e operacional), com o botão de limpar.
+// Campo de busca das avaliações, com o botão de limpar.
 export function CampoBusca({
   valor,
   onChange,

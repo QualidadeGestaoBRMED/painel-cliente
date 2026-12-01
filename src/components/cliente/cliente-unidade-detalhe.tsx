@@ -20,13 +20,11 @@ export function ClienteUnidadeDetalhe({
   unidade: base,
   grupo,
   abaInicial = "geral",
-  onEscolherData,
   onClose,
 }: {
   unidade: ClienteUnidade | null;
   grupo: string;
   abaInicial?: DetalheAba;
-  onEscolherData: (unidade: ClienteUnidade, tipo: "visita" | "apresentacao") => void;
   onClose: () => void;
 }) {
   const unidade = useUnidadeComGhes(base);
@@ -181,7 +179,7 @@ export function ClienteUnidadeDetalhe({
           {atual && abaAtiva === "participantes" ? (
             <ClienteParticipantes pesquisaId={atual.pesquisa.id} coletaAberta={atual.pesquisa.coletaAberta} />
           ) : (
-            <AvaliacaoGeral unidade={unidade} onEscolherData={(tipo) => onEscolherData(unidade, tipo)} onParticipantes={() => setAba("participantes")} />
+            <AvaliacaoGeral unidade={unidade} onParticipantes={() => setAba("participantes")} />
           )}
         </div>
             </div>

@@ -1,8 +1,6 @@
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 
-const ALLOWED_DOMAIN = "grupobrmed.com.br";
-
 function cleanEnv(value: string | undefined) {
   const v = String(value ?? "").trim();
   if ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'"))) {
@@ -45,11 +43,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async signIn({ user, account, profile }) {
       if (account?.provider !== "google") return false;
-      // Google sinaliza e-mails não verificados; sem essa checagem uma conta
-      // com e-mail forjado no domínio passaria pelo endsWith abaixo.
+      // Google sinaliza e-mails não verificados; sem essa checagem alguém entraria com o e-mail de outra pessoa.
       if (profile?.email_verified !== true) return false;
       const email = String(user.email ?? "").toLowerCase();
-      return email.endsWith(`@${ALLOWED_DOMAIN}`);
+      // Entra o admin e quem tem acesso cadastrado na aba Admin. Import tardio: o banco só é
+      // carregado no login, não em cada passagem pelo proxy.
+      const { ehAdmin } = await import("@/src/lib/acesso");
+      if (ehAdmin(email)) return true;
+      const { acessosDoEmail } = await import("@/src/data/acessos.data");
+      return (await acessosDoEmail(email)).length > 0;
     },
     // Usado pelo middleware: páginas só renderizam com sessão válida.
     // Sem isso o painel abre para qualquer visitante.

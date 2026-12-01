@@ -70,6 +70,7 @@ function UnidadeCard({ unidade, onOpen }: { unidade: ClienteUnidade; onOpen: (un
 
 export function ClienteMobileHome({
   grupo,
+  seletor,
   loading,
   erro,
   resumo,
@@ -85,6 +86,8 @@ export function ClienteMobileHome({
   onOpen,
 }: {
   grupo: string | null;
+  // Seletor de grupo (só para quem tem mais de um).
+  seletor: React.ReactNode;
   loading: boolean;
   erro: string | null;
   resumo: ResumoGrupo;

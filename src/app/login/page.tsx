@@ -11,7 +11,7 @@ function getLoginErrorMessage(error?: string) {
   if (!error) return null;
 
   if (error === "AccessDenied") {
-    return "Acesso negado. Use uma conta @grupobrmed.com.br.";
+    return "Este e-mail não tem acesso ao painel. Peça o cadastro à BR MED.";
   }
 
   if (error === "google" || error === "OAuthSignin" || error === "OAuthCallback") {

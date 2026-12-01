@@ -9,12 +9,12 @@ type Bucket = { count: number; windowStart: number };
 
 const buckets = new Map<string, Bucket>();
 
-export type RateLimitOptions = {
+type RateLimitOptions = {
   windowMs: number;
   max: number;
 };
 
-export type RateLimitResult =
+type RateLimitResult =
   | { allowed: true; remaining: number; resetAtMs: number }
   | { allowed: false; retryAfterSeconds: number; resetAtMs: number };
 
@@ -39,30 +39,4 @@ export function checkRateLimit(key: string, options: RateLimitOptions): RateLimi
     remaining: Math.max(0, options.max - entry.count),
     resetAtMs: entry.windowStart + options.windowMs,
   };
-}
-
-// Limpa buckets velhos periodicamente para não vazar memória em workers de longa duração.
-// Chamado oportunisticamente; não rodamos timer dedicado.
-export function cleanupExpiredBuckets(windowMs: number) {
-  const now = Date.now();
-  for (const [key, entry] of buckets.entries()) {
-    if (now - entry.windowStart >= windowMs * 2) buckets.delete(key);
-  }
-}
-
-// Trava exclusiva por chave — diferente do rate limit acima (que conta
-// quantidade por janela), isto bloqueia qualquer segunda tentativa enquanto a
-// trava estiver ativa, não importa quantas ainda "cabem" na janela. Usado
-// para impedir 2 cliques quase simultâneos (do mesmo usuário OU de dois
-// usuários autorizados diferentes) disparando o MESMO card duas vezes.
-const locks = new Map<string, number>();
-
-// Retorna true e trava por `ttlMs` se a chave estava livre; false se já
-// estava travada (chamador deve recusar a ação, não tentar de novo sozinho).
-export function tryAcquireLock(key: string, ttlMs: number): boolean {
-  const now = Date.now();
-  const lockedUntil = locks.get(key);
-  if (lockedUntil && lockedUntil > now) return false;
-  locks.set(key, now + ttlMs);
-  return true;
 }

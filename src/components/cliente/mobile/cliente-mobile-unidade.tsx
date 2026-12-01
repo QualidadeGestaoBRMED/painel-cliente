@@ -6,7 +6,7 @@ import { ChevronLeft, ClipboardList, FileDown } from "lucide-react";
 
 import { FaixaPonto, faixaPorId, type Faixa } from "@/src/components/cliente/cliente-faixas";
 import { BarraAnimada, Contagem } from "@/src/components/cliente/cliente-motion";
-import { PesquisaStepper } from "@/src/components/cliente/cliente-pesquisa-geral";
+import { PesquisaStepper } from "@/src/components/cliente/cliente-pesquisa-stepper";
 import { PesquisaEvolucao, temEvolucao } from "@/src/components/cliente/cliente-pesquisa-evolucao";
 import { QuorumExplicacao } from "@/src/components/cliente/cliente-quorum";
 import { ClienteRelatorio } from "@/src/components/cliente/cliente-relatorio";

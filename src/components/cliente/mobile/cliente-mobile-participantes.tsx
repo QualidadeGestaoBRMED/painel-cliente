@@ -2,22 +2,20 @@
 
 import { useEffect, useState } from "react";
 
-import { ChevronRight, Loader2, Lock, Plus, Search, X } from "lucide-react";
+import { Loader2, Lock, Search, X } from "lucide-react";
 
 import { useParticipantesCliente } from "@/src/components/cliente/cliente-participantes";
 import { BarraAnimada, Contagem } from "@/src/components/cliente/cliente-motion";
 import { Chip, ChipRow } from "@/src/components/cliente/mobile/mobile-ui";
 import { conviteDoParticipante } from "@/src/core/services/cliente-participantes.service";
-import { motivoBloqueioEdicao } from "@/src/core/services/participante-form.service";
 import { cn } from "@/src/lib/utils";
 
 type Recorte = "todos" | "respondeu" | "pendente" | "nao_entregue" | "nao_enviado";
 
 const LOTE = 30;
 
-// Participantes no celular: chips no lugar do segmentado + subfiltro, a linha
-// inteira é o toque que abre a pessoa (sem botão de lápis) e "adicionar" vira
-// botão flutuante. Estado e modais vêm do mesmo hook da versão desktop.
+// Participantes no celular: chips no lugar do segmentado + subfiltro. Só leitura, com o mesmo
+// hook da versão desktop.
 export function ClienteMobileParticipantes({ pesquisaId, coletaAberta }: { pesquisaId: string; coletaAberta: boolean }) {
   const p = useParticipantesCliente(pesquisaId, coletaAberta);
   const [limite, setLimite] = useState(LOTE);
@@ -127,15 +125,6 @@ export function ClienteMobileParticipantes({ pesquisaId, coletaAberta }: { pesqu
         </ChipRow>
       </div>
 
-      {p.aviso ? (
-        <div className="flex items-start gap-2 rounded-xl bg-primary/10 px-4 py-3 text-sm text-primary">
-          <span className="flex-1">{p.aviso}</span>
-          <button type="button" onClick={() => p.setAviso(null)} aria-label="Fechar aviso" className="-m-1 p-1">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      ) : null}
-
       {lista.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-border px-5 py-10 text-center text-sm text-muted-foreground">
           {items.length === 0 ? "Nenhum participante cadastrado nesta pesquisa ainda." : "Ninguém neste filtro."}
@@ -145,9 +134,8 @@ export function ClienteMobileParticipantes({ pesquisaId, coletaAberta }: { pesqu
           {lista.map((item) => {
             const convite = conviteDoParticipante(item);
             const lotacao = [item.ghe ? `GHE ${item.ghe}` : null, item.sector, item.role].filter(Boolean).join(" · ");
-            const bloqueio = motivoBloqueioEdicao(item);
-            const conteudo = (
-              <>
+            return (
+              <li key={item.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{item.name || "Sem nome cadastrado"}</p>
                   {lotacao ? <p className="mt-0.5 truncate text-xs text-muted-foreground">{lotacao}</p> : null}
@@ -165,25 +153,6 @@ export function ClienteMobileParticipantes({ pesquisaId, coletaAberta }: { pesqu
                 >
                   {item.responded ? "Respondeu" : "Pendente"}
                 </span>
-                {p.podeGerenciar ? <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" /> : null}
-              </>
-            );
-            return (
-              <li key={item.id}>
-                {p.podeGerenciar ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      p.setAcao({ kind: "form", mode: bloqueio ? { kind: "view", item } : { kind: "edit", item } });
-                      void p.carregar();
-                    }}
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-muted/60"
-                  >
-                    {conteudo}
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-3 px-4 py-3">{conteudo}</div>
-                )}
               </li>
             );
           })}
@@ -205,18 +174,6 @@ export function ClienteMobileParticipantes({ pesquisaId, coletaAberta }: { pesqu
         As respostas são confidenciais: aparece apenas quem já respondeu, nunca o conteúdo.
       </p>
 
-      {p.podeGerenciar ? (
-        <button
-          type="button"
-          onClick={() => p.setAcao({ kind: "form", mode: { kind: "create" } })}
-          aria-label="Adicionar participante"
-          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-[45] inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-6px_rgba(0,102,124,0.55)] active:scale-95"
-        >
-          <Plus className="h-6 w-6" />
-        </button>
-      ) : null}
-
-      {p.modais}
     </div>
   );
 }

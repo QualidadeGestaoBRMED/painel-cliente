@@ -7,7 +7,7 @@ import { Lock, Search } from "lucide-react";
 import { diasDesde } from "@/src/components/cliente/cliente-jornada-ui";
 import { formatDiaMes } from "@/src/core/services/cliente-jornada.service";
 import { cn } from "@/src/lib/utils";
-import type { ClienteAtividadeTipo, ClienteJornada, ClienteJornadaEtapa, ClienteUnidade, ClienteVisita } from "@/src/types/cliente";
+import type { ClienteAtividadeTipo, ClienteJornada, ClienteJornadaEtapa, ClienteUnidade } from "@/src/types/cliente";
 
 type Tom = "cliente" | "brmed" | "marcada" | "previsto" | "feito" | "bloqueado" | "vazio";
 type Celula = { tom: Tom; texto?: string };
@@ -44,28 +44,15 @@ function Trecho({ celula, posicao }: { celula: Celula; posicao: "inicio" | "meio
 
 const previsto = (iso: string | null | undefined) => (iso ? `Previsto ${formatDiaMes(iso)}` : undefined);
 
-// Coluna Visitas: segue a visita em aberto (só há uma por vez); com mais de uma, conta as feitas.
-function celulaVisitas(visitas: ClienteVisita[], comCliente: boolean): Celula {
-  const aberta = visitas.find((visita) => visita.status !== "realizada");
-  const realizadas = visitas.filter((visita) => visita.status === "realizada");
-  const contador = visitas.length > 1 ? ` · ${realizadas.length}/${visitas.length}` : "";
-  if (comCliente || aberta?.status === "aguardando_cliente") return { tom: "cliente", texto: `Agendar${contador}` };
-  if (aberta?.status === "marcada") return { tom: "marcada", texto: `${previsto(aberta.data) ?? "Marcada"}${contador}` };
-  // Visita nasce com datas; sem nenhuma em aberto, as sugeridas venceram e a ST sugere outras.
-  if (aberta) return { tom: "brmed", texto: `Sem datas${contador}` };
-  return { tom: "feito", texto: `${formatDiaMes(realizadas.at(-1)?.data ?? null) ?? "Feita"}${contador}` };
-}
-
 // Um trecho por etapa, na cor de quem está com ela. É o que mostra, por exemplo, quórum
 // batido com a visita ainda sem data: a pendência continua do lado do cliente.
 function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
   const { jornada } = unidade;
   const etapa = (id: ClienteJornadaEtapa["id"]) => jornada.etapas.find((item) => item.id === id) ?? null;
   const solicitacao = etapa("solicitacao");
-  // Não iniciada fica em cinza, com o início que o suporte aprovou (toda demanda tem um).
+  // Não iniciada fica em cinza. O início programado não existe no Pipefy (lacuna L14).
   if (jornada.situacao === "nao_iniciada") {
-    const inicio = formatDiaMes(jornada.inicioPrevistoEm ?? solicitacao?.inicio ?? null);
-    return [{ tom: "previsto", texto: inicio ? `Início ${inicio}` : undefined }, ...Array.from({ length: 4 }, (): Celula => ({ tom: "vazio" }))];
+    return [{ tom: "previsto", texto: "A iniciar" }, ...Array.from({ length: 4 }, (): Celula => ({ tom: "vazio" }))];
   }
   const celInicio: Celula = {
     tom: "feito",
@@ -78,7 +65,6 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
   const quorum = unidade.pesquisaEmColeta?.quorum ?? null;
 
   const celVisita: Celula = (() => {
-    if (jornada.visitas?.length) return celulaVisitas(jornada.visitas, pendente("visita"));
     // Sem visita: a segurança ainda pode decidir até o questionário sair; depois disso, N/A.
     if (!visita) {
       const questionarioSaiu = !questionario || questionario.status !== "pendente";
@@ -107,12 +93,6 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
         texto: formatDiaMes(jornada.quorumEm ?? questionario.fim) ?? undefined,
       };
     }
-    // Data e hora do disparo que o suporte definiu na aprovação.
-    if (jornada.questionarioPrevistoEm)
-      return {
-        tom: "marcada",
-        texto: previsto(jornada.questionarioPrevistoEm),
-      };
     return { tom: "vazio" };
   })();
 
@@ -130,8 +110,6 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
   })();
 
   const celApresentacao: Celula = (() => {
-    // Sem apresentação, a AEP é entregue quando fica pronta.
-    if (jornada.semApresentacaoEm) return { tom: "vazio", texto: "Sem apresentação" };
     if (pendente("apresentacao")) return { tom: "cliente", texto: "Agendar" };
     if (jornada.situacao === "concluida" || etapa("apresentacao")?.status === "concluida") {
       return {
@@ -262,7 +240,7 @@ function Legenda() {
 }
 
 // Matriz de trilhas do cliente: uma linha por unidade, uma coluna por etapa, com as trilhas
-// paralelas (visita e questionário) lado a lado. O operacional usa o kanban.
+// paralelas (visita e questionário) lado a lado.
 export function ClienteMatrizTrilhas({
   unidades,
   busca,
