@@ -71,6 +71,7 @@ function UnidadeCard({ unidade, onOpen }: { unidade: ClienteUnidade; onOpen: (un
 export function ClienteMobileHome({
   grupo,
   seletor,
+  notificacoes,
   loading,
   erro,
   resumo,
@@ -86,8 +87,9 @@ export function ClienteMobileHome({
   onOpen,
 }: {
   grupo: string | null;
-  // Seletor de grupo (só para quem tem mais de um).
+  // Seletor de grupo (só para quem tem mais de um) e o sino de notificações.
   seletor: React.ReactNode;
+  notificacoes: React.ReactNode;
   loading: boolean;
   erro: string | null;
   resumo: ResumoGrupo;
@@ -108,7 +110,10 @@ export function ClienteMobileHome({
     <main className="min-h-screen bg-background pb-[max(2rem,env(safe-area-inset-bottom))]">
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border/70 bg-background/90 px-4 backdrop-blur">
         <img src="/marca-principal-cor-small.png" alt="BR MED Saúde Corporativa" width={220} height={50} className="h-7 w-auto" />
-        <LogoutButton />
+        <div className="flex items-center gap-1">
+          {notificacoes}
+          <LogoutButton />
+        </div>
       </header>
 
       <div className="px-4">

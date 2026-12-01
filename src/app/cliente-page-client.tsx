@@ -13,6 +13,7 @@ import { ClientePendencias } from "@/src/components/cliente/cliente-atividades";
 import { CampoBusca } from "@/src/components/cliente/cliente-busca";
 import { diasDesde } from "@/src/components/cliente/cliente-jornada-ui";
 import { ClienteMatrizTrilhas } from "@/src/components/cliente/cliente-matriz-trilhas";
+import { ClienteNotificacoes } from "@/src/components/cliente/cliente-notificacoes";
 import { Contagem } from "@/src/components/cliente/cliente-motion";
 import { SITUACAO_META, pesquisasDaUnidade, situacaoDaPesquisa, type PesquisaSituacao } from "@/src/components/cliente/cliente-status";
 import { ClienteUnidadeDetalhe, type DetalheAba } from "@/src/components/cliente/cliente-unidade-detalhe";
@@ -83,13 +84,17 @@ function GrupoSeletor({ grupos, grupoId, onChange }: { grupos: GrupoDoEmail[]; g
   );
 }
 
-// Faixa do topo no padrão do BR NET: marca à esquerda; à direita, volta ao BR NET (quando configurado), Admin, guia, ajuda e sair.
+// Faixa do topo no padrão do BR NET: marca à esquerda; à direita, volta ao BR NET (quando configurado), Admin, sino, guia, ajuda e sair.
 function ClienteTopbar({
   usuario,
   admin,
+  grupoId,
+  onAbrirUnidade,
 }: {
   usuario?: string;
   admin: boolean;
+  grupoId: string | null;
+  onAbrirUnidade: (unidadeId: string) => void;
 }) {
   return (
     <header data-topbar className="sticky top-0 z-50 flex h-14 items-center gap-7 bg-[#273b4b] px-4 text-white shadow-[0_1px_0_rgba(0,0,0,0.2)] sm:px-5">
@@ -117,6 +122,7 @@ function ClienteTopbar({
             Admin
           </Link>
         ) : null}
+        <ClienteNotificacoes grupoId={grupoId} onAbrirUnidade={onAbrirUnidade} />
         <GuiaBotao />
         <AjudaLink />
         <LogoutButton variant="topo" />
@@ -317,8 +323,9 @@ export default function ClientePageClient({
   const [aberta, setAberta] = useState<ClienteUnidade | null>(null);
   const [abaDetalhe, setAbaDetalhe] = useState<DetalheAba>("geral");
   const buscaAplicada = useDeferredValue(busca);
-  // Demanda pedida na URL, aberta assim que o painel do grupo chegar.
+  // Demanda pedida na URL (ou num aviso do sino), aberta assim que o painel do grupo chegar.
   const protocoloPendente = useRef(initialProtocolo ?? null);
+  const [pedidoDeAbertura, setPedidoDeAbertura] = useState(0);
 
   // Sem grupo na URL, o servidor responde com o primeiro grupo do e-mail.
   useEffect(() => {
@@ -410,7 +417,12 @@ export default function ClientePageClient({
     const unidade = painel.unidades.find((item) => item.id === protocolo);
     if (unidade) abrir(unidade, initialAba);
     else window.history.replaceState(null, "", urlDoPainel(grupoId, null));
-  }, [painel, grupoId, abrir, initialAba]);
+  }, [painel, grupoId, abrir, initialAba, pedidoDeAbertura]);
+
+  const abrirPeloId = useCallback((unidadeId: string) => {
+    protocoloPendente.current = unidadeId;
+    setPedidoDeAbertura((atual) => atual + 1);
+  }, []);
 
   // Questionário abre a aba de participantes; visita e apresentação abrem a unidade (a data é combinada com a BR MED).
   const agir = useCallback(
@@ -450,6 +462,7 @@ export default function ClientePageClient({
         <ClienteMobileHome
           grupo={nomeDoGrupo}
           seletor={seletor}
+          notificacoes={<ClienteNotificacoes grupoId={grupoId} onAbrirUnidade={abrirPeloId} />}
           loading={loading}
           erro={error}
           resumo={resumoDoGrupo(itens)}
@@ -471,7 +484,7 @@ export default function ClientePageClient({
 
   return (
     <main className="min-h-screen bg-background">
-      <ClienteTopbar usuario={usuario} admin={admin} />
+      <ClienteTopbar usuario={usuario} admin={admin} grupoId={grupoId} onAbrirUnidade={abrirPeloId} />
       <div className="container py-6 sm:py-8">
         <div className="mx-auto flex w-full max-w-[87.5rem] flex-col gap-5">
           <ClienteTitulo nome={nomeDoGrupo} seletor={seletor} />
