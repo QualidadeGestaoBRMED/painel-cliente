@@ -16,7 +16,7 @@ import {
   pesquisasDaUnidade,
   situacaoDaPesquisa,
 } from "@/src/modulos/painel/tela/cliente-status";
-import { useUnidadeComGhes } from "@/src/modulos/painel/tela/use-quorum-ghes";
+import { useUnidadeComUltimoEnvio } from "@/src/modulos/painel/tela/use-ultimo-envio";
 import { ClienteMobileParticipantes } from "@/src/modulos/painel/tela/mobile/cliente-mobile-participantes";
 import { Chip, ChipRow, SecaoMobile } from "@/src/modulos/painel/tela/mobile/mobile-ui";
 import {
@@ -183,7 +183,7 @@ export function ClienteMobileUnidade({
   grupo: string;
   onClose: () => void;
 }) {
-  const unidade = useUnidadeComGhes(base);
+  const unidade = useUnidadeComUltimoEnvio(base);
   const pesquisas = useMemo(() => (unidade ? pesquisasDaUnidade(unidade) : []), [unidade]);
   const [selecionada, setSelecionada] = useState(0);
   const [aba, setAba] = useState<"geral" | "participantes">("geral");

@@ -1,10 +1,9 @@
 import type { ClienteQuorum } from "@/src/modulos/painel/tipos";
-import type { QuorumData } from "@/src/fontes/pipefy/tipos";
+import type { QuorumData } from "@/src/fontes/copsoq/tipos";
 
 const collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
 
-// Quórum por GHE e setor, do COPSOQ (`status-quorum?agrupamento=por_ghe_setor`) ou da cópia no
-// snapshot, que tem a mesma forma. O quórum só fecha com todo setor no próprio mínimo: cada setor
+// Quórum por GHE e setor, do COPSOQ ao vivo (`status-quorum?agrupamento=por_ghe_setor`). O quórum só fecha com todo setor no próprio mínimo: cada setor
 // conta respostas até o mínimo dele, e resposta a mais num setor não cobre outro.
 // Sem GHE nem meta (convites ainda não carregados) não há o que mostrar: `null`, "aguardando respostas".
 export function quorumDoCopsoq(data: QuorumData): ClienteQuorum | null {

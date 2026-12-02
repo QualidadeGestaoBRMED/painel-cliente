@@ -1,7 +1,6 @@
 import "server-only";
 
-import type { AvaliacaoCopsoq, ParticipanteListItem, StatusCopsoq } from "@/src/fontes/copsoq/tipos";
-import type { QuorumData } from "@/src/fontes/pipefy/tipos";
+import type { AvaliacaoCopsoq, ParticipanteListItem, QuorumData, StatusCopsoq } from "@/src/fontes/copsoq/tipos";
 
 // Cliente da API COPSOQ (as mesmas variáveis do painel-copsoq). Só leitura: quórum ao vivo,
 // participantes (com e-mail e telefone mascarados pela própria API) e as avaliações de um grupo.
@@ -46,9 +45,43 @@ async function get<T>(path: string, params: Record<string, string> = {}): Promis
   return (await response.json()) as T;
 }
 
-// Quórum por GHE e setor (`agrupamento=por_ghe_setor`), a mesma forma que o snapshot guarda.
-export function statusQuorum(avaliacaoId: string) {
+// Quórum por GHE e setor (`agrupamento=por_ghe_setor`).
+function statusQuorum(avaliacaoId: string) {
   return get<QuorumData>(`/cards/${avaliacaoId}/status-quorum`, { agrupamento: "por_ghe_setor" });
+}
+
+const QUORUM_VALE_MS = 60_000;
+const SIMULTANEAS = 6;
+const quorumEmCache = new Map<string, { em: number; leitura: Promise<QuorumData> }>();
+
+function quorumComCache(avaliacaoId: string, agora: number): Promise<QuorumData> {
+  const guardado = quorumEmCache.get(avaliacaoId);
+  if (guardado && agora - guardado.em < QUORUM_VALE_MS) return guardado.leitura;
+  const leitura = statusQuorum(avaliacaoId);
+  quorumEmCache.set(avaliacaoId, { em: agora, leitura });
+  leitura.catch(() => quorumEmCache.delete(avaliacaoId));
+  return leitura;
+}
+
+// Quórum ao vivo de várias avaliações, poucas por vez (o painel de um grupo pede dezenas), com 1 minuto
+// em memória por avaliação. A que falhar fica fora do mapa, e a pesquisa aparece sem quórum até a
+// próxima leitura.
+export async function quorunsAoVivo(avaliacaoIds: string[]): Promise<Map<string, QuorumData>> {
+  const fila = [...new Set(avaliacaoIds)];
+  const lidos = new Map<string, QuorumData>();
+  const agora = Date.now();
+  await Promise.all(
+    Array.from({ length: Math.min(SIMULTANEAS, fila.length) }, async () => {
+      for (let id = fila.shift(); id; id = fila.shift()) {
+        try {
+          lidos.set(id, await quorumComCache(id, agora));
+        } catch (error) {
+          console.warn(`[copsoq] quórum da avaliação ${id} indisponível: ${error instanceof Error ? error.message : error}`);
+        }
+      }
+    }),
+  );
+  return lidos;
 }
 
 export async function listarParticipantes(avaliacaoId: string): Promise<ParticipanteListItem[]> {

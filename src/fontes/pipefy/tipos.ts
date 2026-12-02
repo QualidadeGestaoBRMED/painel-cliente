@@ -70,7 +70,6 @@ export type DashboardRow = {
   agingDias: number | null;
   aepAtrasado: boolean;
   statusCopsoq: string | null;
-  quorumAtingido: boolean | null;
   relatorioAep: string | null;
   laudoFinal: string | null;
   quadroAtivosNr1: string | null;
@@ -118,22 +117,6 @@ export type DashboardRow = {
   }>;
 };
 
-export type QuorumSetor = {
-  setor: string;
-  total_colaboradores: number;
-  respostas: number;
-  minimo_requerido: number;
-  quorum_atingido: boolean;
-};
-
-export type QuorumData = {
-  card_id: number;
-  quorum_atingido: boolean;
-  total_vidas: number;
-  total_respostas: number;
-  respostas_por_ghe: Record<string, { setores: QuorumSetor[] }>;
-};
-
 export type PesquisaSnapshotItem = {
   id: string;
   parentIds: string[];
@@ -143,8 +126,6 @@ export type PesquisaSnapshotItem = {
   isLaudoEmElaboracao: boolean;
   tipo: PesquisaTipo;
   faseAtual: string | null;
-  quorumAtingido: boolean | null;
-  quorumData: QuorumData | null;
   empresa: string | null;
   tier: string | null;
   squad: string | null;

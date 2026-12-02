@@ -1,5 +1,5 @@
 import { CAMPO, campoPreenchido, dataDoPipefy, fatosDaAep, pesquisaConta, type AepFatos, type TipoComLaudo } from "@/src/modulos/painel/dominio/aep-fatos";
-import type { AvaliacaoCopsoq } from "@/src/fontes/copsoq/tipos";
+import type { AvaliacaoCopsoq, QuorumData } from "@/src/fontes/copsoq/tipos";
 import type { CardDoPipefy, EmpresaBrNet } from "@/src/fontes/pipefy/tipos";
 import { jornadaDaUnidade } from "@/src/modulos/painel/dominio/jornada";
 import { quorumDoCopsoq } from "@/src/modulos/painel/dominio/quorum";
@@ -106,7 +106,14 @@ function pesquisaDoFilho(
 }
 
 // Etapas da pesquisa na ótica do cliente, pelo status do COPSOQ: coleta, análise e encerramento.
-function pesquisaDoCliente(item: PesquisaSnapshotItem, fatos: AepFatos, avaliacao: AvaliacaoCopsoq | null, sigla: string): ClientePesquisa {
+// `quorum`: o do COPSOQ ao vivo; sem ele (COPSOQ fora, ou pesquisa ainda agendada), a pesquisa vai sem quórum.
+function pesquisaDoCliente(
+  item: PesquisaSnapshotItem,
+  fatos: AepFatos,
+  avaliacao: AvaliacaoCopsoq | null,
+  quorum: QuorumData | null,
+  sigla: string,
+): ClientePesquisa {
   const { questionario } = fatos;
   const finalizada = questionario.finalizado;
   const analise = avaliacao?.status === "em_avaliacao";
@@ -131,7 +138,7 @@ function pesquisaDoCliente(item: PesquisaSnapshotItem, fatos: AepFatos, avaliaca
     coletaAberta: questionario.estado === "em_coleta",
     inicioColeta: questionario.enviadoEm,
     etapas,
-    quorum: item.quorumData ? quorumDoCopsoq(item.quorumData) : null,
+    quorum: quorum ? quorumDoCopsoq(quorum) : null,
   };
 }
 
@@ -186,6 +193,8 @@ export type EntradaDoGrupo = {
   cards?: Record<string, CardDoPipefy>;
   // Avaliações do grupo na API do COPSOQ, por id.
   avaliacoes?: Map<string, AvaliacaoCopsoq>;
+  // Quórum ao vivo do COPSOQ por avaliação (o snapshot não é fonte de quórum).
+  quoruns?: Map<string, QuorumData>;
   // Empresa do BR NET de cada card pai.
   empresas?: Map<string, EmpresaBrNet | null>;
   grupo: string;
@@ -209,6 +218,7 @@ export function analisarGrupo({
   pesquisaItems,
   cards = {},
   avaliacoes = new Map(),
+  quoruns = new Map(),
   empresas = new Map(),
   grupo,
   atualizadoEm,
@@ -242,7 +252,7 @@ export function analisarGrupo({
       const item = pesquisaDoFilho(filho, card, tipo, grupoItems, avaliacoes);
       const avaliacao = item ? (avaliacoes.get(item.id) ?? null) : null;
       const fatos = fatosDaAep({ filho: card, tipo, solicitadaEm, temPesquisa: Boolean(item), avaliacao, agora });
-      const pesquisa = item ? pesquisaDoCliente(item, fatos, avaliacao, SERVICOS[tipo].sigla) : null;
+      const pesquisa = item ? pesquisaDoCliente(item, fatos, avaliacao, quoruns.get(item.id) ?? null, SERVICOS[tipo].sigla) : null;
       const desdeDaVisita = card.fases.find((fase) => normalizeText(fase.nome).includes("agendamento de visita"))?.entrada ?? null;
       const jornada = jornadaDaUnidade({ fatos, quorum: pesquisa?.quorum ?? null, desdeDaVisita });
       const servico: ClienteServico = {

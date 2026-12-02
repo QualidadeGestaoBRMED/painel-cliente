@@ -10,7 +10,7 @@ Não depende do backend da Jornada. Lê duas fontes, sempre no servidor:
 |---|---|
 | **Snapshot do Pipefy**, gravado pelo `painel-copsoq` no mesmo banco (`DATABASE_URL`; só leitura) | Cards pai (unidade), filhos (serviço) e netos (pesquisa): fases, campos e anexos |
 | **API do Pipefy** (`PIPEFY_TOKEN`), com cache no banco | Empresa do BR NET de cada card pai: o campo "[New] Informar a empresa (BR NET)" aponta para um registro da tabela "DB - BR NET", com `group_id` e `empresa_id` |
-| **API do COPSOQ** | Status de cada avaliação, criação e quórum atingido, quórum ao vivo por GHE, participantes (contatos mascarados) |
+| **API do COPSOQ** | Status de cada avaliação, criação e quórum atingido, quórum ao vivo por GHE (única fonte de quórum do painel, com 1 minuto de cache), participantes (contatos mascarados) |
 
 As regras de cada etapa e o que as fontes não trazem estão em
 [docs/lacunas-do-snapshot.md](docs/lacunas-do-snapshot.md).

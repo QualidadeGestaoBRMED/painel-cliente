@@ -23,7 +23,7 @@ Números do snapshot gravado em 01/12/2026 06:52 (UTC): 100 grupos com jornada N
 
 | Código | Lacuna | Efeito no painel | Como resolver |
 |---|---|---|---|
-| A1 | O snapshot estava com mais de 12 horas de atraso: última gravação às 06:52 UTC, conferida às 19:14 UTC de 01/12/2026. O workflow `sync-dashboard.yml` deveria rodar a cada 30 minutos. | A home, a matriz e as pendências mostram o Pipefy de horas atrás. O quórum ao abrir a unidade e o sino vêm do COPSOQ ao vivo. | Ver as execuções do workflow no GitHub. Mostrar ao cliente a data de atualização (`painel.atualizadoEm` já chega à tela). |
+| A1 | O snapshot estava com mais de 12 horas de atraso: última gravação às 06:52 UTC, conferida às 19:14 UTC de 01/12/2026. O workflow `sync-dashboard.yml` deveria rodar a cada 30 minutos. | Fases, campos e anexos mostram o Pipefy de horas atrás. Status das avaliações, quórum (em toda tela) e o sino vêm do COPSOQ ao vivo. | Ver as execuções do workflow no GitHub. Mostrar ao cliente a data de atualização (`painel.atualizadoEm` já chega à tela). |
 | A2 | Mesmo funcionando, o snapshot atualiza no máximo a cada 30 minutos. | Uma mudança de fase no Pipefy leva até 30 minutos para chegar ao cliente. | Aceitar no MVP. |
 
 ## 3. Regras da jornada e o que falta para elas
@@ -62,7 +62,7 @@ Não há etapa de apresentação: depois da elaboração vem a AEP entregue.
 
 | Código | Lacuna | Efeito no painel |
 |---|---|---|
-| Q1 | 127 pesquisas sem quórum no snapshot. São anteriores a 08/07/2026, ou ainda não têm participantes. | Sem anel de quórum. A coleta aparece como "Coleta em andamento". |
+| Q1 | O quórum vem sempre do COPSOQ ao vivo (`status-quorum`), nunca da cópia `quorum_data` do card no Pipefy. Pesquisa sem participantes ou sem meta por setor no COPSOQ volta sem quórum; se o COPSOQ falhar, também. | Sem anel de quórum; na matriz, "Respondendo". |
 | Q2 | 192 coletas abertas há mais de 90 dias, incluindo pesquisas que nunca fecharam no Pipefy. | Contam como pendência do cliente ("Engajar participantes"), e a "mais antiga" passa de 200 dias. |
 | Q3 | 46 unidades com AEP sem pesquisa ligada no Pipefy. | Sem a coluna de questionário e sem a aba de participantes. |
 | Q4 | 20 unidades com serviço "OUTROS" (em definição) e 1 sem serviço. | Aparecem como "Escopo em definição". |

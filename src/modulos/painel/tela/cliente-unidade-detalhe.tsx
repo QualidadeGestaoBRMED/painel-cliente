@@ -9,7 +9,7 @@ import { EtiquetaResponsavel } from "@/src/modulos/painel/tela/cliente-jornada-u
 import { ClienteParticipantes } from "@/src/modulos/painel/tela/cliente-participantes";
 import { ClienteRelatorio } from "@/src/modulos/painel/tela/cliente-relatorio";
 import { formatData, pesquisasDaUnidade } from "@/src/modulos/painel/tela/cliente-status";
-import { useUnidadeComGhes } from "@/src/modulos/painel/tela/use-quorum-ghes";
+import { useUnidadeComUltimoEnvio } from "@/src/modulos/painel/tela/use-ultimo-envio";
 import { Button } from "@/src/compartilhado/ui/button";
 import { cn } from "@/src/compartilhado/utils";
 import type { ClienteUnidade } from "@/src/modulos/painel/tipos";
@@ -27,7 +27,7 @@ export function ClienteUnidadeDetalhe({
   abaInicial?: DetalheAba;
   onClose: () => void;
 }) {
-  const unidade = useUnidadeComGhes(base);
+  const unidade = useUnidadeComUltimoEnvio(base);
   const pesquisas = useMemo(() => (unidade ? pesquisasDaUnidade(unidade) : []), [unidade]);
   const [selecionada, setSelecionada] = useState(0);
   const [aba, setAba] = useState<DetalheAba>(abaInicial);

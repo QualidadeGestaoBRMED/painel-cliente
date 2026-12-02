@@ -1,8 +1,7 @@
 import "server-only";
 
-import { avaliacoesParaAJornada, listarParticipantes, statusQuorum } from "@/src/fontes/copsoq/api";
-import type { AvaliacaoCopsoq, ParticipanteListItem } from "@/src/fontes/copsoq/tipos";
-import type { QuorumData } from "@/src/fontes/pipefy/tipos";
+import { avaliacoesParaAJornada, listarParticipantes, quorunsAoVivo } from "@/src/fontes/copsoq/api";
+import type { AvaliacaoCopsoq, ParticipanteListItem, QuorumData } from "@/src/fontes/copsoq/tipos";
 
 export { CopsoqApiError } from "@/src/fontes/copsoq/api";
 
@@ -10,12 +9,13 @@ export { CopsoqApiError } from "@/src/fontes/copsoq/api";
 export interface FonteCopsoq {
   // Avaliações do grupo por id (status, criação, quórum atingido), com cache curto.
   avaliacoes(grupoId: string): Promise<Map<string, AvaliacaoCopsoq>>;
-  quorum(avaliacaoId: string): Promise<QuorumData>;
+  // Quórum ao vivo por GHE e setor de cada avaliação, com cache curto; as que falharem ficam de fora.
+  quoruns(avaliacaoIds: string[]): Promise<Map<string, QuorumData>>;
   participantes(avaliacaoId: string): Promise<ParticipanteListItem[]>;
 }
 
 export const copsoq: FonteCopsoq = {
   avaliacoes: avaliacoesParaAJornada,
-  quorum: statusQuorum,
+  quoruns: quorunsAoVivo,
   participantes: listarParticipantes,
 };
