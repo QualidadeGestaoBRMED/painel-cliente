@@ -120,6 +120,8 @@ export function ClienteMobileHome({
         <section className="pt-5">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Gestor de Riscos Psicossociais</p>
           <h1 className="mt-1 text-2xl font-semibold leading-tight tracking-tight">{grupo ?? " "}</h1>
+          {/* Só aparece para quem tem mais de um grupo. */}
+          <div className="mt-3 empty:hidden">{seletor}</div>
         </section>
 
         {/* Um número só em destaque; o resto é contexto em duas linhas. */}
