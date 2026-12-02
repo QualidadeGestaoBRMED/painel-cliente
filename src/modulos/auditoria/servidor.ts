@@ -6,6 +6,14 @@ import { auditarGrupo, demandasSemGrupo, saudeDosDados, type Achado, type Gravid
 import { analiseDoGrupo, paisNr1, type PaiNr1 } from "@/src/modulos/painel/servidor";
 import { regras } from "@/src/modulos/regras/servidor";
 
+// Lista de verificação de um grupo do BR NET antes de liberá-lo: as mesmas regras da auditoria, para
+// um grupo que ainda não está cadastrado.
+export async function verificacaoDoGrupo(grupoId: string, agora = Date.now()) {
+  const [analise, vigentes] = await Promise.all([analiseDoGrupo(grupoId), regras()]);
+  const achados = auditarGrupo(analise, vigentes, agora);
+  return { grupoNome: analise.grupo, unidades: analise.unidades.length, achados };
+}
+
 // Demandas NR-01 sem grupo do BR NET.
 function semGrupo(pais: PaiNr1[]) {
   return pais.filter((item) => !item.empresa?.grupoId).map((item) => ({ pai: item.pai, temEmpresa: Boolean(item.empresa) }));

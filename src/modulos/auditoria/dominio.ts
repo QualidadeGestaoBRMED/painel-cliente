@@ -192,7 +192,7 @@ export function auditarGrupo(analise: AnaliseDoGrupo, regras: Regras, agora = Da
         gravidade: "erro",
         codigo: "pai_fora_do_snapshot",
         titulo: "Card pai sem dados no snapshot",
-        detalhe: "A solicitação fica sem data e o solicitante não é conferido.",
+        detalhe: "A solicitação fica sem data.",
         card: unidade.pai,
         onde: "dashboard_pipefy_cards",
       });
@@ -200,6 +200,13 @@ export function auditarGrupo(analise: AnaliseDoGrupo, regras: Regras, agora = Da
     for (const servico of unidade.servicos) achadosDoServico(servico, unidade, regras, agora).forEach(incluir);
   }
   return achados;
+}
+
+// Liberar um grupo no painel exige que quem libera tenha verificado cada pendência atual do grupo
+// (lista de verificação): o que sobra aqui impede a liberação. Depois de liberado, não se confere mais.
+export function pendenciasNaoVerificadas(achados: Achado[], verificados: readonly string[]): Achado[] {
+  const feitos = new Set(verificados);
+  return achados.filter((achado) => !feitos.has(achado.id));
 }
 
 // Demandas NR-01 cujo card pai não tem empresa do BR NET (campo vazio, ou registro sem group_id): não

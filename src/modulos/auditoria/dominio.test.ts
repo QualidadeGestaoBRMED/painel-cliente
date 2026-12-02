@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { makePesquisa, makeRow } from "@/src/fontes/pipefy/fixtures";
 import type { CardDoPipefy } from "@/src/fontes/pipefy/tipos";
-import { auditarGrupo, demandasSemGrupo, saudeDosDados } from "@/src/modulos/auditoria/dominio";
+import { auditarGrupo, demandasSemGrupo, pendenciasNaoVerificadas, saudeDosDados } from "@/src/modulos/auditoria/dominio";
 import { analisarGrupo } from "@/src/modulos/painel/dominio/montagem";
 import { REGRAS_PADRAO } from "@/src/modulos/regras/dominio";
 
@@ -59,5 +59,15 @@ describe("demandasSemGrupo", () => {
     ]);
     expect(semCampo).toMatchObject({ gravidade: "erro", codigo: "pai_sem_grupo", card: "123" });
     expect(semGroupId.detalhe).toContain("group_id");
+  });
+});
+
+describe("pendenciasNaoVerificadas", () => {
+  it("barra a liberação enquanto houver pendência atual sem verificação, inclusive uma nova", () => {
+    const achados = auditarGrupo(grupo({ avaliacao: false }), REGRAS_PADRAO, agora);
+    const ids = achados.map((achado) => achado.id);
+    expect(pendenciasNaoVerificadas(achados, ids)).toEqual([]);
+    expect(pendenciasNaoVerificadas(achados, ids.slice(1)).map((achado) => achado.id)).toEqual([ids[0]]);
+    expect(pendenciasNaoVerificadas(achados, ["id-que-nao-existe-mais"])).toHaveLength(achados.length);
   });
 });

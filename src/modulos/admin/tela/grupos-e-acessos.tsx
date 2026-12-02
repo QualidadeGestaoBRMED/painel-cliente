@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { Loader2, Plus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, Plus } from "lucide-react";
 
 import { TituloDaPagina } from "@/src/modulos/admin/tela/area";
+import { LINK_DO_CARD, type Achado } from "@/src/modulos/auditoria/dominio";
 import { Button } from "@/src/compartilhado/ui/button";
 import { Input } from "@/src/compartilhado/ui/input";
 import { normalizeText } from "@/src/compartilhado/normalize";
@@ -16,7 +17,7 @@ import { cn } from "@/src/compartilhado/utils";
 // formulário por registro (Salvar, Excluir). O estado da tela fica na URL, então voltar funciona:
 //   ?aba=acessos|grupos   lista (com &q= e &filtro=<grupoId> nos acessos)
 //   ?acesso=novo          formulário de acesso novo; ?acesso=<email>|<grupoId> edita
-//   ?grupo=novo           liberar grupo; ?grupo=<grupoId> mostra o grupo
+//   ?grupo=novo           liberar grupo (com a lista de verificação); ?grupo=<grupoId> mostra o grupo
 
 type Grupo = { grupoId: string; grupoNome: string; atualizadoPor: string; atualizadoEm: string };
 type Acesso = { email: string; grupoId: string; empresas: string[]; criadoPor: string; criadoEm: string };
@@ -395,23 +396,70 @@ function ListaDeGrupos({ dados }: { dados: Dados }) {
   );
 }
 
+type Verificacao = { grupoNome: string; unidades: number; achados: Achado[] };
+
+// Liberar grupo, com a lista de verificação: antes de o cliente ver o painel, o suporte confere cada
+// pendência do grupo (as mesmas da auditoria) e marca como verificada. O servidor confere de novo ao salvar.
 function LiberarGrupo({ dados, onSalvo }: { dados: Dados; onSalvo: () => void }) {
   const navegar = useNavegar();
   const [grupoId, setGrupoId] = useState("");
+  const [verificacao, setVerificacao] = useState<Verificacao | null>(null);
+  const [verificados, setVerificados] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
   const liberados = new Set(dados.grupos.map((grupo) => grupo.grupoId));
   const opcoes = dados.disponiveis.filter((grupo) => !liberados.has(grupo.grupoId));
 
+  const verificar = useCallback((id: string) => {
+    setVerificacao(null);
+    setVerificados(new Set());
+    if (!id) return () => {};
+    let cancelado = false;
+    chamar<Verificacao>(`/api/admin/grupos/verificacao?grupoId=${encodeURIComponent(id)}`)
+      .then((r) => !cancelado && setVerificacao(r))
+      .catch((error: Error) => !cancelado && setErro(error.message));
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+  useEffect(() => verificar(grupoId), [grupoId, verificar]);
+
+  const achados = useMemo(
+    () => [...(verificacao?.achados ?? [])].sort((a, b) => (a.gravidade === b.gravidade ? a.unidade.localeCompare(b.unidade, "pt-BR") : a.gravidade === "erro" ? -1 : 1)),
+    [verificacao],
+  );
+  const faltam = achados.filter((achado) => !verificados.has(achado.id)).length;
+
+  const alternar = (id: string) => {
+    const proximo = new Set(verificados);
+    if (proximo.has(id)) proximo.delete(id);
+    else proximo.add(id);
+    setVerificados(proximo);
+  };
+
   const salvar = async () => {
     setErro(null);
+    setSalvando(true);
     try {
-      await chamar("/api/admin/grupos", { method: "POST", body: JSON.stringify({ grupoId }) });
+      await chamar("/api/admin/grupos", { method: "POST", body: JSON.stringify({ grupoId, verificados: [...verificados] }) });
       onSalvo();
       navegar({ grupo: grupoId });
     } catch (error) {
       setErro((error as Error).message);
+      // Pendência nova no servidor: recarrega a lista, mantendo o que já foi marcado e ainda vale.
+      const marcados = verificados;
+      chamar<Verificacao>(`/api/admin/grupos/verificacao?grupoId=${encodeURIComponent(grupoId)}`)
+        .then((r) => {
+          setVerificacao(r);
+          setVerificados(new Set(r.achados.map((achado) => achado.id).filter((id) => marcados.has(id))));
+        })
+        .catch(() => {});
+    } finally {
+      setSalvando(false);
     }
   };
+
+  const erros = achados.filter((achado) => achado.gravidade === "erro").length;
 
   return (
     <div className="space-y-3">
@@ -427,9 +475,81 @@ function LiberarGrupo({ dados, onSalvo }: { dados: Dados; onSalvo: () => void })
             ))}
           </select>
         </Campo>
+        <Campo
+          rotulo="Lista de verificação"
+          ajuda={grupoId ? "O que o cliente veria de errado ou faltando. Corrija no Pipefy ou no COPSOQ e marque cada item como verificado." : "Escolha o grupo primeiro."}
+        >
+          {!grupoId ? (
+            <p className="pt-2 text-sm text-[#9EA2A3]">—</p>
+          ) : !verificacao ? (
+            <p className="flex items-center gap-2 pt-2 text-sm text-[#767A7B]">
+              <Loader2 className="h-4 w-4 animate-spin" /> Conferindo as unidades do grupo…
+            </p>
+          ) : achados.length === 0 ? (
+            <p className="flex items-center gap-2 pt-2 text-sm text-[#2E7D4F]">
+              <CheckCircle2 className="h-4 w-4" /> Nenhuma pendência nas {verificacao.unidades} unidade(s). Pode liberar.
+            </p>
+          ) : (
+            <div className="rounded-md border border-[#DFE0E2]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#DFE0E2] bg-[#FFF8EC] px-3 py-2 text-[13px]">
+                <AlertTriangle className="h-4 w-4 text-[#A05E1E]" />
+                <span className="font-medium text-[#193B4F]">
+                  {erros > 0 ? `${erros} erro(s)` : null}
+                  {erros > 0 && achados.length > erros ? " e " : null}
+                  {achados.length > erros ? `${achados.length - erros} pendência(s)` : null} em {verificacao.unidades} unidade(s)
+                </span>
+                <span className="ml-auto text-[12px] text-[#767A7B]">
+                  {achados.length - faltam} de {achados.length} verificada(s)
+                </span>
+              </div>
+              <ul className="max-h-[26rem] divide-y divide-[#EFEFEF] overflow-y-auto">
+                {achados.map((achado) => (
+                  <li key={achado.id} className={cn("flex gap-3 px-3 py-2.5", verificados.has(achado.id) && "bg-[#F7F7F7] opacity-70")}>
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      aria-label={`Verificado: ${achado.titulo} (${achado.unidade})`}
+                      checked={verificados.has(achado.id)}
+                      onChange={() => alternar(achado.id)}
+                    />
+                    <div className="min-w-0 text-[13px]">
+                      <p>
+                        <span
+                          className={cn(
+                            "mr-2 rounded px-1.5 py-0.5 text-[11px] font-medium uppercase",
+                            achado.gravidade === "erro" ? "bg-critico/10 text-critico" : "bg-aviso/15 text-[#A05E1E]",
+                          )}
+                        >
+                          {achado.gravidade === "erro" ? "Erro" : "Pendência"}
+                        </span>
+                        <span className="font-medium text-[#193B4F]">{achado.titulo}</span>
+                      </p>
+                      <p className="mt-0.5 text-[#767A7B]">
+                        {achado.unidade} · {achado.detalhe}
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-[#9EA2A3]">
+                        Onde: {achado.onde}
+                        {achado.card ? (
+                          <>
+                            {" · "}
+                            <a className={LINK} href={LINK_DO_CARD(achado.card)} target="_blank" rel="noreferrer">
+                              card {achado.card}
+                            </a>
+                          </>
+                        ) : null}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Campo>
         <Envio>
-          <Button type="button" disabled={!grupoId} onClick={() => void salvar()}>
-            Salvar
+          {verificacao && faltam > 0 ? <span className="self-center text-[12px] text-[#767A7B]">Falta(m) {faltam} item(ns) para liberar</span> : null}
+          <Button type="button" disabled={!grupoId || !verificacao || faltam > 0 || salvando} onClick={() => void salvar()}>
+            {salvando ? <Loader2 className="size-4 animate-spin" /> : null}
+            Liberar grupo
           </Button>
         </Envio>
       </Caixa>

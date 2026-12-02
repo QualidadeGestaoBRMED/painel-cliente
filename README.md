@@ -67,7 +67,7 @@ recebe unidade fora do acesso, e as rotas que recebem o id de uma pesquisa confe
 |---|---|---|
 | `/` | todos | Painel do cliente: indicadores, matriz de etapas, pendências, detalhe da unidade, sino de quórum atingido |
 | `/admin/auditoria` | super_admin, member, customer | Erros e pendências de dados por grupo e unidade, com o card onde corrigir; exporta CSV |
-| `/admin/grupos` | super_admin, member, customer | No molde do Django admin: lista de acessos (busca e filtro por grupo) e de grupos liberados; cada registro abre um formulário para alterar ou excluir |
+| `/admin/grupos` | super_admin, member, customer | No molde do Django admin: lista de acessos (busca e filtro por grupo) e de grupos liberados; cada registro abre um formulário para alterar ou excluir. Liberar um grupo mostra antes a lista de verificação (as pendências da auditoria daquele grupo) e só libera com todos os itens marcados; o servidor confere de novo |
 | `/admin/usuarios` | super_admin, member | Quem é member ou customer (os super admins do env aparecem, sem edição) |
 | `/admin/regras` | super_admin | Janela do sino e alertas da auditoria |
 
