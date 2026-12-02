@@ -40,6 +40,19 @@ function achadosDoServico(servico: ServicoAnalisado, unidade: UnidadeAnalisada, 
   const achados: Array<Omit<Achado, "id" | "grupo" | "unidade">> = [];
   const sigla = servico.servico.sigla;
 
+  // Arquivado sem ter começado: fica fora do painel; o resto do serviço não interessa.
+  if (servico.arquivadoSemInicio) {
+    achados.push({
+      gravidade: "erro",
+      codigo: "arquivado_sem_inicio",
+      titulo: `Serviço ${sigla} arquivado sem ter começado`,
+      detalhe: "O card filho está no arquivo, mas a jornada nem começou (sem visita, questionário ou elaboração). A unidade não mostra esse serviço ao cliente.",
+      card: filho.id,
+      onde: "Fase atual do card filho",
+    });
+    return achados;
+  }
+
   if (!servico.cardNoSnapshot) {
     achados.push({
       gravidade: "erro",

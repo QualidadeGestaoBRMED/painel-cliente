@@ -171,6 +171,10 @@ export type ServicoAnalisado = {
   fatos: AepFatos;
   jornada: ClienteJornada;
   servico: ClienteServico;
+  // Card filho no arquivo sem a jornada ter começado: é erro de cadastro, fica fora do painel do
+  // cliente e vai para a auditoria. Arquivado depois de concluído segue valendo (a entrega vem do
+  // histórico de fases, não da fase atual).
+  arquivadoSemInicio: boolean;
 };
 
 export type UnidadeAnalisada = {
@@ -180,7 +184,8 @@ export type UnidadeAnalisada = {
   empresa: EmpresaBrNet | null;
   filhos: DashboardRow[];
   servicos: ServicoAnalisado[];
-  // A unidade como o cliente vê; null quando não há serviço (só filho de RDT).
+  // A unidade como o cliente vê; null quando não há serviço (só filho de RDT, ou só serviço arquivado
+  // sem ter começado).
   unidade: ClienteUnidade | null;
 };
 
@@ -264,17 +269,21 @@ export function analisarGrupo({
         etapas: jornada.etapas.map(({ id, label, status, inicio, fim }) => ({ id, label, status, inicio, fim })),
         pesquisa,
       };
-      return [{ tipo, filho, card, cardNoSnapshot: Boolean(cards[filho.id]), ligadas, descartadas, pesquisa: item, avaliacao, fatos, jornada, servico }];
+      const arquivadoSemInicio = normalizeText(card.faseAtual ?? filho.faseAtual).includes("arquivo") && jornada.situacao === "nao_iniciada";
+      return [
+        { tipo, filho, card, cardNoSnapshot: Boolean(cards[filho.id]), ligadas, descartadas, pesquisa: item, avaliacao, fatos, jornada, servico, arquivadoSemInicio },
+      ];
     });
 
     const empresa = empresas.get(pai) ?? null;
+    const noPainel = servicos.filter((item) => !item.arquivadoSemInicio);
     unidades.push({
       pai,
       cardPai,
       empresa,
       filhos,
       servicos,
-      unidade: servicos.length > 0 ? unidadeDoCliente(pai, grupo, empresa, filhos, solicitadaEm, servicos) : null,
+      unidade: noPainel.length > 0 ? unidadeDoCliente(pai, grupo, empresa, filhos, solicitadaEm, noPainel) : null,
     });
   }
   return { grupo, atualizadoEm, unidades };

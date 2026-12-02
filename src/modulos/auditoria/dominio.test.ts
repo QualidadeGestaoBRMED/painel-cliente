@@ -101,3 +101,33 @@ describe("visita com data no futuro e AEP concluída", () => {
     expect(achado).toMatchObject({ gravidade: "pendencia", card: "filho" });
   });
 });
+
+describe("card filho arquivado", () => {
+  const analisar = (fases: Array<{ nome: string; entrada: string; ultimaEntrada: null; saida: null }>, avaliacao: boolean) => {
+    const filho = makeRow({ id: "filho", empresa: "OFFSHORE (ACME)", grupoEmpresa: "ACME", rootCardId: "pai", etiqueta: "NR1 - AEP", faseAtual: "ARQUIVO", relatedCopsoqCardIds: avaliacao ? ["111"] : [] });
+    return analisarGrupo({
+      rows: [filho],
+      pesquisaItems: avaliacao ? [makePesquisa({ id: "111", parentIds: ["filho"] })] : [],
+      cards: {
+        pai: card("pai", { criadoEm: "2026-10-01T12:00:00Z" }),
+        filho: card("filho", { faseAtual: "ARQUIVO", criadoEm: "2026-10-02T12:00:00Z", fases, campos: { objetivo_da_an_lise: campo("Avaliação Ergonômica Preliminar – AEP") } }),
+      },
+      avaliacoes: avaliacao ? new Map([["111", { status: "finalizado", criadaEm: "2026-10-05T12:00:00Z", quorumEm: "2026-10-30T12:00:00Z" }]]) : new Map(),
+      grupo: "ACME",
+      atualizadoEm: null,
+      agora,
+    });
+  };
+
+  it("sem ter começado: fora do painel e erro na auditoria", () => {
+    const analise = analisar([], false);
+    expect(analise.unidades[0].unidade).toBeNull();
+    expect(auditarGrupo(analise, REGRAS_PADRAO, agora).map((achado) => achado.codigo)).toEqual(["arquivado_sem_inicio"]);
+  });
+
+  it("depois de entregue: segue no painel como concluída", () => {
+    const analise = analisar([{ nome: "Demanda Finalizada Cliente", entrada: "2026-11-30T18:00:00Z", ultimaEntrada: null, saida: null }], true);
+    expect(analise.unidades[0].unidade?.jornada.situacao).toBe("concluida");
+  });
+});
+
