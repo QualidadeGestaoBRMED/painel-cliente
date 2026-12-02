@@ -19,6 +19,10 @@ const GRUPOS: Array<{ tipo: ClienteAtividadeTipo; titulo: string; botao: string 
 
 type Pendencia = { unidade: ClienteUnidade; atividade: ClienteAtividade };
 
+// Grupo com muitas unidades: a lista abre com as primeiras (as que esperam há mais tempo) e um "ver mais",
+// como a matriz. Seis = três linhas nas duas colunas.
+const PRIMEIRAS = 6;
+
 function ha(desde: string | null) {
   const dias = diasDesde(desde);
   return dias === null ? null : dias === 0 ? "desde hoje" : `há ${dias} ${dias === 1 ? "dia" : "dias"}`;
@@ -65,7 +69,9 @@ export function ClientePendencias({
   })).filter((grupo) => grupo.itens.length > 0);
 
   const [aba, setAba] = useState<ClienteAtividadeTipo | null>(null);
+  const [todas, setTodas] = useState(false);
   const atual = grupos.find((grupo) => grupo.tipo === aba) ?? grupos[0];
+  const visiveis = atual ? (todas ? atual.itens : atual.itens.slice(0, PRIMEIRAS)) : [];
 
   const unidadesComPendencia = new Set(pendencias.map((item) => item.unidade.id)).size;
 
@@ -97,7 +103,10 @@ export function ClientePendencias({
                     type="button"
                     role="tab"
                     aria-selected={ativa}
-                    onClick={() => setAba(tipo)}
+                    onClick={() => {
+                      setAba(tipo);
+                      setTodas(false);
+                    }}
                     className={cn(
                       "inline-flex h-9 items-center rounded-full border px-3.5 text-[0.8125rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       ativa ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:bg-muted",
@@ -112,7 +121,7 @@ export function ClientePendencias({
 
           {/* Cada pendência num cartão próprio: em duas colunas, fica claro onde uma termina e a outra começa. */}
           <ul key={atual.tipo} className="grid animate-fade-in gap-3 motion-reduce:animate-none lg:grid-cols-2">
-            {atual.itens.map((item) => {
+            {visiveis.map((item) => {
               const desde = ha(item.atividade.desde);
               return (
                 <li
@@ -141,6 +150,19 @@ export function ClientePendencias({
               );
             })}
           </ul>
+          {atual.itens.length > PRIMEIRAS ? (
+            // Link de texto, centralizado, sem cara de botão (o mesmo da matriz).
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => setTodas((valor) => !valor)}
+                aria-expanded={todas}
+                className="text-[13px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {todas ? "Ver menos" : `Ver mais (${atual.itens.length - PRIMEIRAS})`}
+              </button>
+            </div>
+          ) : null}
         </>
       )}
     </section>
