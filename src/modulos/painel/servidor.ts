@@ -3,7 +3,10 @@ import "server-only";
 import { copsoq } from "@/src/fontes/copsoq";
 import { pipefy } from "@/src/fontes/pipefy";
 import type { EmpresaBrNet } from "@/src/fontes/pipefy/tipos";
-import { escopoDe, type Escopo } from "@/src/modulos/acesso/servidor";
+import { cache } from "react";
+
+import { listarGrupos } from "@/src/modulos/acesso/repositorio";
+import { escopoDe, perfilDe, type Escopo } from "@/src/modulos/acesso/servidor";
 import { analisarGrupo, CAMPOS_LIDOS, painelDaAnalise, recortarUnidades, type AnaliseDoGrupo } from "@/src/modulos/painel/dominio/montagem";
 import { isNr1JourneyTag } from "@/src/modulos/painel/dominio/nr1";
 import { notificacoesDoPainel } from "@/src/modulos/painel/dominio/notificacoes";
@@ -74,9 +77,24 @@ function idsDasPesquisas(unidade: ClienteUnidade): string[] {
   );
 }
 
+// Grupos que o e-mail escolhe no seletor do painel. O super admin vê todo grupo do BR NET com demanda
+// NR-01, liberado ou não, sem precisar de cadastro; `liberado` diz se o cliente já o vê. Os demais, os
+// grupos do próprio escopo (todos liberados).
+export type EscopoDoPainel = Escopo & { liberado: boolean };
+
+export const escoposDoPainel = cache(async (email: string): Promise<EscopoDoPainel[]> => {
+  if ((await perfilDe(email)) === "super_admin") {
+    const [todos, liberados] = await Promise.all([gruposDoBrNet(), listarGrupos()]);
+    const ids = new Set(liberados.map((grupo) => grupo.grupoId));
+    return todos.map(({ grupoId, grupoNome }) => ({ grupoId, grupoNome, empresas: [], liberado: ids.has(grupoId) }));
+  }
+  return (await escopoDe(email)).map((escopo) => ({ ...escopo, liberado: true }));
+});
+
 // A pesquisa (avaliação do COPSOQ) pertence a uma unidade que o e-mail vê? Toda rota que recebe um
-// id de pesquisa confere isto antes de ir ao COPSOQ.
+// id de pesquisa confere isto antes de ir ao COPSOQ. O super admin vê todas: não monta painel nenhum.
 export async function podeVerPesquisa(email: string, avaliacaoId: string): Promise<boolean> {
+  if ((await perfilDe(email)) === "super_admin") return true;
   for (const escopo of await escopoDe(email)) {
     const painel = await painelDoEscopo(escopo);
     if (painel.unidades.some((unidade) => idsDasPesquisas(unidade).includes(avaliacaoId))) return true;

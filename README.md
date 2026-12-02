@@ -53,7 +53,7 @@ Regras de convivência:
 
 | Perfil | Quem é | Escopos padrão |
 |---|---|---|
-| Super admin | Só quem está em `ALLOWED_EMAILS_NR_01`; não se cadastra pela tela | Todos, inclusive **Regras do sistema**; é o único que personaliza os escopos de cada pessoa |
+| Super admin | Só quem está em `ALLOWED_EMAILS_NR_01`; não se cadastra pela tela | Todos, inclusive **Regras do sistema**; é o único que personaliza os escopos de cada pessoa. No painel, escolhe qualquer grupo do BR NET com NR-01, liberado ou não, sem cadastro |
 | Coordenador de Contas | Equipe BR MED cadastrada em Usuários | Ver o painel dos clientes e a auditoria, adicionar e remover clientes, liberar e excluir grupos, cadastrar Membros BR MED |
 | Membro BR MED | Equipe BR MED cadastrada em Usuários | Ver o painel dos clientes e a auditoria, adicionar clientes (não remove) |
 | Ponto focal Cliente | Acesso a um grupo com esse perfil | Só o próprio painel; é quem vai receber os recursos exclusivos do cliente |

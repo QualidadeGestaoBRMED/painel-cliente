@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { comSessao } from "@/src/modulos/acesso/rotas";
-import { escopoDe } from "@/src/modulos/acesso/servidor";
 import { marcarNotificacoesLidas } from "@/src/modulos/painel/repositorio";
-import { notificacoesDoEscopo } from "@/src/modulos/painel/servidor";
+import { escoposDoPainel, notificacoesDoEscopo } from "@/src/modulos/painel/servidor";
 
 async function escopoPedido(email: string, grupoId: string | null | undefined) {
-  return (await escopoDe(email)).find((escopo) => escopo.grupoId === grupoId?.trim()) ?? null;
+  return (await escoposDoPainel(email)).find((escopo) => escopo.grupoId === grupoId?.trim()) ?? null;
 }
 
 // Sino do topo: quórum atingido nas pesquisas das unidades que o e-mail vê (`?grupo=<grupo_id>`).
