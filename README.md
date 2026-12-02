@@ -51,12 +51,18 @@ Regras de convivência:
 
 ## Perfis
 
-| Perfil | Quem é | Vê e faz |
+| Perfil | Quem é | Escopos padrão |
 |---|---|---|
-| `super_admin` | Só quem está em `ALLOWED_EMAILS_NR_01`; não se cadastra pela tela | Tudo o que o member faz, mais **Regras do sistema** |
-| `member` | Equipe da BR MED cadastrada em Usuários | Tudo o que o customer faz, mais **Usuários** (cadastra members e customers) |
-| `customer` | Equipe da BR MED cadastrada em Usuários | Painel de qualquer grupo cadastrado, **Grupos e acessos** e **Auditoria** |
-| `client` | E-mail com acesso a algum grupo (Grupos e acessos) | Só o próprio painel, nas empresas em que foi cadastrado (`empresa_id` do BR NET; nenhuma marcada = todas) |
+| Super admin | Só quem está em `ALLOWED_EMAILS_NR_01`; não se cadastra pela tela | Todos, inclusive **Regras do sistema**; é o único que personaliza os escopos de cada pessoa |
+| Coordenador de Contas | Equipe BR MED cadastrada em Usuários | Ver o painel dos clientes e a auditoria, adicionar e remover clientes, liberar e excluir grupos, cadastrar Membros BR MED |
+| Membro BR MED | Equipe BR MED cadastrada em Usuários | Ver o painel dos clientes e a auditoria, adicionar clientes (não remove) |
+| Ponto focal Cliente | Acesso a um grupo com esse perfil | Só o próprio painel; é quem vai receber os recursos exclusivos do cliente |
+| Membro Cliente | Acesso a um grupo com esse perfil | Só o próprio painel |
+
+Os escopos ficam em `src/modulos/acesso/perfis.ts` (`ESCOPOS`, `ESCOPOS_DO_PERFIL`). O super admin pode marcar e
+desmarcar escopos por pessoa da equipe (`painel_cliente_usuarios.permissoes`; vazio = os do perfil), menos as
+regras do sistema, que não se concedem. Cliente vê só as unidades em que foi cadastrado (`empresa_id` do BR NET;
+nenhuma marcada = todas).
 
 O login é Google; entra quem tem perfil. O recorte por grupo e unidade é feito no servidor: o navegador nunca
 recebe unidade fora do acesso, e as rotas que recebem o id de uma pesquisa conferem se ela é de uma unidade visível.
@@ -66,10 +72,10 @@ recebe unidade fora do acesso, e as rotas que recebem o id de uma pesquisa confe
 | Rota | Quem | O que é |
 |---|---|---|
 | `/` | todos | Painel do cliente: indicadores, matriz de etapas, pendências, detalhe da unidade, sino de quórum atingido |
-| `/admin/auditoria` | super_admin, member, customer | Erros e pendências de dados por grupo e unidade, com o card onde corrigir; exporta CSV |
-| `/admin/grupos` | super_admin, member, customer | No molde do Django admin: lista de acessos (busca e filtro por grupo) e de grupos liberados; cada registro abre um formulário para alterar ou excluir. Liberar um grupo mostra antes a lista de verificação (as pendências da auditoria daquele grupo) e só libera com todos os itens marcados; o servidor confere de novo |
-| `/admin/usuarios` | super_admin, member | Quem é member ou customer (os super admins do env aparecem, sem edição) |
-| `/admin/regras` | super_admin | Janela do sino e alertas da auditoria |
+| `/admin/auditoria` | escopo Ver a auditoria | Erros e pendências de dados por grupo e unidade, com o card onde corrigir; exporta CSV |
+| `/admin/grupos` | escopos de clientes ou de grupos (cada ação pede o seu) | No molde do Django admin: lista de acessos (busca e filtro por grupo) e de grupos liberados; cada registro abre um formulário para alterar ou excluir. Liberar um grupo mostra antes a lista de verificação (as pendências da auditoria daquele grupo) e só libera com todos os itens marcados; o servidor confere de novo |
+| `/admin/usuarios` | escopos de equipe | Cadastra Coordenadores e Membros BR MED; o super admin marca os escopos de cada um. Mostra a tabela do que cada perfil pode |
+| `/admin/regras` | só super admin | Janela do sino e alertas da auditoria |
 
 ## Rodar
 
