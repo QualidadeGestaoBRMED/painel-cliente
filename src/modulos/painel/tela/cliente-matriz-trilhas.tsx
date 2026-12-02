@@ -135,7 +135,8 @@ const ORDEM: Record<ClienteJornada["situacao"], number> = {
   concluida: 3,
 };
 
-const COLUNAS = "grid-cols-[minmax(0,180px)_minmax(0,1fr)_2.75rem] gap-6";
+// Sem a etapa de apresentação, a barra tem cinco trechos: sobra largura para o nome da unidade.
+const COLUNAS = "grid-cols-[minmax(0,320px)_minmax(0,1fr)_2.75rem] gap-6";
 const ETAPAS = "grid grid-cols-5 gap-1";
 const COM_CLIENTE = "Depende de você";
 // A tabela abre com as primeiras unidades (as que mais pedem atenção vêm antes) e um "ver mais".
