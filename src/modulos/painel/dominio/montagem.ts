@@ -171,10 +171,10 @@ export type ServicoAnalisado = {
   fatos: AepFatos;
   jornada: ClienteJornada;
   servico: ClienteServico;
-  // Card filho no arquivo sem a jornada ter começado: é erro de cadastro, fica fora do painel do
-  // cliente e vai para a auditoria. Arquivado depois de concluído segue valendo (a entrega vem do
-  // histórico de fases, não da fase atual).
-  arquivadoSemInicio: boolean;
+  // Card filho no arquivo sem a AEP ter sido entregue: fica fora do painel do cliente e vai para a
+  // auditoria (sem_inicio: nem começou; sem_entrega: parou no meio). Arquivado depois de entregue segue
+  // valendo: a entrega vem do histórico de fases, não da fase atual.
+  arquivado: "sem_inicio" | "sem_entrega" | null;
 };
 
 export type UnidadeAnalisada = {
@@ -183,6 +183,8 @@ export type UnidadeAnalisada = {
   // Empresa do BR NET do card pai (null: campo "[New] Informar a empresa (BR NET)" vazio).
   empresa: EmpresaBrNet | null;
   filhos: DashboardRow[];
+  // O card pai ainda não tem card filho: a unidade aparece como não iniciada, sem jornada.
+  semFilho: boolean;
   servicos: ServicoAnalisado[];
   // A unidade como o cliente vê; null quando não há serviço (só filho de RDT, ou só serviço arquivado
   // sem ter começado).
@@ -243,10 +245,12 @@ export function analisarGrupo({
   }
 
   const unidades: UnidadeAnalisada[] = [];
-  for (const [pai, filhos] of porPai) {
-    if (!filhos.some(isNr1JourneyTag)) continue;
+  for (const [pai, linhas] of porPai) {
+    if (!linhas.some(isNr1JourneyTag)) continue;
     const cardPai = cards[pai] ?? null;
     const solicitadaEm = cardPai?.criadoEm ?? null;
+    // Pai sem filho chega como uma linha dele mesmo: não é serviço, e nada é lido dela além do nome.
+    const filhos = linhas.filter((row) => row.id !== pai);
 
     const servicos = ORDEM_DOS_SERVICOS.flatMap((tipo): ServicoAnalisado[] => {
       const doTipo = filhos.filter((row) => tipoDoFilho(row, cards[row.id]) === tipo);
@@ -269,24 +273,57 @@ export function analisarGrupo({
         etapas: jornada.etapas.map(({ id, label, status, inicio, fim }) => ({ id, label, status, inicio, fim })),
         pesquisa,
       };
-      const arquivadoSemInicio = normalizeText(card.faseAtual ?? filho.faseAtual).includes("arquivo") && jornada.situacao === "nao_iniciada";
-      return [
-        { tipo, filho, card, cardNoSnapshot: Boolean(cards[filho.id]), ligadas, descartadas, pesquisa: item, avaliacao, fatos, jornada, servico, arquivadoSemInicio },
-      ];
+      const noArquivo = normalizeText(card.faseAtual ?? filho.faseAtual).includes("arquivo") && jornada.situacao !== "concluida";
+      const arquivado = noArquivo ? (jornada.situacao === "nao_iniciada" ? "sem_inicio" : "sem_entrega") : null;
+      return [{ tipo, filho, card, cardNoSnapshot: Boolean(cards[filho.id]), ligadas, descartadas, pesquisa: item, avaliacao, fatos, jornada, servico, arquivado }];
     });
 
     const empresa = empresas.get(pai) ?? null;
-    const noPainel = servicos.filter((item) => !item.arquivadoSemInicio);
+    const noPainel = servicos.filter((item) => !item.arquivado);
+    const semFilho = filhos.length === 0;
     unidades.push({
       pai,
       cardPai,
       empresa,
       filhos,
+      semFilho,
       servicos,
-      unidade: noPainel.length > 0 ? unidadeDoCliente(pai, grupo, empresa, filhos, solicitadaEm, noPainel) : null,
+      unidade: semFilho
+        ? unidadeSemFilho(pai, grupo, empresa, linhas[0], solicitadaEm)
+        : noPainel.length > 0
+          ? unidadeDoCliente(pai, grupo, empresa, filhos, solicitadaEm, noPainel)
+          : null,
     });
   }
   return { grupo, atualizadoEm, unidades };
+}
+
+// Demanda que ainda não virou serviço (card pai sem filho): aparece ao cliente como não iniciada,
+// sem jornada nem pendência. Do card pai só vêm o nome e a data da solicitação.
+const SEM_FATOS: AepFatos = {
+  solicitadaEm: null,
+  visita: { estado: "sem_visita", data: null, escolhidaEm: null, dataPorConfirmar: false, contradizSemVisita: false },
+  questionario: { estado: "nao_disparado", enviadoEm: null, quorumEm: null, concluidoEm: null, finalizado: false },
+  elaboracao: { estado: "aguardando", inicio: null, fim: null, pendencias: [] },
+  entrega: { entregue: false, em: null },
+};
+
+function unidadeSemFilho(pai: string, grupo: string, empresa: EmpresaBrNet | null, linha: DashboardRow, solicitadaEm: string | null): ClienteUnidade {
+  const jornada = jornadaDaUnidade({ fatos: { ...SEM_FATOS, solicitadaEm }, quorum: null });
+  return {
+    id: pai,
+    nome: nomeUnidade(empresa?.empresaNome ?? linha.empresa, grupo),
+    empresaId: empresa?.empresaId ?? null,
+    status: STATUS_DA_UNIDADE.nao_iniciada,
+    servicoContratado: "Em definição",
+    inicio: solicitadaEm,
+    etapaAtual: null,
+    proximaEtapa: null,
+    progresso: 0,
+    servicos: [],
+    pesquisaEmColeta: null,
+    jornada,
+  };
 }
 
 function unidadeDoCliente(

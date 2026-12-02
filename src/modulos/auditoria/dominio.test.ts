@@ -125,9 +125,33 @@ describe("card filho arquivado", () => {
     expect(auditarGrupo(analise, REGRAS_PADRAO, agora).map((achado) => achado.codigo)).toEqual(["arquivado_sem_inicio"]);
   });
 
+  it("no meio do processo: fora do painel e pendência na auditoria", () => {
+    const analise = analisar([{ nome: "Agendamento de Visita Externa", entrada: "2026-10-03T12:00:00Z", ultimaEntrada: null, saida: null }], true);
+    expect(analise.unidades[0].unidade).toBeNull();
+    expect(auditarGrupo(analise, REGRAS_PADRAO, agora).map((achado) => achado.codigo)).toEqual(["arquivado_sem_entrega"]);
+  });
+
   it("depois de entregue: segue no painel como concluída", () => {
     const analise = analisar([{ nome: "Demanda Finalizada Cliente", entrada: "2026-11-30T18:00:00Z", ultimaEntrada: null, saida: null }], true);
     expect(analise.unidades[0].unidade?.jornada.situacao).toBe("concluida");
   });
 });
 
+describe("card pai sem card filho", () => {
+  it("aparece como não iniciada, sem pendência para o cliente, e a auditoria lista", () => {
+    // O snapshot traz o pai sem filho como uma linha dele mesmo, em fase de visita.
+    const pai = makeRow({ id: "pai", empresa: "OFFSHORE (ACME)", grupoEmpresa: "ACME", rootCardId: "pai", etiqueta: "NR1", faseAtual: "Agendamento de Visita Externa" });
+    const analise = analisarGrupo({
+      rows: [pai],
+      pesquisaItems: [],
+      cards: { pai: card("pai", { faseAtual: "Agendamento de Visita Externa", criadoEm: "2026-10-01T12:00:00Z" }) },
+      grupo: "ACME",
+      atualizadoEm: null,
+      agora,
+    });
+    const unidade = analise.unidades[0].unidade;
+    expect(unidade).toMatchObject({ status: "a_iniciar", servicos: [], inicio: "2026-10-01T12:00:00Z" });
+    expect(unidade?.jornada).toMatchObject({ situacao: "nao_iniciada", atividades: [] });
+    expect(auditarGrupo(analise, REGRAS_PADRAO, agora).map((achado) => achado.codigo)).toEqual(["demanda_sem_filho"]);
+  });
+});

@@ -33,7 +33,8 @@ const FASE = {
 
 export type VisitaFato = {
   // sem_visita: "Será realizada visita externa? (NR1)" = Não (vale sobre a data e a fase), ou campo da
-  // data vazio e o card fora de "Agendamento de Visita Externa".
+  // data vazio, sem "Sim" e o card fora de "Agendamento de Visita Externa".
+  // em_aberto: sem data, e "Sim" ou o card no agendamento.
   // em_aberto: no agendamento, sem data. prevista: data futura. feita: data que já passou.
   estado: "sem_visita" | "em_aberto" | "prevista" | "feita";
   data: string | null;
@@ -123,7 +124,9 @@ function visitaDoCard(card: CardDoPipefy, agora: number): VisitaFato {
     return { ...base, estado: "sem_visita", data: null, contradizSemVisita: Boolean(data) || noAgendamento };
   }
   if (data) return { ...base, estado: new Date(data).getTime() <= agora ? "feita" : "prevista", data, escolhidaEm };
-  return { ...base, estado: noAgendamento ? "em_aberto" : "sem_visita", data: null };
+  // "Sim" sem data: vai haver visita, ainda a agendar, em qualquer fase. Sem resposta, decide a fase.
+  const vaiTerVisita = normalizeText(card.campos[CAMPO.visitaExterna]?.valor) === "sim";
+  return { ...base, estado: noAgendamento || vaiTerVisita ? "em_aberto" : "sem_visita", data: null };
 }
 
 // Pesquisa arquivada no COPSOQ só conta se o laudo está anexado no card filho: aí ela foi finalizada,

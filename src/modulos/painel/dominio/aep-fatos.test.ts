@@ -63,6 +63,12 @@ describe("visita (campo Informar data inicial da realização da visita)", () =>
     expect(nao({ informar_data_da_realiza_o_da_visita: "20 de Novembro de 2026, 09:00" })).toMatchObject({ estado: "sem_visita", data: null, contradizSemVisita: true });
   });
 
+  it('"Sim" sem data: visita a agendar em qualquer fase, mesmo antes do agendamento', () => {
+    expect(fatos(card({ campos: { ser_realizada_visita_externa_nr1: "Sim" } })).visita.estado).toBe("em_aberto");
+    // Sem resposta, decide a fase.
+    expect(fatos(card()).visita.estado).toBe("sem_visita");
+  });
+
   it("data futura com a AEP entregue ou concluída: feita na data marcada, com a data real por confirmar", () => {
     const futura = { informar_data_da_realiza_o_da_visita: "10 de Dezembro de 2026, 09:00" };
     const entregue = card({ campos: futura, fases: [fase("Demanda Finalizada Cliente", "2026-11-30T18:00:00Z")] });
