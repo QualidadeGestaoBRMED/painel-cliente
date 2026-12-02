@@ -125,12 +125,15 @@ function NovoAcesso({ grupos, onSalvo }: { grupos: Grupo[]; onSalvo: () => void 
   const [email, setEmail] = useState("");
   const [grupoId, setGrupoId] = useState("");
   const [unidades, setUnidades] = useState<string[] | null>(null);
+  // "Todas" vale para o grupo inteiro, inclusive unidades que entrarem depois; marcar uma a uma fixa a lista.
+  const [todas, setTodas] = useState(true);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [filtro, setFiltro] = useState("");
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     setUnidades(null);
+    setTodas(true);
     setMarcadas(new Set());
     if (!grupoId) return;
     let cancelado = false;
@@ -152,9 +155,10 @@ function NovoAcesso({ grupos, onSalvo }: { grupos: Grupo[]; onSalvo: () => void 
     try {
       await chamar("/api/admin/acessos", {
         method: "POST",
-        body: JSON.stringify({ email: email.trim(), grupoId, unidades: [...marcadas] }),
+        body: JSON.stringify({ email: email.trim(), grupoId, unidades: todas ? [] : [...marcadas] }),
       });
       setEmail("");
+      setTodas(true);
       setMarcadas(new Set());
       onSalvo();
     } catch (error) {
@@ -162,13 +166,19 @@ function NovoAcesso({ grupos, onSalvo }: { grupos: Grupo[]; onSalvo: () => void 
     }
   };
 
-  const alternar = (nome: string) =>
-    setMarcadas((atual) => {
-      const proximo = new Set(atual);
-      if (proximo.has(nome)) proximo.delete(nome);
-      else proximo.add(nome);
-      return proximo;
-    });
+  // Desmarcar uma unidade com "Todas" ligado deixa marcadas todas as outras.
+  const alternar = (nome: string) => {
+    const proximo = new Set(todas ? unidades ?? [] : marcadas);
+    if (proximo.has(nome)) proximo.delete(nome);
+    else proximo.add(nome);
+    setTodas(false);
+    setMarcadas(proximo);
+  };
+
+  const alternarTodas = () => {
+    setTodas((atual) => !atual);
+    setMarcadas(new Set());
+  };
 
   return (
     <div className="space-y-3">
@@ -188,15 +198,23 @@ function NovoAcesso({ grupos, onSalvo }: { grupos: Grupo[]; onSalvo: () => void 
             ))}
           </select>
         </div>
-        <Button type="button" onClick={salvar} disabled={!email || !grupoId || !unidades}>
+        <Button type="button" onClick={salvar} disabled={!email || !grupoId || !unidades || (!todas && marcadas.size === 0)}>
           Salvar acesso
         </Button>
       </div>
       {grupoId ? (
         <div className="rounded-lg border border-border">
           <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+              <input type="checkbox" checked={todas} onChange={alternarTodas} disabled={!unidades} />
+              Todas ({unidades?.length ?? "…"})
+            </label>
             <span className="text-xs text-muted-foreground">
-              {marcadas.size === 0 ? "Nenhuma marcada: vê todas as unidades do grupo" : `${marcadas.size} unidade(s) marcada(s)`}
+              {todas
+                ? "Vê o grupo inteiro, inclusive unidades novas"
+                : marcadas.size === 0
+                  ? "Marque ao menos uma unidade"
+                  : `${marcadas.size} de ${unidades?.length ?? 0} marcada(s)`}
             </span>
             <Input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Filtrar unidades" className="ml-auto h-8 max-w-[16rem]" />
           </div>
@@ -209,7 +227,7 @@ function NovoAcesso({ grupos, onSalvo }: { grupos: Grupo[]; onSalvo: () => void 
               {visiveis.map((unidade) => (
                 <li key={unidade}>
                   <label className="flex cursor-pointer items-center gap-2 py-1 text-sm">
-                    <input type="checkbox" checked={marcadas.has(unidade)} onChange={() => alternar(unidade)} />
+                    <input type="checkbox" checked={todas || marcadas.has(unidade)} onChange={() => alternar(unidade)} />
                     <span className="truncate" title={unidade}>
                       {unidade}
                     </span>
