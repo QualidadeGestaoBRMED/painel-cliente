@@ -71,9 +71,12 @@ function SetoresDoGhe({ setores, ghe }: { setores: Setores | null; ghe: string }
               >
                 <span className="block h-full rounded-full bg-[#7FB7C4]" style={{ width: `${percentual}%` }} />
               </span>
-              <span className="text-right text-xs tabular-nums text-muted-foreground sm:col-span-2 sm:text-left">
-                {numero.format(setor.respostas)} de {numero.format(setor.colaboradores)} {setor.colaboradores === 1 ? "respondeu" : "responderam"}
+              {/* Mesmas colunas da conta do GHE: o número alinhado à direita, o verbo na coluna do selo. */}
+              <span className="text-right text-xs tabular-nums text-muted-foreground">
+                {numero.format(setor.respostas)} / {numero.format(setor.colaboradores)}
+                <span className="sm:hidden"> {setor.colaboradores === 1 ? "respondeu" : "responderam"}</span>
               </span>
+              <span className="hidden text-xs text-muted-foreground sm:block">{setor.colaboradores === 1 ? "respondeu" : "responderam"}</span>
             </li>
           );
         })}
