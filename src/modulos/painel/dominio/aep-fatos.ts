@@ -7,6 +7,8 @@ import type { CardDoPipefy } from "@/src/fontes/pipefy/tipos";
 // Se o COPSOQ não lista a avaliação, o questionário não foi disparado ou o card filho tem erro.
 
 export const CAMPO = {
+  // "Será realizada visita externa? (NR1)": "Não" tira a visita técnica da jornada.
+  visitaExterna: "ser_realizada_visita_externa_nr1",
   dataDaVisita: "informar_data_da_realiza_o_da_visita",
   relatorioDaVisita: "anexar_relat_rio_elaborado",
   documentoSeguranca: "documento_seguran_a_pdf",
@@ -30,7 +32,8 @@ const FASE = {
 };
 
 export type VisitaFato = {
-  // sem_visita: campo vazio e o card fora de "Agendamento de Visita Externa".
+  // sem_visita: "Será realizada visita externa? (NR1)" = Não (vale sobre a data e a fase), ou campo da
+  // data vazio e o card fora de "Agendamento de Visita Externa".
   // em_aberto: no agendamento, sem data. prevista: data futura. feita: data que já passou.
   estado: "sem_visita" | "em_aberto" | "prevista" | "feita";
   data: string | null;
@@ -38,6 +41,9 @@ export type VisitaFato = {
   // entregue (a elaboração só conclui com o relatório da visita). Mostra a data marcada e a auditoria
   // cobra a data em que a visita aconteceu.
   dataPorConfirmar: boolean;
+  // "Não" no campo de visita externa, mas o card tem data da visita ou está no agendamento: a jornada
+  // fica sem visita e a auditoria aponta a contradição.
+  contradizSemVisita: boolean;
   // Quando a data foi preenchida no Pipefy. O snapshot ainda não guarda isso (lacuna L2).
   escolhidaEm: string | null;
 };
@@ -111,9 +117,13 @@ function visitaDoCard(card: CardDoPipefy, agora: number): VisitaFato {
   const campo = card.campos[CAMPO.dataDaVisita];
   const data = dataDoPipefy(campo?.valor);
   const escolhidaEm = data ? (campo?.preenchidoEm ?? null) : null;
-  if (data) return { estado: new Date(data).getTime() <= agora ? "feita" : "prevista", data, escolhidaEm, dataPorConfirmar: false };
   const noAgendamento = normalizeText(card.faseAtual).includes(FASE.agendamentoDeVisita);
-  return { estado: noAgendamento ? "em_aberto" : "sem_visita", data: null, escolhidaEm: null, dataPorConfirmar: false };
+  const base = { escolhidaEm: null, dataPorConfirmar: false, contradizSemVisita: false };
+  if (normalizeText(card.campos[CAMPO.visitaExterna]?.valor) === "nao") {
+    return { ...base, estado: "sem_visita", data: null, contradizSemVisita: Boolean(data) || noAgendamento };
+  }
+  if (data) return { ...base, estado: new Date(data).getTime() <= agora ? "feita" : "prevista", data, escolhidaEm };
+  return { ...base, estado: noAgendamento ? "em_aberto" : "sem_visita", data: null };
 }
 
 // Pesquisa arquivada no COPSOQ só conta se o laudo está anexado no card filho: aí ela foi finalizada,

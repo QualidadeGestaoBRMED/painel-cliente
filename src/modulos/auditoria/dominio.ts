@@ -121,6 +121,17 @@ function achadosDoServico(servico: ServicoAnalisado, unidade: UnidadeAnalisada, 
     });
   }
 
+  if (fatos.visita.contradizSemVisita) {
+    achados.push({
+      gravidade: "pendencia",
+      codigo: "visita_contradiz_campo",
+      titulo: "Sem visita externa, mas com visita no card",
+      detalhe: '"Será realizada visita externa? (NR1)" está como Não, mas o card tem data da visita ou está em "Agendamento de Visita Externa". O cliente vê a unidade sem visita técnica.',
+      card: filho.id,
+      onde: "Será realizada visita externa? (NR1)",
+    });
+  }
+
   if (fatos.visita.dataPorConfirmar) {
     achados.push({
       gravidade: "pendencia",

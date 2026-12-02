@@ -55,6 +55,14 @@ describe("visita (campo Informar data inicial da realização da visita)", () =>
     expect(fatos(passada).visita.estado).toBe("feita");
   });
 
+  it('"Será realizada visita externa?" = Não: sem visita, mesmo com data ou no agendamento', () => {
+    const nao = (extra: Record<string, string> = {}, faseAtual?: string) =>
+      fatos(card({ ...(faseAtual ? { faseAtual } : {}), campos: { ser_realizada_visita_externa_nr1: "Não", ...extra } })).visita;
+    expect(nao()).toMatchObject({ estado: "sem_visita", contradizSemVisita: false });
+    expect(nao({}, "Agendamento de Visita Externa")).toMatchObject({ estado: "sem_visita", contradizSemVisita: true });
+    expect(nao({ informar_data_da_realiza_o_da_visita: "20 de Novembro de 2026, 09:00" })).toMatchObject({ estado: "sem_visita", data: null, contradizSemVisita: true });
+  });
+
   it("data futura com a AEP entregue ou concluída: feita na data marcada, com a data real por confirmar", () => {
     const futura = { informar_data_da_realiza_o_da_visita: "10 de Dezembro de 2026, 09:00" };
     const entregue = card({ campos: futura, fases: [fase("Demanda Finalizada Cliente", "2026-11-30T18:00:00Z")] });

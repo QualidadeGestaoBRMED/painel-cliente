@@ -204,6 +204,7 @@ export type EntradaDoGrupo = {
 
 // Campos dos cards que a montagem lê (o card inteiro é grande).
 export const CAMPOS_LIDOS = [
+  CAMPO.visitaExterna,
   CAMPO.dataDaVisita,
   CAMPO.relatorioDaVisita,
   CAMPO.documentoSeguranca,
