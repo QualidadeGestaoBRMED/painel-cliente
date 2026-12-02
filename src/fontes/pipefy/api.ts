@@ -4,7 +4,8 @@ import "server-only";
 // guarda: o registro da tabela "DB - BR NET" ligado ao card.
 
 const ENDPOINT = "https://api.pipefy.com/graphql";
-const CAMPO_EMPRESA = "new_informar_a_empresa_br_net";
+// "[New] Informar a empresa (BR NET)": conexão com a tabela "DB - BR NET".
+export const CAMPO_EMPRESA = "new_informar_a_empresa_br_net";
 
 async function graphql<T>(query: string): Promise<T> {
   const token = (process.env.PIPEFY_TOKEN ?? "").trim();

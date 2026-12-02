@@ -10,6 +10,12 @@ import type { CardDoPipefy, DashboardRow, PesquisaSnapshotItem } from "@/src/fon
 
 const CACHE_KEY = "nr1-dashboard-v1";
 
+// Linha (`r`) cujo card filho ou pai foi excluído no Pipefy (deleted_at, migrations/0004) não entra.
+const SEM_EXCLUIDOS = `not exists (
+  select 1 from dashboard_pipefy_cards c
+   where c.deleted_at is not null and c.card_id in (r.row_id, nullif(r.root_card_id, ''))
+)`;
+
 export type SnapshotDoGrupo = {
   rows: DashboardRow[];
   pesquisaItems: PesquisaSnapshotItem[];
@@ -58,7 +64,8 @@ export async function snapshotAtualizadoEm(): Promise<string | null> {
 // o recorte NR-01.
 export async function paisDoSnapshot(): Promise<Array<{ pai: string; etiqueta: string | null }>> {
   const { rows } = await db().query<{ pai: string; etiqueta: string | null }>(
-    "select distinct coalesce(nullif(root_card_id, ''), row_id) as pai, row_json->>'etiqueta' as etiqueta from dashboard_rows",
+    `select distinct coalesce(nullif(r.root_card_id, ''), r.row_id) as pai, r.row_json->>'etiqueta' as etiqueta
+       from dashboard_rows r where ${SEM_EXCLUIDOS}`,
   );
   return rows;
 }
@@ -67,7 +74,7 @@ async function lerPais(pais: string[], campos: string[]): Promise<SnapshotDoGrup
   const banco = db();
   const [linhas, atualizadoEm] = await Promise.all([
     banco.query<{ row_json: DashboardRow }>(
-      "select row_json from dashboard_rows where coalesce(nullif(root_card_id, ''), row_id) = any($1::text[])",
+      `select r.row_json from dashboard_rows r where coalesce(nullif(r.root_card_id, ''), r.row_id) = any($1::text[]) and ${SEM_EXCLUIDOS}`,
       [pais],
     ),
     snapshotAtualizadoEm(),
@@ -77,15 +84,17 @@ async function lerPais(pais: string[], campos: string[]): Promise<SnapshotDoGrup
   const [pesquisas, cards] = await Promise.all([
     // Só pesquisas ligadas a um card do pipe SST (filho ou pai). Pesquisa sem pai no Pipefy é teste.
     banco.query<{ item_json: PesquisaSnapshotItem }>(
-      "select item_json from dashboard_pesquisa_snapshot_items where item_json->'parentIds' ?| $1::text[]",
+      `select p.item_json from dashboard_pesquisa_snapshot_items p
+        where p.item_json->'parentIds' ?| $1::text[]
+          and not exists (select 1 from dashboard_pipefy_cards c where c.card_id = p.card_id and c.deleted_at is not null)`,
       [cardIds],
     ),
-    // `filled_at` (quando o campo foi preenchido) só vem quando o sync passar a gravá-lo.
+    // `filled_at` vem do sync deste repo; snapshot gravado só pelo painel-copsoq não o tem.
     banco.query<CardLinha>(
       `select card_id, current_phase, phases_history_json as fases,
               (select jsonb_agg(jsonb_build_object('id', f->'field'->>'id', 'valor', f->>'report_value', 'preenchido_em', f->>'filled_at'))
                  from jsonb_array_elements(fields_json) f where f->'field'->>'id' = any($2::text[])) as campos
-         from dashboard_pipefy_cards where card_id = any($1::text[])`,
+         from dashboard_pipefy_cards where card_id = any($1::text[]) and deleted_at is null`,
       [cardIds, campos],
     ),
   ]);

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { db } from "@/src/infra/db";
-import { registroDaEmpresaDosCards, registrosBrNet, type RegistroBrNet } from "@/src/fontes/pipefy/api";
+import { CAMPO_EMPRESA, registroDaEmpresaDosCards, registrosBrNet, type RegistroBrNet } from "@/src/fontes/pipefy/api";
 import type { EmpresaBrNet } from "@/src/fontes/pipefy/tipos";
 
 // Empresa do BR NET de cada card, guardada no banco (migrations/0003). O card é relido no Pipefy uma
@@ -32,6 +32,18 @@ async function lerDoBanco(cardIds: string[]): Promise<Linha[]> {
   return rows;
 }
 
+// Registro da empresa pelo array_value guardado no snapshot, para os cards em que o sync já o gravou
+// (campo presente com a chave array_value). Os demais ficam de fora e vão à API.
+async function registroNoSnapshot(cardIds: string[]): Promise<Map<string, string | null>> {
+  const { rows } = await db().query<{ card_id: string; record_id: string | null }>(
+    `select c.card_id, f->'array_value'->>0 as record_id
+       from dashboard_pipefy_cards c, jsonb_array_elements(c.fields_json) f
+      where c.card_id = any($1::text[]) and f->'field'->>'id' = $2 and f ? 'array_value'`,
+    [cardIds, CAMPO_EMPRESA],
+  );
+  return new Map(rows.map((linha) => [linha.card_id, linha.record_id]));
+}
+
 async function atualizar(cardIds: string[], agora: number) {
   const linhas = new Map((await lerDoBanco(cardIds)).map((linha) => [linha.card_id, linha]));
   const cardsVelhos = cardIds.filter((id) => {
@@ -39,7 +51,9 @@ async function atualizar(cardIds: string[], agora: number) {
     return !linha || agora - linha.card_lido_em.getTime() > CARD_VALE_MS;
   });
   if (cardsVelhos.length > 0) {
-    const registros = await registroDaEmpresaDosCards(cardsVelhos);
+    // O sync deste projeto já grava o array_value do campo no snapshot: aí não precisa da API.
+    const doSnapshot = await registroNoSnapshot(cardsVelhos);
+    const registros = new Map([...doSnapshot, ...(await registroDaEmpresaDosCards(cardsVelhos.filter((id) => !doSnapshot.has(id))))]);
     await db().query(
       `insert into painel_cliente_cards_empresa (card_id, record_id)
        select * from unnest($1::text[], $2::text[])
