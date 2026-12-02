@@ -59,10 +59,10 @@ function SetoresDoGhe({ setores, ghe }: { setores: Setores | null; ghe: string }
           return (
             // A mesma grade da linha do GHE (nome · barra · números): o setor nunca passa da largura do pai.
             <li key={setor.nome} className={cn("grid items-center gap-x-4", GRADE_DO_GHE)}>
-              <span className="relative flex h-8 min-w-0 items-center pl-8 text-[13px] text-muted-foreground" title={setor.nome}>
+              <span className="relative flex h-8 min-w-0 items-center pl-6 text-[13px] text-muted-foreground" title={setor.nome}>
                 {/* Ramo da árvore: o traço vertical desce até o meio no último setor, e o horizontal liga ao nome. */}
-                <span aria-hidden="true" className={cn("absolute left-2 top-0 w-0.5 bg-[#8FA6B0]", ultimo ? "h-[calc(50%+1px)]" : "h-full")} />
-                <span aria-hidden="true" className="absolute left-2 top-1/2 h-0.5 w-3.5 -translate-y-px bg-[#8FA6B0]" />
+                <span aria-hidden="true" className={cn("absolute left-2 top-0 w-px bg-[#C3CED3]", ultimo ? "h-1/2" : "h-full")} />
+                <span aria-hidden="true" className="absolute left-2 top-1/2 h-px w-3 bg-[#C3CED3]" />
                 <span className="truncate">{setor.nome}</span>
               </span>
               <span
