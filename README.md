@@ -30,6 +30,8 @@ src/
     pipefy/       interface FontePipefy (index.ts): snapshot.ts (fases e campos) e empresas.ts + api.ts
                   (empresa do BR NET pela API do Pipefy, guardada em painel_cliente_empresas)
     copsoq/       interface FonteCopsoq (index.ts) e o cliente da API (api.ts)
+  sync/           cópia do sync do snapshot do painel-copsoq (npm run sync), com array_value, filled_at,
+                  lastTimeIn e deleted_at; só roda em banco local por enquanto
   infra/db.ts     conexão com o banco (DATABASE_URL)
   compartilhado/  ui, normalização de texto, rate limit
 migrations/       SQL versionado do banco do painel (npm run db:migrate)
@@ -91,6 +93,26 @@ docker exec painel-mvp-db pg_restore -U postgres -d painel_dev --no-owner --no-a
 docker exec painel-mvp-db rm /tmp/staging.dump
 # .env.local: DATABASE_URL=postgresql://postgres:mvp@localhost:5499/painel_dev
 ```
+
+## Sync do snapshot (dev)
+
+`src/sync/` é uma cópia do `npm run sync` do painel-copsoq: lê os pipes SST e COPSOQ no Pipefy e grava as
+tabelas `dashboard_*` do `DATABASE_URL`. Em relação ao original, guarda também:
+
+- `array_value`, `filled_at` e `updated_at` de cada campo (em `fields_json`) e `lastTimeIn` das fases;
+- `deleted_at` nos cards que o Pipefy não encontra mais (o Pipefy responde PERMISSION_DENIED para card
+  excluído), em vez de deixá-los na tabela; o painel ignora esses cards.
+
+```bash
+npm run sync                # incremental
+npm run sync -- --full      # repagina também a fase ARQUIVO
+npm run sync -- --fresh     # ignora o cache e rebusca todo card (~1h)
+```
+
+Só grava em banco local: em produção o snapshot ainda é do painel-copsoq, e os dois gravando as mesmas
+tabelas se sobrescreveriam. Para outro banco, `SYNC_BANCO_REMOTO=permitir`. As mudanças no banco são
+aditivas (chaves novas no JSON e a coluna opcional `deleted_at`), então o sync do painel-copsoq continua
+funcionando sobre o mesmo banco.
 
 ## Variáveis
 

@@ -44,13 +44,19 @@ Não há etapa de apresentação: depois da elaboração vem a AEP entregue.
 
 | Código | Lacuna | Efeito no painel | Como resolver |
 |---|---|---|---|
-| L2 | O snapshot não guarda **quando** um campo foi preenchido, só o valor (`field` e `report_value`). | "Você escolheu a data da visita" aparece sem data. | O sync do painel-copsoq pedir `filled_at` dos campos ao Pipefy e gravar em `fields_json`. O painel já lê esse dado quando ele existir. |
+| L2 | O snapshot do painel-copsoq não guarda **quando** um campo foi preenchido. | "Você escolheu a data da visita" fica sem data. | O sync deste projeto (`src/sync`, só em dev por enquanto) já grava `filled_at`; em produção, depende de o sync que grava o snapshot passar a fazer o mesmo. |
 | L10 | O envio do questionário é a criação da avaliação no COPSOQ (`created_at`): o `sent_at` vem vazio em quase todas (1 de 57 no grupo 3272). | Se a campanha for criada antes de disparada, a data mostrada é a da criação. | Registrar `sent_at` no COPSOQ e voltar a usá-lo. |
 | L4 | Lembretes e reenvios vêm do último envio na lista de participantes do COPSOQ. | Pesquisa sem participantes no COPSOQ fica sem data. | — |
 | L11 | Card de pesquisa no Pipefy sem a avaliação no COPSOQ (pela listagem do grupo). | É erro: o questionário aparece como não enviado. No grupo 3272 não há nenhum caso. | Corrigir o card filho ou registrar a avaliação no COPSOQ. |
 | L13 | `quorum_reached_at` vazio nas 57 avaliações do grupo 3272. | Sem quórum atingido, nenhuma coleta encerra pela data, e a elaboração não tem data de início. | Conferir no COPSOQ se o campo é gravado quando o quórum bate. |
-| L12 | O sync não pede `lastTimeIn` ao Pipefy: o histórico guarda só `firstTimeIn`, `lastTimeOut` e `duration`. | Nas finalizações ("Enviar Demandas para a Próxima Área…" e "Demanda Finalizada Cliente") vale a última entrada, mas, sem ela, cai na primeira. O painel já lê `lastTimeIn` quando ele existir. | Incluir `lastTimeIn` no `phases_history` das consultas do sync (`pipefy.constants.ts` do painel-copsoq). |
+| L12 | O sync do painel-copsoq não pede `lastTimeIn` ao Pipefy. | Nas finalizações vale a última entrada; sem ela, cai na primeira. | O sync deste projeto já grava `lastTimeIn`; em produção, depende do sync que grava o snapshot. |
 | L7 | `prazo_de_entrega_do_relat_rio` não muda quando o prazo passa. | Previsão vencida vira "Nova previsão em breve". | Prazo revisado registrado pela BR MED. |
+
+## 3b. Cards excluídos no Pipefy
+
+| Código | Lacuna | Efeito no painel | Como resolver |
+|---|---|---|---|
+| E1 | O sync do painel-copsoq só faz upsert em `dashboard_pipefy_cards`: card excluído no Pipefy fica na tabela e volta ao estado do sync incremental. | Demanda ou pesquisa que não existe mais pode aparecer. | Coluna `deleted_at` (migrations/0004): o sync deste projeto marca os cards que o Pipefy não encontra mais e o painel os ignora. Em produção, depende do sync que grava o snapshot. |
 
 ## 4. Pesquisa e serviço
 
