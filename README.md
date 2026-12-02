@@ -9,6 +9,7 @@ Não depende do backend da Jornada. Lê duas fontes, sempre no servidor:
 | Fonte | O que vem dela |
 |---|---|
 | **Snapshot do Pipefy**, gravado pelo `painel-copsoq` no mesmo banco (`DATABASE_URL`; só leitura) | Cards pai (unidade), filhos (serviço) e netos (pesquisa): fases, campos e anexos |
+| **API do Pipefy** (`PIPEFY_TOKEN`), com cache no banco | Empresa do BR NET de cada card pai: o campo "[New] Informar a empresa (BR NET)" aponta para um registro da tabela "DB - BR NET", com `group_id` e `empresa_id` |
 | **API do COPSOQ** | Status de cada avaliação, criação e quórum atingido, quórum ao vivo por GHE, participantes (contatos mascarados) |
 
 As regras de cada etapa e o que as fontes não trazem estão em
@@ -26,7 +27,8 @@ src/
     admin/        área administrativa: shell, grupos e acessos, usuários, regras
     regras/       regras do sistema (parâmetros) e seus padrões
   fontes/
-    pipefy/       interface FontePipefy (index.ts) e a implementação sobre o snapshot (snapshot.ts)
+    pipefy/       interface FontePipefy (index.ts): snapshot.ts (fases e campos) e empresas.ts + api.ts
+                  (empresa do BR NET pela API do Pipefy, guardada em painel_cliente_empresas)
     copsoq/       interface FonteCopsoq (index.ts) e o cliente da API (api.ts)
   infra/db.ts     conexão com o banco (DATABASE_URL)
   compartilhado/  ui, normalização de texto, rate limit
@@ -51,7 +53,7 @@ Regras de convivência:
 |---|---|---|
 | `super_admin` | `ALLOWED_EMAILS_NR_01` (sempre) e quem for cadastrado com esse perfil | Tudo, mais **Usuários** e **Regras do sistema** |
 | `customer` | Equipe da BR MED cadastrada em Usuários | Painel de qualquer grupo cadastrado, **Grupos e acessos** e **Auditoria** |
-| `client` | E-mail com acesso a algum grupo (Grupos e acessos) | Só o próprio painel, nas unidades em que foi cadastrado (nenhuma marcada = todas) |
+| `client` | E-mail com acesso a algum grupo (Grupos e acessos) | Só o próprio painel, nas empresas em que foi cadastrado (`empresa_id` do BR NET; nenhuma marcada = todas) |
 
 O login é Google; entra quem tem perfil. O recorte por grupo e unidade é feito no servidor: o navegador nunca
 recebe unidade fora do acesso, e as rotas que recebem o id de uma pesquisa conferem se ela é de uma unidade visível.
@@ -62,7 +64,7 @@ recebe unidade fora do acesso, e as rotas que recebem o id de uma pesquisa confe
 |---|---|---|
 | `/` | todos | Painel do cliente: indicadores, matriz de etapas, pendências, detalhe da unidade, sino de quórum atingido |
 | `/admin/auditoria` | super_admin, customer | Erros, pendências de dados e cards de teste por grupo e unidade, com o card onde corrigir; exporta CSV |
-| `/admin/grupos` | super_admin, customer | Liga `grupo_id` do BR NET a um grupo do snapshot e cadastra quem vê o quê |
+| `/admin/grupos` | super_admin, customer | Libera grupos do BR NET (os que têm demanda NR-01 no Pipefy) e cadastra quem vê o quê |
 | `/admin/usuarios` | super_admin | Quem é super_admin ou customer |
 | `/admin/regras` | super_admin | Solicitantes de teste, janela do sino, alertas da auditoria |
 
@@ -74,6 +76,9 @@ npm install
 npm run db:migrate           # cria ou atualiza as tabelas do banco do painel
 npm run dev                  # http://localhost:3000
 ```
+
+A primeira leitura consulta no Pipefy a empresa de todos os cards pai NR-01 (cerca de 750, uns 35 s) e
+guarda no banco; depois, só os cards novos e, uma vez por dia, a releitura.
 
 Em dev, use uma cópia local do staging num container Postgres 17:
 
@@ -94,6 +99,7 @@ docker exec painel-mvp-db rm /tmp/staging.dump
 | `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `NEXTAUTH_URL` | Login Google |
 | `DATABASE_URL` | Banco do painel-copsoq: o snapshot (`dashboard_*`, só leitura) e as tabelas deste painel (`painel_cliente_*`) |
 | `BASE_URL_API_NR_01`, `API_KEY_NR_01` | API do COPSOQ (escopos `assessments:read` e `participants:read`) |
+| `PIPEFY_TOKEN` | API do Pipefy, só leitura: empresa do BR NET de cada card pai |
 | `ALLOWED_EMAILS_NR_01` | Super admins de partida, separados por vírgula |
 | `NEXT_PUBLIC_BRNET_URL` | Opcional: link "Voltar ao BR NET" no topo |
 
