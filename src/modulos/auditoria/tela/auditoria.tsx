@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { AlertTriangle, Download, ExternalLink, FlaskConical, Loader2, OctagonAlert, RefreshCw, Search } from "lucide-react";
+import { AlertTriangle, Download, ExternalLink, Loader2, OctagonAlert, RefreshCw, Search } from "lucide-react";
 
 import { normalizeText } from "@/src/compartilhado/normalize";
 import { Button } from "@/src/compartilhado/ui/button";
@@ -14,10 +14,9 @@ import type { Auditoria } from "@/src/modulos/auditoria/servidor";
 const GRAVIDADES: Array<{ id: Gravidade; rotulo: string; plural: string; icone: typeof OctagonAlert; cor: string; fundo: string }> = [
   { id: "erro", rotulo: "Erro", plural: "Erros", icone: OctagonAlert, cor: "text-critico", fundo: "bg-critico/10" },
   { id: "pendencia", rotulo: "Pendência", plural: "Pendências de dados", icone: AlertTriangle, cor: "text-[#A05E1E]", fundo: "bg-aviso/15" },
-  { id: "teste", rotulo: "Teste", plural: "Cards de teste", icone: FlaskConical, cor: "text-[#767A7B]", fundo: "bg-[#F3F3F3]" },
 ];
 const META = Object.fromEntries(GRAVIDADES.map((item) => [item.id, item])) as Record<Gravidade, (typeof GRAVIDADES)[number]>;
-const ORDEM: Record<Gravidade, number> = { erro: 0, pendencia: 1, teste: 2 };
+const ORDEM: Record<Gravidade, number> = { erro: 0, pendencia: 1 };
 
 const dataHora = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }) : "—";
@@ -106,7 +105,7 @@ export function AuditoriaDosDados() {
     <div className="mx-auto flex w-full max-w-[87.5rem] flex-col gap-5 p-4 sm:p-6 lg:p-8">
       <TituloDaPagina
         titulo="Auditoria dos dados"
-        descricao="O que está errado, faltando ou é teste nos grupos cadastrados, com o card onde corrigir. Usa as mesmas regras que montam o painel do cliente."
+        descricao="O que está errado ou faltando nos grupos cadastrados, com o card onde corrigir. Usa as mesmas regras que montam o painel do cliente."
         acoes={
           <div className="flex items-center gap-2">
             <span className="text-[12px] text-[#767A7B]">

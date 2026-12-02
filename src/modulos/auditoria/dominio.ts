@@ -2,10 +2,10 @@ import { normalizeText } from "@/src/compartilhado/normalize";
 import type { AnaliseDoGrupo, ServicoAnalisado, UnidadeAnalisada } from "@/src/modulos/painel/dominio/montagem";
 import type { Regras } from "@/src/modulos/regras/dominio";
 
-// Auditoria dos dados: o que está errado, faltando ou é teste, unidade por unidade, com o card onde
+// Auditoria dos dados: o que está errado ou faltando, unidade por unidade, com o card onde
 // corrigir. Lê a mesma análise que monta o painel, então aponta exatamente o que o cliente vê de errado.
 
-export type Gravidade = "erro" | "pendencia" | "teste";
+export type Gravidade = "erro" | "pendencia";
 
 export type Achado = {
   // Estável entre leituras: código + card.
@@ -187,18 +187,6 @@ export function auditarGrupo(analise: AnaliseDoGrupo, regras: Regras, agora = Da
     const incluir = (achado: Omit<Achado, "id" | "grupo" | "unidade">) =>
       achados.push({ ...achado, ...base, id: `${achado.codigo}:${achado.card ?? unidade.pai}` });
 
-    // Unidade de teste: fica fora do painel, e o resto dela não interessa.
-    if (unidade.teste) {
-      incluir({
-        gravidade: "teste",
-        codigo: "solicitante_de_teste",
-        titulo: "Card aberto por solicitante de teste",
-        detalhe: `Solicitante ${unidade.solicitante}. A unidade não aparece no painel do cliente.`,
-        card: unidade.pai,
-        onde: "Email do Solicitante (card pai)",
-      });
-      continue;
-    }
     if (!unidade.cardPai) {
       incluir({
         gravidade: "erro",
@@ -215,27 +203,13 @@ export function auditarGrupo(analise: AnaliseDoGrupo, regras: Regras, agora = Da
 }
 
 // Demandas NR-01 cujo card pai não tem empresa do BR NET (campo vazio, ou registro sem group_id): não
-// caem em grupo nenhum, então não aparecem no painel de ninguém. Aberta por solicitante de teste, é teste.
-export function demandasSemGrupo(
-  pais: Array<{ pai: string; temEmpresa: boolean; solicitante: string | null }>,
-  regras: Pick<Regras, "emailsDeTeste">,
-): Achado[] {
-  const testes = new Set(regras.emailsDeTeste.map((email) => email.toLowerCase()));
-  return pais.map(({ pai, temEmpresa, solicitante }) => {
-    const base = { grupo: "Sem grupo", unidade: "—", card: pai };
-    if (solicitante && testes.has(solicitante)) {
-      return {
-        ...base,
-        id: `solicitante_de_teste:${pai}`,
-        gravidade: "teste" as const,
-        codigo: "solicitante_de_teste",
-        titulo: "Card aberto por solicitante de teste",
-        detalhe: `Solicitante ${solicitante}. Sem empresa do BR NET, a demanda não aparece em grupo nenhum.`,
-        onde: "Email do Solicitante (card pai)",
-      };
-    }
+// caem em grupo nenhum, então não aparecem no painel de ninguém.
+export function demandasSemGrupo(pais: Array<{ pai: string; temEmpresa: boolean }>): Achado[] {
+  return pais.map(({ pai, temEmpresa }) => {
     return {
-      ...base,
+      grupo: "Sem grupo",
+      unidade: "—",
+      card: pai,
       id: `pai_sem_grupo:${pai}`,
       gravidade: "erro" as const,
       codigo: "pai_sem_grupo",

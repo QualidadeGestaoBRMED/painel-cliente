@@ -3,20 +3,20 @@ import { describe, expect, it } from "vitest";
 import { makePesquisa, makeRow } from "@/src/fontes/pipefy/fixtures";
 import type { CardDoPipefy } from "@/src/fontes/pipefy/tipos";
 import { auditarGrupo, demandasSemGrupo, saudeDosDados } from "@/src/modulos/auditoria/dominio";
-import { analisarGrupo, buildClientePainel } from "@/src/modulos/painel/dominio/montagem";
+import { analisarGrupo } from "@/src/modulos/painel/dominio/montagem";
 import { REGRAS_PADRAO } from "@/src/modulos/regras/dominio";
 
 const agora = new Date("2026-12-02T12:00:00Z").getTime();
 const card = (id: string, extra: Partial<CardDoPipefy> = {}): CardDoPipefy => ({ id, faseAtual: null, criadoEm: null, fases: [], campos: {}, ...extra });
 const campo = (valor: string) => ({ valor, preenchidoEm: null });
 
-function grupo({ emailPai = "cliente@acme.com", filhoCriadoEm = "2026-11-01T12:00:00Z", fase = "Agendamento de Visita Externa", avaliacao = true } = {}) {
+function grupo({ filhoCriadoEm = "2026-11-01T12:00:00Z", fase = "Agendamento de Visita Externa", avaliacao = true } = {}) {
   const filho = makeRow({ id: "filho", empresa: "OFFSHORE (ACME)", grupoEmpresa: "ACME", rootCardId: "pai", etiqueta: "NR1 - AEP", faseAtual: fase, relatedCopsoqCardIds: ["111"] });
   return analisarGrupo({
     rows: [filho],
     pesquisaItems: [makePesquisa({ id: "111", parentIds: ["pai", "filho"] })],
     cards: {
-      pai: card("pai", { criadoEm: "2026-10-01T12:00:00Z", campos: { email_do_solicitante: campo(emailPai) } }),
+      pai: card("pai", { criadoEm: "2026-10-01T12:00:00Z" }),
       filho: card("filho", {
         faseAtual: fase,
         criadoEm: filhoCriadoEm,
@@ -25,7 +25,6 @@ function grupo({ emailPai = "cliente@acme.com", filhoCriadoEm = "2026-11-01T12:0
       }),
     },
     avaliacoes: avaliacao ? new Map([["111", { status: "em_andamento", criadaEm: "2026-10-05T12:00:00Z", quorumEm: null }]]) : new Map(),
-    emailsDeTeste: REGRAS_PADRAO.emailsDeTeste,
     grupo: "ACME",
     atualizadoEm: null,
     agora,
@@ -43,28 +42,6 @@ describe("auditarGrupo", () => {
   it("filho criado antes do pai é erro de relação", () => {
     expect(codigos(grupo({ filhoCriadoEm: "2026-06-16T19:24:58Z" }))).toContain("filho_antes_do_pai");
   });
-
-  it("solicitante de teste: só o achado de teste, e a unidade some do painel", () => {
-    const analise = grupo({ emailPai: "breno.rios@grupobrmed.com.br" });
-    expect(codigos(analise)).toEqual(["solicitante_de_teste"]);
-    expect(analise.unidades[0].teste).toBe(true);
-  });
-});
-
-describe("buildClientePainel com solicitante de teste", () => {
-  it("não mostra a unidade de teste ao cliente", () => {
-    const filho = makeRow({ id: "filho", empresa: "X (ACME)", grupoEmpresa: "ACME", rootCardId: "pai", etiqueta: "NR1 - AEP" });
-    const painel = buildClientePainel({
-      rows: [filho],
-      pesquisaItems: [],
-      cards: { pai: card("pai", { campos: { email_do_solicitante: campo("leonardo.lopes@grupobrmed.com.br") } }) },
-      emailsDeTeste: REGRAS_PADRAO.emailsDeTeste,
-      grupo: "ACME",
-      atualizadoEm: null,
-      agora,
-    });
-    expect(painel.unidades).toHaveLength(0);
-  });
 });
 
 describe("saudeDosDados", () => {
@@ -75,15 +52,12 @@ describe("saudeDosDados", () => {
 });
 
 describe("demandasSemGrupo", () => {
-  it("demanda sem empresa do BR NET é erro, com o card pai para corrigir; de solicitante de teste, é teste", () => {
-    const [erro, teste] = demandasSemGrupo(
-      [
-        { pai: "123", temEmpresa: false, solicitante: "cliente@acme.com" },
-        { pai: "456", temEmpresa: false, solicitante: "breno.rios@grupobrmed.com.br" },
-      ],
-      REGRAS_PADRAO,
-    );
-    expect(erro).toMatchObject({ gravidade: "erro", codigo: "pai_sem_grupo", card: "123" });
-    expect(teste).toMatchObject({ gravidade: "teste", codigo: "solicitante_de_teste", card: "456" });
+  it("demanda sem empresa do BR NET é erro, com o card pai para corrigir", () => {
+    const [semCampo, semGroupId] = demandasSemGrupo([
+      { pai: "123", temEmpresa: false },
+      { pai: "456", temEmpresa: true },
+    ]);
+    expect(semCampo).toMatchObject({ gravidade: "erro", codigo: "pai_sem_grupo", card: "123" });
+    expect(semGroupId.detalhe).toContain("group_id");
   });
 });

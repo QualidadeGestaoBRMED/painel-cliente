@@ -20,21 +20,19 @@ const dataHora = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZo
 
 function Regra({ definicao, dados, onSalva }: { definicao: DefinicaoDeRegra; dados: Dados; onSalva: () => void }) {
   const atual = dados.valores[definicao.chave];
-  const comoTexto = (valor: Regras[keyof Regras]) => (Array.isArray(valor) ? valor.join("\n") : String(valor));
-  const [texto, setTexto] = useState(comoTexto(atual));
+  const [texto, setTexto] = useState(String(atual));
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
-  useEffect(() => setTexto(comoTexto(atual)), [atual]);
+  useEffect(() => setTexto(String(atual)), [atual]);
   const alteracao = dados.alteracoes.find((item) => item.chave === definicao.chave);
 
   const salvar = async () => {
     setSalvando(true);
     setErro(null);
-    const valor = definicao.tipo === "numero" ? Number(texto) : texto.split(/[\s,;]+/).filter(Boolean);
     const resposta = await fetch("/api/admin/regras", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chave: definicao.chave, valor }),
+      body: JSON.stringify({ chave: definicao.chave, valor: Number(texto) }),
     });
     setSalvando(false);
     if (!resposta.ok) return setErro(((await resposta.json().catch(() => ({}))) as { error?: string }).error ?? "Falha ao salvar.");
@@ -46,25 +44,15 @@ function Regra({ definicao, dados, onSalva }: { definicao: DefinicaoDeRegra; dad
       <h2 className="text-[15px] font-medium text-[#193B4F]">{definicao.rotulo}</h2>
       <p className="mt-1 text-[13px] text-[#767A7B]">{definicao.descricao}</p>
       <div className="mt-4 flex flex-wrap items-start gap-3">
-        {definicao.tipo === "numero" ? (
-          <Input type="number" min={1} value={texto} onChange={(evento) => setTexto(evento.target.value)} className="w-32" />
-        ) : (
-          <textarea
-            value={texto}
-            onChange={(evento) => setTexto(evento.target.value)}
-            rows={5}
-            placeholder="um e-mail por linha"
-            className="min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-2 font-mono text-[13px]"
-          />
-        )}
-        <Button onClick={() => void salvar()} disabled={salvando || texto === comoTexto(atual)}>
+        <Input type="number" min={1} value={texto} onChange={(evento) => setTexto(evento.target.value)} className="w-32" />
+        <Button onClick={() => void salvar()} disabled={salvando || texto === String(atual)}>
           {salvando ? <Loader2 className="size-4 animate-spin" /> : null}
           Salvar
         </Button>
       </div>
       <p className="mt-2 text-[12px] text-[#9EA2A3]">
         {alteracao ? `Alterada em ${dataHora(alteracao.atualizadoEm)} por ${alteracao.atualizadoPor}.` : "Valor padrão."} Padrão:{" "}
-        {comoTexto(dados.padrao[definicao.chave]).replaceAll("\n", ", ")}
+        {dados.padrao[definicao.chave]}
       </p>
       {erro ? <p className="mt-2 text-xs text-critico">{erro}</p> : null}
     </section>

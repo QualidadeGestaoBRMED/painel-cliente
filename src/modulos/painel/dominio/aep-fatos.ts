@@ -14,7 +14,6 @@ export const CAMPO = {
   servicoRdt: "servi_o_solicitado_rdt",
   objetivoDaAnalise: "objetivo_da_an_lise",
   // No card pai.
-  emailDoSolicitante: "email_do_solicitante",
   servicoMapeamento: "servi_o_solicitado_mapeamento_psicossocial_nr1",
   laudo: {
     AEP: "laudo_copsoq_aep",

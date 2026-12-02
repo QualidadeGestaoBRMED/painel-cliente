@@ -82,7 +82,7 @@ async function lerPais(pais: string[], campos: string[]): Promise<SnapshotDoGrup
   const rows = linhas.rows.map((linha) => linha.row_json);
   const cardIds = [...new Set([...pais, ...rows.map((row) => row.id)])];
   const [pesquisas, cards] = await Promise.all([
-    // Só pesquisas ligadas a um card do pipe SST (filho ou pai). Pesquisa sem pai no Pipefy é teste.
+    // Só pesquisas ligadas a um card do pipe SST (filho ou pai). Pesquisa sem pai no Pipefy fica de fora.
     banco.query<{ item_json: PesquisaSnapshotItem }>(
       `select p.item_json from dashboard_pesquisa_snapshot_items p
         where p.item_json->'parentIds' ?| $1::text[]

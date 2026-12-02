@@ -6,8 +6,9 @@ describe("regras do sistema", () => {
   it("valida e normaliza o que pode ser gravado", () => {
     expect(validarRegra("janelaDoSinoDias", "15")).toEqual({ chave: "janelaDoSinoDias", valor: 15 });
     expect(validarRegra("janelaDoSinoDias", 0)).toBeNull();
-    expect(validarRegra("emailsDeTeste", [" A@B.com ", "a@b.com"])).toEqual({ chave: "emailsDeTeste", valor: ["a@b.com"] });
-    expect(validarRegra("emailsDeTeste", ["não é e-mail"])).toBeNull();
+    expect(validarRegra("janelaDoSinoDias", "1.5")).toBeNull();
+    // Regra que saiu do sistema (ainda gravada no banco) é ignorada.
+    expect(validarRegra("emailsDeTeste", ["a@b.com"])).toBeNull();
     expect(validarRegra("inexistente", 1)).toBeNull();
   });
 

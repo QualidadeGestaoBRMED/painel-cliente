@@ -172,9 +172,6 @@ export type UnidadeAnalisada = {
   // Empresa do BR NET do card pai (null: campo "[New] Informar a empresa (BR NET)" vazio).
   empresa: EmpresaBrNet | null;
   filhos: DashboardRow[];
-  // Card pai aberto por um solicitante de teste (regra do sistema): fica fora do painel.
-  teste: boolean;
-  solicitante: string | null;
   servicos: ServicoAnalisado[];
   // A unidade como o cliente vê; null quando não há serviço (só filho de RDT).
   unidade: ClienteUnidade | null;
@@ -191,8 +188,6 @@ export type EntradaDoGrupo = {
   avaliacoes?: Map<string, AvaliacaoCopsoq>;
   // Empresa do BR NET de cada card pai.
   empresas?: Map<string, EmpresaBrNet | null>;
-  // Solicitantes de teste (regras do sistema).
-  emailsDeTeste?: string[];
   grupo: string;
   atualizadoEm: string | null;
   agora?: number;
@@ -207,7 +202,6 @@ export const CAMPOS_LIDOS = [
   CAMPO.servicoRdt,
   CAMPO.servicoMapeamento,
   CAMPO.objetivoDaAnalise,
-  CAMPO.emailDoSolicitante,
   ...Object.values(CAMPO.laudo),
 ];
 
@@ -217,17 +211,15 @@ export function analisarGrupo({
   cards = {},
   avaliacoes = new Map(),
   empresas = new Map(),
-  emailsDeTeste = [],
   grupo,
   atualizadoEm,
   agora = Date.now(),
 }: EntradaDoGrupo): AnaliseDoGrupo {
   // As linhas já chegam só dos cards pai do grupo (pelo group_id do BR NET).
   const grupoRows = rows;
-  // Pesquisa só entra ligada a um card do pipe SST do grupo (filho ou pai). Sem pai no Pipefy é teste.
+  // Pesquisa só entra ligada a um card do pipe SST do grupo (filho ou pai). Sem pai no Pipefy, não é do grupo.
   const grupoCardIds = new Set(grupoRows.flatMap((row) => [row.id, row.rootCardId].filter(Boolean)));
   const grupoItems = pesquisaItems.filter((item) => item.parentIds.some((id) => grupoCardIds.has(id)));
-  const testes = new Set(emailsDeTeste.map((email) => email.toLowerCase()));
 
   const porPai = new Map<string, DashboardRow[]>();
   for (const row of grupoRows) {
@@ -240,7 +232,6 @@ export function analisarGrupo({
     if (!filhos.some(isNr1JourneyTag)) continue;
     const cardPai = cards[pai] ?? null;
     const solicitadaEm = cardPai?.criadoEm ?? null;
-    const solicitante = cardPai?.campos[CAMPO.emailDoSolicitante]?.valor.trim().toLowerCase() || null;
 
     const servicos = ORDEM_DOS_SERVICOS.flatMap((tipo): ServicoAnalisado[] => {
       const doTipo = filhos.filter((row) => tipoDoFilho(row, cards[row.id]) === tipo);
@@ -272,8 +263,6 @@ export function analisarGrupo({
       cardPai,
       empresa,
       filhos,
-      teste: Boolean(solicitante && testes.has(solicitante)),
-      solicitante,
       servicos,
       unidade: servicos.length > 0 ? unidadeDoCliente(pai, grupo, empresa, filhos, solicitadaEm, servicos) : null,
     });
@@ -311,11 +300,10 @@ function unidadeDoCliente(
   };
 }
 
-// O painel que o cliente vê: as unidades com serviço, sem as de teste, em ordem de situação e nome.
+// O painel que o cliente vê: as unidades com serviço, em ordem de situação e nome.
 export function painelDaAnalise(analise: AnaliseDoGrupo): ClientePainel {
   const collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
   const unidades = analise.unidades
-    .filter((item) => !item.teste)
     .flatMap((item) => (item.unidade ? [item.unidade] : []))
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || collator.compare(a.nome, b.nome));
   return { grupo: analise.grupo, atualizadoEm: analise.atualizadoEm, unidades };

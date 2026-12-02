@@ -33,20 +33,18 @@ export async function gruposDoBrNet(): Promise<Array<{ grupoId: string; grupoNom
 }
 
 // Análise de um grupo do BR NET: as demandas cujo card pai é de uma empresa do grupo, com o snapshot do
-// Pipefy, as avaliações do COPSOQ e as regras do sistema. É a base do painel e da auditoria.
+// Pipefy e as avaliações do COPSOQ. É a base do painel e da auditoria.
 export async function analiseDoGrupo(grupoId: string): Promise<AnaliseDoGrupo> {
   const doGrupo = (await paisNr1()).filter((item) => item.empresa?.grupoId === grupoId);
   const grupoNome = doGrupo.find((item) => item.empresa?.grupoNome)?.empresa?.grupoNome ?? grupoId;
-  const [snapshot, avaliacoes, vigentes] = await Promise.all([
+  const [snapshot, avaliacoes] = await Promise.all([
     pipefy.dosPais(doGrupo.map((item) => item.pai), CAMPOS_LIDOS),
     copsoq.avaliacoes(grupoId),
-    regras(),
   ]);
   return analisarGrupo({
     ...snapshot,
     empresas: new Map(doGrupo.map((item) => [item.pai, item.empresa])),
     avaliacoes,
-    emailsDeTeste: vigentes.emailsDeTeste,
     grupo: grupoNome,
   });
 }
