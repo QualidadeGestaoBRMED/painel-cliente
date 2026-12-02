@@ -22,7 +22,6 @@ import {
   type Frase,
   type Severidade,
 } from "@/src/modulos/painel/dominio/narrativa";
-import { normalizeText } from "@/src/compartilhado/normalize";
 import { cn } from "@/src/compartilhado/utils";
 import type { ClientePesquisa, ClienteQuorumGhe } from "@/src/modulos/painel/tipos";
 
@@ -75,12 +74,6 @@ function Secao({
       {children}
     </section>
   );
-}
-
-// Em várias campanhas o setor tem o mesmo nome do GHE ("GHE 3" / "GHE 3"): aí ele não diz nada.
-function setoresDoGhe(ghe: ClienteQuorumGhe) {
-  const nome = normalizeText(ghe.nome);
-  return ghe.setores.filter((setor) => normalizeText(setor) !== nome);
 }
 
 const Fio = () => <div className="my-12 h-px bg-border" />;
@@ -136,10 +129,8 @@ function AdesaoPorGhe({ ghes, coletaAberta }: { ghes: ClienteQuorumGhe[]; coleta
                 <p className="truncate font-display text-[0.84375rem] text-foreground" title={ghe.nome}>
                   {ghe.nome}
                 </p>
-                <p className="truncate text-[0.71875rem] text-muted-foreground" title={setoresDoGhe(ghe).join(", ")}>
-                  {setoresDoGhe(ghe).length > 0
-                    ? setoresDoGhe(ghe).join(" · ")
-                    : `${ghe.colaboradores} ${ghe.colaboradores === 1 ? "colaborador" : "colaboradores"}`}
+                <p className="truncate text-[0.71875rem] text-muted-foreground">
+                  {ghe.colaboradores} {ghe.colaboradores === 1 ? "colaborador" : "colaboradores"}
                 </p>
               </div>
               <BarraRelatorio percentual={percentual} cor={faixa.barra} atraso={150 + index * 90} />
@@ -170,7 +161,6 @@ function OndeReforcar({ pesquisa }: { pesquisa: ClientePesquisa }) {
         <span>Mensagem-chave</span>
       </div>
       {grupos.map((grupo) => {
-        const setores = Array.from(new Set(grupo.ghes.flatMap(setoresDoGhe)));
         return (
           <div
             key={grupo.severidade}
@@ -184,9 +174,6 @@ function OndeReforcar({ pesquisa }: { pesquisa: ClientePesquisa }) {
               <b className="mt-1.5 block font-display text-[0.9375rem] font-medium leading-snug">
                 {grupo.ghes.map((ghe) => ghe.nome).join(", ")}
               </b>
-              {setores.length > 0 ? (
-                <span className="block text-[0.71875rem] text-muted-foreground">{setores.join(" · ")}</span>
-              ) : null}
               <span className="mt-1 block text-[0.71875rem] text-muted-foreground">
                 Faltam {grupo.faltam} {grupo.faltam === 1 ? "resposta" : "respostas"}
               </span>

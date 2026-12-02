@@ -16,7 +16,6 @@ export type ClienteEtapa = {
 
 export type ClienteQuorumGhe = {
   nome: string;
-  setores: string[];
   respostas: number;
   meta: number;
   colaboradores: number;

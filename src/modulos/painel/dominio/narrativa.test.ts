@@ -11,7 +11,7 @@ import {
 import type { ClientePesquisa, ClienteQuorumGhe } from "@/src/modulos/painel/tipos";
 
 function ghe(nome: string, respostas: number, meta: number): ClienteQuorumGhe {
-  return { nome, setores: [], respostas, meta, colaboradores: meta * 2, atingido: respostas >= meta };
+  return { nome, respostas, meta, colaboradores: meta * 2, atingido: respostas >= meta };
 }
 
 function pesquisa(overrides: Partial<ClientePesquisa> = {}): ClientePesquisa {

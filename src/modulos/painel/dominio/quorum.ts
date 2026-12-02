@@ -3,26 +3,21 @@ import type { QuorumData } from "@/src/fontes/copsoq/tipos";
 
 const collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
 
-// Quórum por GHE e setor, do COPSOQ ao vivo (`status-quorum?agrupamento=por_ghe_setor`). O quórum só fecha com todo setor no próprio mínimo: cada setor
-// conta respostas até o mínimo dele, e resposta a mais num setor não cobre outro.
+// Quórum da AEP, por GHE, do COPSOQ ao vivo (`status-quorum?agrupamento=por_ghe`). O quórum fecha quando
+// cada GHE chega ao próprio mínimo: cada GHE conta respostas até o mínimo dele, e resposta a mais num
+// GHE não cobre outro. Se o GHE atingiu, vem do próprio COPSOQ.
 // Sem GHE nem meta (convites ainda não carregados) não há o que mostrar: `null`, "aguardando respostas".
 export function quorumDoCopsoq(data: QuorumData): ClienteQuorum | null {
-  let consideradas = 0;
-  const ghes = Object.entries(data.respostas_por_ghe ?? {}).map(([nome, ghe]) => {
-    const setores = ghe.setores ?? [];
-    const meta = setores.reduce((acc, setor) => acc + (setor.minimo_requerido || 0), 0);
-    consideradas += setores.reduce((acc, setor) => acc + Math.min(setor.respostas || 0, setor.minimo_requerido || 0), 0);
-    return {
-      nome,
-      setores: [...new Set(setores.map((setor) => setor.setor?.trim()).filter(Boolean))],
-      respostas: setores.reduce((acc, setor) => acc + (setor.respostas || 0), 0),
-      meta,
-      colaboradores: setores.reduce((acc, setor) => acc + (setor.total_colaboradores || 0), 0),
-      atingido: setores.length > 0 && setores.every((setor) => setor.quorum_atingido),
-    };
-  });
+  const ghes = Object.entries(data.respostas_por_ghe ?? {}).map(([nome, ghe]) => ({
+    nome,
+    respostas: ghe.respostas || 0,
+    meta: ghe.minimo_requerido || 0,
+    colaboradores: ghe.total_colaboradores || 0,
+    atingido: Boolean(ghe.quorum_atingido),
+  }));
   const necessarias = ghes.reduce((acc, ghe) => acc + ghe.meta, 0);
   if (necessarias === 0) return null;
+  const consideradas = ghes.reduce((acc, ghe) => acc + Math.min(ghe.respostas, ghe.meta), 0);
   return {
     atingido: Boolean(data.quorum_atingido),
     percentual: Math.min(100, Math.round((consideradas / necessarias) * 100)),

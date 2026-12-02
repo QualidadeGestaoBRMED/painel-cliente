@@ -62,7 +62,7 @@ Não há etapa de apresentação: depois da elaboração vem a AEP entregue.
 
 | Código | Lacuna | Efeito no painel |
 |---|---|---|
-| Q1 | O quórum vem sempre do COPSOQ ao vivo (`status-quorum`), nunca da cópia `quorum_data` do card no Pipefy. Pesquisa sem participantes ou sem meta por setor no COPSOQ volta sem quórum; se o COPSOQ falhar, também. | Sem anel de quórum; na matriz, "Respondendo". |
+| Q1 | O quórum vem sempre do COPSOQ ao vivo (`status-quorum?agrupamento=por_ghe`, política híbrida), nunca da cópia `quorum_data` do card no Pipefy. Na AEP o quórum é por GHE: fecha quando cada GHE chega ao próprio mínimo (a visão por setor é a fórmula antiga). Pesquisa sem participantes ou sem mínimo por GHE no COPSOQ volta sem quórum; se o COPSOQ falhar, também. | Sem anel de quórum; na matriz, "Respondendo". |
 | Q2 | 192 coletas abertas há mais de 90 dias, incluindo pesquisas que nunca fecharam no Pipefy. | Contam como pendência do cliente ("Engajar participantes"), e a "mais antiga" passa de 200 dias. |
 | Q3 | 46 unidades com AEP sem pesquisa ligada no Pipefy. | Sem a coluna de questionário e sem a aba de participantes. |
 | Q4 | 20 unidades com serviço "OUTROS" (em definição) e 1 sem serviço. | Aparecem como "Escopo em definição". |

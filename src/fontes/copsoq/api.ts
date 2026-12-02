@@ -45,9 +45,10 @@ async function get<T>(path: string, params: Record<string, string> = {}): Promis
   return (await response.json()) as T;
 }
 
-// Quórum por GHE e setor (`agrupamento=por_ghe_setor`).
+// Quórum da AEP: por GHE, com a política de amostragem híbrida (a visão oficial, a mesma do
+// painel-copsoq). A visão por setor (`por_ghe_setor`) é a fórmula antiga e não se aplica mais.
 function statusQuorum(avaliacaoId: string) {
-  return get<QuorumData>(`/cards/${avaliacaoId}/status-quorum`, { agrupamento: "por_ghe_setor" });
+  return get<QuorumData>(`/cards/${avaliacaoId}/status-quorum`, { agrupamento: "por_ghe", politica_amostragem: "hibrida" });
 }
 
 const QUORUM_VALE_MS = 60_000;

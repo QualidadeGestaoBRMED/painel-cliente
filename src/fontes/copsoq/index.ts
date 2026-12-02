@@ -9,7 +9,7 @@ export { CopsoqApiError } from "@/src/fontes/copsoq/api";
 export interface FonteCopsoq {
   // Avaliações do grupo por id (status, criação, quórum atingido), com cache curto.
   avaliacoes(grupoId: string): Promise<Map<string, AvaliacaoCopsoq>>;
-  // Quórum ao vivo por GHE e setor de cada avaliação, com cache curto; as que falharem ficam de fora.
+  // Quórum ao vivo por GHE de cada avaliação, com cache curto; as que falharem ficam de fora.
   quoruns(avaliacaoIds: string[]): Promise<Map<string, QuorumData>>;
   participantes(avaliacaoId: string): Promise<ParticipanteListItem[]>;
 }

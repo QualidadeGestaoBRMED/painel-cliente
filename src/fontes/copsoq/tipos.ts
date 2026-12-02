@@ -103,9 +103,9 @@ export type AvaliacaoCopsoq = {
   quorumEm: string | null;
 };
 
-// Quórum por GHE e setor (`GET /api/v2/cards/{id}/status-quorum?agrupamento=por_ghe_setor`).
-export type QuorumSetor = {
-  setor: string;
+// Quórum por GHE (`GET /api/v2/cards/{id}/status-quorum?agrupamento=por_ghe&politica_amostragem=hibrida`):
+// cada GHE com os setores somados, o mínimo do GHE e se ele chegou lá.
+export type QuorumGhe = {
   total_colaboradores: number;
   respostas: number;
   minimo_requerido: number;
@@ -113,9 +113,9 @@ export type QuorumSetor = {
 };
 
 export type QuorumData = {
-  card_id: number;
+  avaliacao_id: number;
   quorum_atingido: boolean;
   total_vidas: number;
   total_respostas: number;
-  respostas_por_ghe: Record<string, { setores: QuorumSetor[] }>;
+  respostas_por_ghe: Record<string, QuorumGhe>;
 };
