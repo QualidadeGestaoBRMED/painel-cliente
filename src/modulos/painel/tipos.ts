@@ -107,8 +107,11 @@ export type ClienteJornada = {
 };
 
 export type ClienteUnidade = {
+  // Card pai da demanda.
   id: string;
   nome: string;
+  // Empresa no BR NET (do registro "DB - BR NET" do card pai); null quando o card não tem o campo.
+  empresaId: string | null;
   status: ClienteUnidadeStatus;
   servicoContratado: string;
   inicio: string | null;

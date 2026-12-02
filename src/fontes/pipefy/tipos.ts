@@ -171,3 +171,13 @@ export type CardDoPipefy = {
   fases: FaseDoCard[];
   campos: Record<string, CampoDoCard>;
 };
+
+// Empresa do BR NET de um card, do registro da tabela "DB - BR NET" ligado a ele.
+export type EmpresaBrNet = {
+  recordId: string;
+  grupoId: string | null;
+  grupoNome: string | null;
+  empresaId: string | null;
+  empresaNome: string | null;
+  cnpj: string | null;
+};

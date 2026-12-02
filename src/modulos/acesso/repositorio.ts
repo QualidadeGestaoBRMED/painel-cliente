@@ -3,8 +3,8 @@ import "server-only";
 import { db } from "@/src/infra/db";
 
 // Tabelas do banco do painel ligadas a acesso (migrations/0001 e 0002):
-//   painel_cliente_grupos    grupo do BR NET (`grupo_id`) → nome do grupo no snapshot do Pipefy;
-//   painel_cliente_acessos   e-mail de cliente → grupo, com os nomes das unidades que ele vê (vazio = todas);
+//   painel_cliente_grupos    grupos do BR NET (`grupo_id`) liberados no painel, com o nome do grupo;
+//   painel_cliente_acessos   e-mail de cliente → grupo, com as empresas (empresa_id do BR NET) que ele vê (vazio = todas);
 //   painel_cliente_usuarios  e-mails internos com perfil super_admin ou customer.
 
 export type GrupoCadastrado = { grupoId: string; grupoNome: string; atualizadoPor: string; atualizadoEm: string };
@@ -12,7 +12,7 @@ export type GrupoCadastrado = { grupoId: string; grupoNome: string; atualizadoPo
 export type Acesso = {
   email: string;
   grupoId: string;
-  unidades: string[];
+  empresas: string[];
   criadoPor: string;
   criadoEm: string;
 };
@@ -48,11 +48,11 @@ export async function removerGrupo(grupoId: string) {
   await query("delete from painel_cliente_grupos where grupo_id = $1", [grupoId]);
 }
 
-type AcessoLinha = { email: string; grupo_id: string; unidades: string[]; criado_por: string; criado_em: Date };
+type AcessoLinha = { email: string; grupo_id: string; empresas: string[]; criado_por: string; criado_em: Date };
 const acessoDaLinha = (linha: AcessoLinha): Acesso => ({
   email: linha.email,
   grupoId: linha.grupo_id,
-  unidades: linha.unidades,
+  empresas: linha.empresas,
   criadoPor: linha.criado_por,
   criadoEm: linha.criado_em.toISOString(),
 });
@@ -65,11 +65,11 @@ export async function acessosDoEmail(email: string): Promise<Acesso[]> {
   return (await query<AcessoLinha>("select * from painel_cliente_acessos where email = $1", [email])).map(acessoDaLinha);
 }
 
-export async function salvarAcesso(email: string, grupoId: string, unidades: string[], por: string) {
+export async function salvarAcesso(email: string, grupoId: string, empresas: string[], por: string) {
   await query(
-    `insert into painel_cliente_acessos (email, grupo_id, unidades, criado_por) values ($1, $2, $3, $4)
-     on conflict (email, grupo_id) do update set unidades = excluded.unidades, criado_por = excluded.criado_por, criado_em = now()`,
-    [email, grupoId, unidades, por],
+    `insert into painel_cliente_acessos (email, grupo_id, empresas, criado_por) values ($1, $2, $3, $4)
+     on conflict (email, grupo_id) do update set empresas = excluded.empresas, criado_por = excluded.criado_por, criado_em = now()`,
+    [email, grupoId, empresas, por],
   );
 }
 

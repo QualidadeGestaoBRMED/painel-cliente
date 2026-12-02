@@ -23,6 +23,7 @@ function unidade(id: string, pesquisaDaUnidade: ClientePesquisa, quorumEm: strin
   return {
     id,
     nome: `Unidade ${id}`,
+    empresaId: `empresa-${id}`,
     status: "em_andamento",
     servicoContratado: "AEP",
     inicio: null,
@@ -48,9 +49,9 @@ function unidade(id: string, pesquisaDaUnidade: ClientePesquisa, quorumEm: strin
 const painel = (unidades: ClienteUnidade[]): ClientePainel => ({ grupo: "ACME", atualizadoEm: null, unidades });
 
 describe("recortarUnidades", () => {
-  it("deixa só as unidades do acesso (pelo nome), e todas quando o acesso não lista nenhuma", () => {
+  it("deixa só as unidades das empresas do acesso, e todas quando o acesso não lista nenhuma", () => {
     const todas = painel([unidade("1", pesquisa("10", false)), unidade("2", pesquisa("20", false))]);
-    expect(recortarUnidades(todas, ["unidade 2"]).unidades.map((item) => item.id)).toEqual(["2"]);
+    expect(recortarUnidades(todas, ["empresa-2"]).unidades.map((item) => item.id)).toEqual(["2"]);
     expect(recortarUnidades(todas, []).unidades).toHaveLength(2);
   });
 });

@@ -93,4 +93,19 @@ describe("buildClientePainel", () => {
     const questionario = painel.unidades[0].jornada.etapas.find((etapa) => etapa.id === "questionario");
     expect(questionario).toMatchObject({ status: "pendente", inicio: null });
   });
+
+  it("nome e empresa_id da unidade vêm do registro do BR NET do card pai", () => {
+    const painel = buildClientePainel({
+      rows: [filhoAep],
+      pesquisaItems: [],
+      cards: { "pai-1": pai },
+      empresas: new Map([
+        ["pai-1", { recordId: "r1", grupoId: "3272", grupoNome: "ACME", empresaId: "36213", empresaNome: "OFFSHORE BR (ACME)", cnpj: null }],
+      ]),
+      grupo: "ACME",
+      atualizadoEm: null,
+      agora,
+    });
+    expect(painel.unidades[0]).toMatchObject({ nome: "OFFSHORE BR", empresaId: "36213" });
+  });
 });

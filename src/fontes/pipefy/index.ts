@@ -1,31 +1,28 @@
 import "server-only";
 
-import {
-  gruposDasPesquisas,
-  gruposDoSnapshot,
-  snapshotAtualizadoEm,
-  snapshotDoGrupo,
-  type SnapshotDoGrupo,
-} from "@/src/fontes/pipefy/snapshot";
+import { empresasDosCards } from "@/src/fontes/pipefy/empresas";
+import { paisDoSnapshot, snapshotAtualizadoEm, snapshotDosPais, type SnapshotDoGrupo } from "@/src/fontes/pipefy/snapshot";
+import type { EmpresaBrNet } from "@/src/fontes/pipefy/tipos";
 
 export type { SnapshotDoGrupo } from "@/src/fontes/pipefy/snapshot";
 
-// O que o painel precisa do Pipefy. Hoje quem responde é o snapshot do painel-copsoq no Neon
-// (snapshot.ts); outra fonte (a Jornada, por exemplo) entra implementando esta interface.
+// O que o painel precisa do Pipefy. As fases, os campos e as pesquisas vêm do snapshot que o
+// painel-copsoq grava (snapshot.ts); a empresa do BR NET de cada card vem da API do Pipefy, com cache no
+// banco (empresas.ts). Outra fonte (a Jornada, por exemplo) entra implementando esta interface.
 export interface FontePipefy {
-  // Quando a fonte foi atualizada pela última vez.
+  // Quando o snapshot foi atualizado pela última vez.
   atualizadoEm(): Promise<string | null>;
-  // Linhas (cards filhos), pesquisas ligadas e os cards pai e filho do grupo, com os campos pedidos.
-  grupo(nome: string, campos: string[]): Promise<SnapshotDoGrupo>;
-  // Grupos com a etiqueta de cada linha.
-  grupos(): Promise<Array<{ grupo: string; etiqueta: string | null }>>;
-  // Grupo de cada pesquisa, pelos ids das avaliações.
-  gruposDasPesquisas(ids: string[]): Promise<string[]>;
+  // Cards pai do snapshot, com a etiqueta de cada linha deles.
+  pais(): Promise<Array<{ pai: string; etiqueta: string | null }>>;
+  // Empresa do BR NET de cada card (null: campo "[New] Informar a empresa (BR NET)" vazio).
+  empresas(cardIds: string[]): Promise<Map<string, EmpresaBrNet | null>>;
+  // Linhas (cards filhos), pesquisas ligadas e os cards pai e filho, com os campos pedidos.
+  dosPais(pais: string[], campos: string[]): Promise<SnapshotDoGrupo>;
 }
 
 export const pipefy: FontePipefy = {
   atualizadoEm: snapshotAtualizadoEm,
-  grupo: snapshotDoGrupo,
-  grupos: gruposDoSnapshot,
-  gruposDasPesquisas,
+  pais: paisDoSnapshot,
+  empresas: (cardIds) => empresasDosCards(cardIds),
+  dosPais: snapshotDosPais,
 };

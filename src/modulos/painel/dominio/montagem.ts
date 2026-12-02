@@ -1,6 +1,6 @@
 import { CAMPO, campoPreenchido, dataDoPipefy, fatosDaAep, pesquisaConta, type AepFatos, type TipoComLaudo } from "@/src/modulos/painel/dominio/aep-fatos";
 import type { AvaliacaoCopsoq } from "@/src/fontes/copsoq/tipos";
-import type { CardDoPipefy } from "@/src/fontes/pipefy/tipos";
+import type { CardDoPipefy, EmpresaBrNet } from "@/src/fontes/pipefy/tipos";
 import { jornadaDaUnidade } from "@/src/modulos/painel/dominio/jornada";
 import { quorumDoCopsoq } from "@/src/modulos/painel/dominio/quorum";
 import { isNr1JourneyTag, normalizeCompanyDisplayName } from "@/src/modulos/painel/dominio/nr1";
@@ -169,6 +169,8 @@ export type ServicoAnalisado = {
 export type UnidadeAnalisada = {
   pai: string;
   cardPai: CardDoPipefy | null;
+  // Empresa do BR NET do card pai (null: campo "[New] Informar a empresa (BR NET)" vazio).
+  empresa: EmpresaBrNet | null;
   filhos: DashboardRow[];
   // Card pai aberto por um solicitante de teste (regra do sistema): fica fora do painel.
   teste: boolean;
@@ -187,6 +189,8 @@ export type EntradaDoGrupo = {
   cards?: Record<string, CardDoPipefy>;
   // Avaliações do grupo na API do COPSOQ, por id.
   avaliacoes?: Map<string, AvaliacaoCopsoq>;
+  // Empresa do BR NET de cada card pai.
+  empresas?: Map<string, EmpresaBrNet | null>;
   // Solicitantes de teste (regras do sistema).
   emailsDeTeste?: string[];
   grupo: string;
@@ -212,13 +216,14 @@ export function analisarGrupo({
   pesquisaItems,
   cards = {},
   avaliacoes = new Map(),
+  empresas = new Map(),
   emailsDeTeste = [],
   grupo,
   atualizadoEm,
   agora = Date.now(),
 }: EntradaDoGrupo): AnaliseDoGrupo {
-  const grupoKey = normalizeText(grupo);
-  const grupoRows = rows.filter((row) => normalizeText(row.grupoEmpresa) === grupoKey);
+  // As linhas já chegam só dos cards pai do grupo (pelo group_id do BR NET).
+  const grupoRows = rows;
   // Pesquisa só entra ligada a um card do pipe SST do grupo (filho ou pai). Sem pai no Pipefy é teste.
   const grupoCardIds = new Set(grupoRows.flatMap((row) => [row.id, row.rootCardId].filter(Boolean)));
   const grupoItems = pesquisaItems.filter((item) => item.parentIds.some((id) => grupoCardIds.has(id)));
@@ -261,14 +266,16 @@ export function analisarGrupo({
       return [{ tipo, filho, card, cardNoSnapshot: Boolean(cards[filho.id]), ligadas, descartadas, pesquisa: item, avaliacao, fatos, jornada, servico }];
     });
 
+    const empresa = empresas.get(pai) ?? null;
     unidades.push({
       pai,
       cardPai,
+      empresa,
       filhos,
       teste: Boolean(solicitante && testes.has(solicitante)),
       solicitante,
       servicos,
-      unidade: servicos.length > 0 ? unidadeDoCliente(pai, grupo, filhos, solicitadaEm, servicos) : null,
+      unidade: servicos.length > 0 ? unidadeDoCliente(pai, grupo, empresa, filhos, solicitadaEm, servicos) : null,
     });
   }
   return { grupo, atualizadoEm, unidades };
@@ -277,6 +284,7 @@ export function analisarGrupo({
 function unidadeDoCliente(
   pai: string,
   grupo: string,
+  empresa: EmpresaBrNet | null,
   filhos: DashboardRow[],
   solicitadaEm: string | null,
   servicos: ServicoAnalisado[],
@@ -288,7 +296,9 @@ function unidadeDoCliente(
   const inicios = filhos.map((row) => dataDoPipefy(row.dataInicioFluxo)).filter((data): data is string => Boolean(data)).sort();
   return {
     id: pai,
-    nome: nomeUnidade(principal.filho.empresa, grupo),
+    // Nome e id da empresa no BR NET; sem o registro, o nome do card.
+    nome: nomeUnidade(empresa?.empresaNome ?? principal.filho.empresa, grupo),
+    empresaId: empresa?.empresaId ?? null,
     status: STATUS_DA_UNIDADE[jornada.situacao],
     servicoContratado: servicos.map((item) => item.servico.sigla).join(" + "),
     inicio: solicitadaEm ?? inicios[0] ?? null,
@@ -315,11 +325,10 @@ export function buildClientePainel(entrada: EntradaDoGrupo): ClientePainel {
   return painelDaAnalise(analisarGrupo(entrada));
 }
 
-// Recorte do painel pelo acesso do e-mail: só as unidades cadastradas, pelo nome. Vazio = o grupo
-// inteiro. Pelo nome e não pelo id: o id é o card raiz do Pipefy, e cada demanda nova da mesma
-// empresa nasce com outro card.
-export function recortarUnidades(painel: ClientePainel, unidades: string[]): ClientePainel {
-  if (unidades.length === 0) return painel;
-  const permitidas = new Set(unidades.map(normalizeText));
-  return { ...painel, unidades: painel.unidades.filter((unidade) => permitidas.has(normalizeText(unidade.nome))) };
+// Recorte do painel pelo acesso do e-mail: só as unidades das empresas cadastradas (empresa_id do BR NET),
+// todas as demandas de cada uma. Vazio = o grupo inteiro.
+export function recortarUnidades(painel: ClientePainel, empresas: string[]): ClientePainel {
+  if (empresas.length === 0) return painel;
+  const permitidas = new Set(empresas);
+  return { ...painel, unidades: painel.unidades.filter((unidade) => unidade.empresaId && permitidas.has(unidade.empresaId)) };
 }

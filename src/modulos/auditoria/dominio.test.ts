@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { makePesquisa, makeRow } from "@/src/fontes/pipefy/fixtures";
 import type { CardDoPipefy } from "@/src/fontes/pipefy/tipos";
-import { auditarGrupo, saudeDosDados } from "@/src/modulos/auditoria/dominio";
+import { auditarGrupo, demandasSemGrupo, saudeDosDados } from "@/src/modulos/auditoria/dominio";
 import { analisarGrupo, buildClientePainel } from "@/src/modulos/painel/dominio/montagem";
 import { REGRAS_PADRAO } from "@/src/modulos/regras/dominio";
 
@@ -71,5 +71,19 @@ describe("saudeDosDados", () => {
   it("snapshot mais velho que o alerta é erro; sem lastTimeIn e filled_at, pendências", () => {
     const achados = saudeDosDados({ atualizadoEm: "2026-12-02T04:26:00Z", analises: [grupo()] }, REGRAS_PADRAO, agora);
     expect(achados.map((achado) => achado.codigo)).toEqual(["snapshot_atrasado", "sem_last_time_in", "sem_filled_at"]);
+  });
+});
+
+describe("demandasSemGrupo", () => {
+  it("demanda sem empresa do BR NET é erro, com o card pai para corrigir; de solicitante de teste, é teste", () => {
+    const [erro, teste] = demandasSemGrupo(
+      [
+        { pai: "123", temEmpresa: false, solicitante: "cliente@acme.com" },
+        { pai: "456", temEmpresa: false, solicitante: "breno.rios@grupobrmed.com.br" },
+      ],
+      REGRAS_PADRAO,
+    );
+    expect(erro).toMatchObject({ gravidade: "erro", codigo: "pai_sem_grupo", card: "123" });
+    expect(teste).toMatchObject({ gravidade: "teste", codigo: "solicitante_de_teste", card: "456" });
   });
 });

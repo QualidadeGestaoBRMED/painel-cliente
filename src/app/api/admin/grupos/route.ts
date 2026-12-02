@@ -1,22 +1,21 @@
 import { NextResponse } from "next/server";
 
-import { removerGrupo, salvarGrupo } from "@/src/modulos/acesso/repositorio";
-import { grupoIdValido, gruposNr1DoSnapshot } from "@/src/modulos/admin/servidor";
 import { comPermissao } from "@/src/modulos/acesso/rotas";
+import { removerGrupo, salvarGrupo } from "@/src/modulos/acesso/repositorio";
+import { grupoIdValido } from "@/src/modulos/admin/servidor";
+import { gruposDoBrNet } from "@/src/modulos/painel/servidor";
 
-// Liga um grupo_id do BR NET a um grupo do snapshot (ou troca a ligação).
+// Libera um grupo do BR NET no painel. Só vale grupo com jornada NR-01 no Pipefy; o nome vem do BR NET.
 export const POST = comPermissao("gerir_grupos_e_acessos", async (req, { email }) => {
-  const corpo = (await req.json().catch(() => null)) as { grupoId?: unknown; grupoNome?: unknown } | null;
+  const corpo = (await req.json().catch(() => null)) as { grupoId?: unknown } | null;
   if (!grupoIdValido(corpo?.grupoId)) return NextResponse.json({ error: "Informe o grupo_id numérico do BR NET." }, { status: 400 });
-  const grupoNome = typeof corpo.grupoNome === "string" ? corpo.grupoNome.trim() : "";
-  if (!(await gruposNr1DoSnapshot()).includes(grupoNome)) {
-    return NextResponse.json({ error: "Escolha um grupo que exista no snapshot." }, { status: 422 });
-  }
-  await salvarGrupo(corpo.grupoId, grupoNome, email);
+  const grupo = (await gruposDoBrNet()).find((item) => item.grupoId === corpo.grupoId);
+  if (!grupo) return NextResponse.json({ error: "Nenhuma demanda NR-01 no Pipefy é deste grupo." }, { status: 422 });
+  await salvarGrupo(grupo.grupoId, grupo.grupoNome, email);
   return new Response(null, { status: 204 });
 });
 
-// Desliga o grupo e apaga os acessos dele.
+// Tira o grupo do painel e apaga os acessos dele.
 export const DELETE = comPermissao("gerir_grupos_e_acessos", async (req) => {
   const grupoId = new URL(req.url).searchParams.get("grupoId")?.trim();
   if (!grupoIdValido(grupoId)) return NextResponse.json({ error: "grupo_id inválido." }, { status: 400 });

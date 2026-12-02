@@ -214,6 +214,40 @@ export function auditarGrupo(analise: AnaliseDoGrupo, regras: Regras, agora = Da
   return achados;
 }
 
+// Demandas NR-01 cujo card pai não tem empresa do BR NET (campo vazio, ou registro sem group_id): não
+// caem em grupo nenhum, então não aparecem no painel de ninguém. Aberta por solicitante de teste, é teste.
+export function demandasSemGrupo(
+  pais: Array<{ pai: string; temEmpresa: boolean; solicitante: string | null }>,
+  regras: Pick<Regras, "emailsDeTeste">,
+): Achado[] {
+  const testes = new Set(regras.emailsDeTeste.map((email) => email.toLowerCase()));
+  return pais.map(({ pai, temEmpresa, solicitante }) => {
+    const base = { grupo: "Sem grupo", unidade: "—", card: pai };
+    if (solicitante && testes.has(solicitante)) {
+      return {
+        ...base,
+        id: `solicitante_de_teste:${pai}`,
+        gravidade: "teste" as const,
+        codigo: "solicitante_de_teste",
+        titulo: "Card aberto por solicitante de teste",
+        detalhe: `Solicitante ${solicitante}. Sem empresa do BR NET, a demanda não aparece em grupo nenhum.`,
+        onde: "Email do Solicitante (card pai)",
+      };
+    }
+    return {
+      ...base,
+      id: `pai_sem_grupo:${pai}`,
+      gravidade: "erro" as const,
+      codigo: "pai_sem_grupo",
+      titulo: "Demanda NR-01 sem grupo do BR NET",
+      detalhe: temEmpresa
+        ? 'O registro da empresa na tabela "DB - BR NET" não tem group_id. A demanda não aparece no painel de nenhum cliente.'
+        : 'O card pai não tem o campo "[New] Informar a empresa (BR NET)" preenchido. A demanda não aparece no painel de nenhum cliente.',
+      onde: "[New] Informar a empresa (BR NET) (card pai)",
+    };
+  });
+}
+
 // Saúde da fonte, que vale para todos os grupos: snapshot atrasado e dados que ele não traz.
 export function saudeDosDados(
   { atualizadoEm, analises }: { atualizadoEm: string | null; analises: AnaliseDoGrupo[] },
