@@ -8,9 +8,12 @@ Este MVP não depende do backend (Jornada) nem do operacional. Ele lê duas font
 | Fonte | O que vem dela | Onde no código |
 |---|---|---|
 | **Snapshot do Pipefy**, gravado pelo `painel-copsoq` no Neon a cada 30 min (só leitura) | Unidades, etapas, datas, quórum guardado, indicadores do topo | `src/data/snapshot.data.ts`, `src/core/services/cliente-painel.service.ts` |
-| **API do COPSOQ** | Quórum ao vivo por GHE, participantes (com contatos mascarados), último envio, data do quórum atingido | `src/lib/copsoq-api.ts` |
+| **API do COPSOQ** | Status de cada avaliação, data do envio e do quórum atingido, quórum ao vivo por GHE, participantes (com contatos mascarados), último envio | `src/lib/copsoq-api.ts` |
 
-O que o snapshot não traz está em [docs/lacunas-do-snapshot.md](docs/lacunas-do-snapshot.md).
+A unidade é o card pai; cada serviço (AEP, AET, Mapeamento) é um card filho, e a pesquisa COPSOQ é o neto.
+As regras de cada etapa (visita, questionário, elaboração, entrega) leem a fase, os campos e os anexos do
+card filho e o status da avaliação no COPSOQ: `src/core/services/aep-fatos.service.ts`. As regras e o que
+o snapshot não traz estão em [docs/lacunas-do-snapshot.md](docs/lacunas-do-snapshot.md).
 
 ## Telas
 
