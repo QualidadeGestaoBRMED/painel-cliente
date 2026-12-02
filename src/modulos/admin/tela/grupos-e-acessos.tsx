@@ -17,7 +17,8 @@ import { cn } from "@/src/compartilhado/utils";
 // Grupos e acessos no molde do Django admin: uma lista por modelo (busca, filtro e "Adicionar") e um
 // formulário por registro (Salvar, Excluir). O estado da tela fica na URL, então voltar funciona:
 //   ?aba=acessos|grupos   lista (com &q= e &filtro=<grupoId> nos acessos)
-//   ?acesso=novo          formulário de acesso novo; ?acesso=<email>|<grupoId> edita
+//   ?usuario=<email>      um usuário cliente e os grupos dele (lista agrupada por e-mail)
+//   ?acesso=novo          acesso novo (&email= fixa o e-mail: Adicionar grupo); ?acesso=<email>|<grupoId> edita
 //   ?grupo=novo           liberar grupo (com a lista de verificação); ?grupo=<grupoId> mostra o grupo
 
 type Grupo = { grupoId: string; grupoNome: string; atualizadoPor: string; atualizadoEm: string };
@@ -130,6 +131,20 @@ function useNavegar() {
 
 // ---------- Acessos ----------
 
+type Usuario = { email: string; acessos: Acesso[] };
+
+// Acessos agrupados por e-mail: um usuário com vários grupos é uma linha só.
+function usuariosDe(acessos: Acesso[]): Usuario[] {
+  const porEmail = new Map<string, Acesso[]>();
+  for (const acesso of acessos) porEmail.set(acesso.email, [...(porEmail.get(acesso.email) ?? []), acesso]);
+  return [...porEmail.entries()].map(([email, lista]) => ({ email, acessos: lista })).sort((a, b) => a.email.localeCompare(b.email));
+}
+
+function perfisDo(usuario: Usuario) {
+  const perfis = [...new Set(usuario.acessos.map((acesso) => acesso.perfil))];
+  return perfis.length === 1 ? ROTULO_DO_PERFIL[perfis[0]] : "Varia por grupo";
+}
+
 function ListaDeAcessos({ dados }: { dados: Dados }) {
   const params = useSearchParams();
   const navegar = useNavegar();
@@ -139,10 +154,12 @@ function ListaDeAcessos({ dados }: { dados: Dados }) {
   useEffect(() => setBusca(q), [q]);
 
   const nomeDoGrupo = new Map(dados.grupos.map((grupo) => [grupo.grupoId, grupo.grupoNome]));
+  const usuarios = usuariosDe(dados.acessos);
   const porGrupo = new Map<string, number>();
   for (const acesso of dados.acessos) porGrupo.set(acesso.grupoId, (porGrupo.get(acesso.grupoId) ?? 0) + 1);
-  const visiveis = dados.acessos.filter(
-    (acesso) => (!filtro || acesso.grupoId === filtro) && normalizeText(acesso.email).includes(normalizeText(q)),
+  const visiveis = usuarios.filter(
+    (usuario) =>
+      (!filtro || usuario.acessos.some((acesso) => acesso.grupoId === filtro)) && normalizeText(usuario.email).includes(normalizeText(q)),
   );
 
   return (
@@ -160,30 +177,32 @@ function ListaDeAcessos({ dados }: { dados: Dados }) {
             Pesquisar
           </Button>
           <span className="ml-auto text-[12px] text-[#767A7B]">
-            {visiveis.length} de {dados.acessos.length} acesso(s)
+            {visiveis.length} de {usuarios.length} usuário(s)
           </span>
         </form>
         <Tabela
-          vazio={dados.acessos.length === 0 ? "Nenhum acesso cadastrado." : "Nenhum acesso com esse filtro."}
-          cabecalho={["E-mail", "Perfil", "Grupo", "Unidades", "Cadastrado"]}
-          linhas={visiveis.map((acesso) => [
-            <Link key="e" className={LINK} href={`?acesso=${encodeURIComponent(chaveDoAcesso(acesso))}`}>
-              {acesso.email}
-            </Link>,
-            ROTULO_DO_PERFIL[acesso.perfil],
-            nomeDoGrupo.get(acesso.grupoId) ?? acesso.grupoId,
-            acesso.empresas.length === 0 ? "Todas" : `${acesso.empresas.length} empresa(s)`,
-            <span key="c" className="text-[#767A7B]">
-              {dia.format(new Date(acesso.criadoEm))} · {acesso.criadoPor}
-            </span>,
-          ])}
+          vazio={usuarios.length === 0 ? "Nenhum acesso cadastrado." : "Nenhum usuário com esse filtro."}
+          cabecalho={["E-mail", "Grupos", "Perfil", "Último cadastro"]}
+          linhas={visiveis.map((usuario) => {
+            const ultimo = [...usuario.acessos].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))[0];
+            return [
+              <Link key="e" className={LINK} href={`?usuario=${encodeURIComponent(usuario.email)}`}>
+                {usuario.email}
+              </Link>,
+              usuario.acessos.map((acesso) => nomeDoGrupo.get(acesso.grupoId) ?? acesso.grupoId).join(", "),
+              perfisDo(usuario),
+              <span key="c" className="text-[#767A7B]">
+                {dia.format(new Date(ultimo.criadoEm))} · {ultimo.criadoPor}
+              </span>,
+            ];
+          })}
         />
       </Caixa>
 
       <Caixa className="h-fit">
         <h3 className="border-b border-[#DFE0E2] px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-[#767A7B]">Filtro: por grupo</h3>
         <ul className="max-h-[28rem] overflow-y-auto py-1 text-[13px]">
-          {[{ grupoId: "", grupoNome: "Todos", total: dados.acessos.length }, ...dados.grupos.map((g) => ({ ...g, total: porGrupo.get(g.grupoId) ?? 0 }))].map(
+          {[{ grupoId: "", grupoNome: "Todos", total: usuarios.length }, ...dados.grupos.map((g) => ({ ...g, total: porGrupo.get(g.grupoId) ?? 0 }))].map(
             (item) => (
               <li key={item.grupoId || "todos"}>
                 <button
@@ -206,10 +225,82 @@ function ListaDeAcessos({ dados }: { dados: Dados }) {
   );
 }
 
-// Acesso novo ou edição. Na edição, e-mail e grupo são a chave do registro e ficam travados.
-function FormularioDeAcesso({ dados, atual, onSalvo }: { dados: Dados; atual: Acesso | null; onSalvo: () => void }) {
+// Um usuário cliente e os grupos que ele vê, cada um com o perfil e as unidades. Daqui se adiciona outro
+// grupo para o mesmo e-mail, se altera ou se tira um deles.
+function PaginaDoUsuario({ dados, usuario, onSalvo }: { dados: Dados; usuario: Usuario; onSalvo: () => void }) {
   const navegar = useNavegar();
-  const [email, setEmail] = useState(atual?.email ?? "");
+  const [erro, setErro] = useState<string | null>(null);
+  const nomeDoGrupo = new Map(dados.grupos.map((grupo) => [grupo.grupoId, grupo.grupoNome]));
+  const semEste = dados.grupos.filter((grupo) => !usuario.acessos.some((acesso) => acesso.grupoId === grupo.grupoId));
+
+  const remover = async (acesso: Acesso) => {
+    const grupo = nomeDoGrupo.get(acesso.grupoId) ?? acesso.grupoId;
+    if (!window.confirm(`Tirar o acesso de ${usuario.email} ao grupo ${grupo}?`)) return;
+    try {
+      await chamar(`/api/admin/acessos?email=${encodeURIComponent(acesso.email)}&grupoId=${encodeURIComponent(acesso.grupoId)}`, { method: "DELETE" });
+      onSalvo();
+      if (usuario.acessos.length === 1) navegar({ aba: "acessos" });
+    } catch (error) {
+      setErro((error as Error).message);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <Erro texto={erro} />
+      <Caixa>
+        <div className="flex flex-wrap items-center gap-3 border-b border-[#DFE0E2] px-4 py-3">
+          <h2 className="text-[15px] font-medium text-[#193B4F]">Grupos que vê</h2>
+          <span className="text-[12px] text-[#767A7B]">{usuario.acessos.length} grupo(s)</span>
+          {pode(dados, "adicionar_clientes") && semEste.length > 0 ? (
+            <Button asChild size="sm" variant="outline" className="ml-auto">
+              <Link href={`?acesso=novo&email=${encodeURIComponent(usuario.email)}`}>
+                <Plus className="size-4" />
+                Adicionar grupo
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+        <Tabela
+          vazio="Nenhum grupo."
+          cabecalho={["Grupo", "Perfil", "Unidades", "Cadastrado", ""]}
+          linhas={usuario.acessos.map((acesso) => [
+            <Link key="g" className={LINK} href={`?acesso=${encodeURIComponent(chaveDoAcesso(acesso))}`}>
+              {nomeDoGrupo.get(acesso.grupoId) ?? acesso.grupoId}
+            </Link>,
+            ROTULO_DO_PERFIL[acesso.perfil],
+            acesso.empresas.length === 0 ? "Todas" : `${acesso.empresas.length} empresa(s)`,
+            <span key="c" className="text-[#767A7B]">
+              {dia.format(new Date(acesso.criadoEm))} · {acesso.criadoPor}
+            </span>,
+            pode(dados, "remover_clientes") ? (
+              <button key="x" type="button" className="text-[12px] text-critico hover:underline" onClick={() => void remover(acesso)}>
+                Tirar
+              </button>
+            ) : null,
+          ])}
+        />
+      </Caixa>
+    </div>
+  );
+}
+
+// Acesso novo ou edição. Na edição, e-mail e grupo são a chave do registro e ficam travados. Com
+// `emailFixo` (Adicionar grupo na página de um usuário), o e-mail já vem e só os grupos que ele ainda não
+// tem aparecem. Ao salvar, volta para a página do usuário.
+function FormularioDeAcesso({
+  dados,
+  atual,
+  emailFixo,
+  onSalvo,
+}: {
+  dados: Dados;
+  atual: Acesso | null;
+  emailFixo?: string;
+  onSalvo: () => void;
+}) {
+  const navegar = useNavegar();
+  const [email, setEmail] = useState(atual?.email ?? emailFixo ?? "");
   const [grupoId, setGrupoId] = useState(atual?.grupoId ?? "");
   const [perfil, setPerfil] = useState<PerfilDoCliente>(atual?.perfil ?? "membro_cliente");
   const [unidades, setUnidades] = useState<Empresa[] | null>(null);
@@ -262,10 +353,10 @@ function FormularioDeAcesso({ dados, atual, onSalvo }: { dados: Dados; atual: Ac
         body: JSON.stringify({ email: email.trim(), grupoId, perfil, empresas: todas ? [] : [...validas] }),
       });
       onSalvo();
-      navegar(depois === "outro" ? { acesso: "novo" } : { aba: "acessos" });
+      navegar(depois === "outro" ? { acesso: "novo" } : { usuario: email.trim().toLowerCase() });
       if (depois === "outro") {
         setEmail("");
-        trocarGrupo(grupoId);
+        trocarGrupo("");
       }
     } catch (error) {
       setErro((error as Error).message);
@@ -279,7 +370,8 @@ function FormularioDeAcesso({ dados, atual, onSalvo }: { dados: Dados; atual: Ac
     try {
       await chamar(`/api/admin/acessos?email=${encodeURIComponent(atual.email)}&grupoId=${encodeURIComponent(atual.grupoId)}`, { method: "DELETE" });
       onSalvo();
-      navegar({ aba: "acessos" });
+      const restam = dados.acessos.filter((acesso) => acesso.email === atual.email && acesso.grupoId !== atual.grupoId).length;
+      navegar(restam > 0 ? { usuario: atual.email } : { aba: "acessos" });
     } catch (error) {
       setErro((error as Error).message);
     }
@@ -287,16 +379,28 @@ function FormularioDeAcesso({ dados, atual, onSalvo }: { dados: Dados; atual: Ac
 
   const pronto = Boolean(email && grupoId && unidades && (todas || validas.size > 0)) && !salvando && pode(dados, "adicionar_clientes");
   const grupoAtual = dados.grupos.find((grupo) => grupo.grupoId === grupoId);
+  const jaTem = atual || emailFixo ? 0 : dados.acessos.filter((acesso) => acesso.email === email.trim().toLowerCase()).length;
 
   return (
     <div className="space-y-3">
       <Erro texto={erro} />
       <Caixa>
-        <Campo rotulo="E-mail" ajuda={atual ? undefined : "O cliente entra com a conta Google deste e-mail."}>
-          {atual ? (
-            <p className="pt-2 text-sm">{atual.email}</p>
+        <Campo rotulo="E-mail" ajuda={atual || emailFixo ? undefined : "O cliente entra com a conta Google deste e-mail. Para dar mais um grupo a quem já tem acesso, abra o usuário na lista."}>
+          {atual || emailFixo ? (
+            <p className="pt-2 text-sm">{atual?.email ?? emailFixo}</p>
           ) : (
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="pessoa@cliente.com.br" className="h-9 max-w-md" />
+            <>
+              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="pessoa@cliente.com.br" className="h-9 max-w-md" />
+              {jaTem > 0 ? (
+                <p className="mt-1 text-[12px] text-[#A05E1E]">
+                  Este e-mail já tem acesso a {jaTem} grupo(s).{" "}
+                  <Link className={LINK} href={`?usuario=${encodeURIComponent(email.trim().toLowerCase())}`}>
+                    Abrir o usuário
+                  </Link>{" "}
+                  para adicionar um grupo.
+                </p>
+              ) : null}
+            </>
           )}
         </Campo>
         <Campo rotulo="Perfil" ajuda="Ponto focal: contato principal do cliente, que vai receber os recursos exclusivos. Membro: só vê o painel.">
@@ -316,11 +420,13 @@ function FormularioDeAcesso({ dados, atual, onSalvo }: { dados: Dados; atual: Ac
           ) : (
             <select className={SELECT} value={grupoId} onChange={(e) => trocarGrupo(e.target.value)}>
               <option value="">---------</option>
-              {dados.grupos.map((grupo) => (
-                <option key={grupo.grupoId} value={grupo.grupoId}>
-                  {grupo.grupoNome} · {grupo.grupoId}
-                </option>
-              ))}
+              {dados.grupos
+                .filter((grupo) => !emailFixo || !dados.acessos.some((acesso) => acesso.email === emailFixo && acesso.grupoId === grupo.grupoId))
+                .map((grupo) => (
+                  <option key={grupo.grupoId} value={grupo.grupoId}>
+                    {grupo.grupoNome} · {grupo.grupoId}
+                  </option>
+                ))}
             </select>
           )}
         </Campo>
@@ -367,7 +473,7 @@ function FormularioDeAcesso({ dados, atual, onSalvo }: { dados: Dados; atual: Ac
           )}
         </Campo>
         <Envio excluir={atual && pode(dados, "remover_clientes") ? () => void excluir() : undefined}>
-          {!atual ? (
+          {!atual && !emailFixo ? (
             <Button type="button" variant="outline" disabled={!pronto} onClick={() => void salvar("outro")}>
               Salvar e adicionar outro
             </Button>
@@ -682,6 +788,8 @@ export function GruposEAcessos() {
   useEffect(carregar, [carregar]);
 
   const acessoParam = params.get("acesso");
+  const usuarioParam = params.get("usuario");
+  const emailFixo = params.get("email") ?? undefined;
   const grupoParam = params.get("grupo");
   const aba = params.get("aba") === "grupos" ? "grupos" : "acessos";
   const vendoGrupo = grupoParam;
@@ -702,11 +810,32 @@ export function GruposEAcessos() {
         <Erro texto="Você não pode adicionar clientes." />
       ) : (
         <>
-          <Migalhas itens={[{ rotulo: "Acessos", href: "?aba=acessos" }, { rotulo: atual ? atual.email : "Adicionar acesso" }]} />
-          <TituloDaPagina titulo={atual ? "Alterar acesso" : "Adicionar acesso"} />
-          <FormularioDeAcesso key={acessoParam} dados={dados} atual={atual} onSalvo={carregar} />
+          <Migalhas
+            itens={
+              atual || emailFixo
+                ? [
+                    { rotulo: "Acessos", href: "?aba=acessos" },
+                    { rotulo: atual?.email ?? emailFixo ?? "", href: `?usuario=${encodeURIComponent(atual?.email ?? emailFixo ?? "")}` },
+                    { rotulo: atual ? (dados.grupos.find((grupo) => grupo.grupoId === atual.grupoId)?.grupoNome ?? atual.grupoId) : "Adicionar grupo" },
+                  ]
+                : [{ rotulo: "Acessos", href: "?aba=acessos" }, { rotulo: "Adicionar acesso" }]
+            }
+          />
+          <TituloDaPagina titulo={atual ? "Alterar acesso" : emailFixo ? "Adicionar grupo" : "Adicionar acesso"} />
+          <FormularioDeAcesso key={`${acessoParam}|${emailFixo ?? ""}`} dados={dados} atual={atual} emailFixo={emailFixo} onSalvo={carregar} />
         </>
       );
+  } else if (usuarioParam) {
+    const usuario = usuariosDe(dados.acessos).find((item) => item.email === usuarioParam);
+    conteudo = usuario ? (
+      <>
+        <Migalhas itens={[{ rotulo: "Acessos", href: "?aba=acessos" }, { rotulo: usuario.email }]} />
+        <TituloDaPagina titulo={usuario.email} descricao={`${perfisDo(usuario)} · o cliente entra com a conta Google deste e-mail.`} />
+        <PaginaDoUsuario dados={dados} usuario={usuario} onSalvo={carregar} />
+      </>
+    ) : (
+      <Erro texto="Este e-mail não tem mais acesso a nenhum grupo." />
+    );
   } else if (vendoGrupo) {
     const grupo = vendoGrupo === "novo" ? null : (dados.grupos.find((item) => item.grupoId === vendoGrupo) ?? null);
     conteudo =
