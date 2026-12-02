@@ -14,6 +14,9 @@ export type ClienteEtapa = {
   fim: string | null;
 };
 
+// Participação de um setor dentro do GHE: quantos responderam sobre o total do setor.
+export type ClienteSetor = { nome: string; respostas: number; colaboradores: number };
+
 export type ClienteQuorumGhe = {
   nome: string;
   respostas: number;

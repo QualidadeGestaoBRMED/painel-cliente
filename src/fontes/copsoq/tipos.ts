@@ -119,3 +119,9 @@ export type QuorumData = {
   total_respostas: number;
   respostas_por_ghe: Record<string, QuorumGhe>;
 };
+
+// Respostas por setor dentro de cada GHE (`status-quorum?agrupamento=por_ghe_setor`). Serve só para
+// mostrar a participação de cada setor: o quórum da AEP é por GHE (QuorumData).
+export type QuorumPorSetor = {
+  respostas_por_ghe: Record<string, { setores: Array<{ setor: string; total_colaboradores: number; respostas: number }> }>;
+};

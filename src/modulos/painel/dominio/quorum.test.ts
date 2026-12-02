@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { quorumDoCopsoq } from "@/src/modulos/painel/dominio/quorum";
+import { quorumDoCopsoq, setoresPorGhe } from "@/src/modulos/painel/dominio/quorum";
 
 const ghe = (respostas: number, minimo: number, total = 10) => ({
   respostas,
@@ -37,3 +37,19 @@ describe("quorumDoCopsoq (AEP, por GHE)", () => {
     expect(quorumDoCopsoq({ avaliacao_id: 1, quorum_atingido: false, total_vidas: 0, total_respostas: 0, respostas_por_ghe: {} })).toBeNull();
   });
 });
+
+describe("setoresPorGhe", () => {
+  it("lista cada setor do GHE com respostas sobre o total, e o setor com o nome do GHE vira \"Sem setor\"", () => {
+    const setor = (nome: string, respostas: number, total: number) => ({ setor: nome, respostas, total_colaboradores: total });
+    expect(
+      setoresPorGhe({ respostas_por_ghe: { "GHE 1": { setores: [setor("BALCÃO", 0, 1), setor("ADMINISTRAÇÃO", 8, 13)] }, "GHE 2": { setores: [setor("GHE 2", 3, 5)] } } }),
+    ).toEqual({
+      "GHE 1": [
+        { nome: "ADMINISTRAÇÃO", respostas: 8, colaboradores: 13 },
+        { nome: "BALCÃO", respostas: 0, colaboradores: 1 },
+      ],
+      "GHE 2": [{ nome: "Sem setor", respostas: 3, colaboradores: 5 }],
+    });
+  });
+});
+

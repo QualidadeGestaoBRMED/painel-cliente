@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { Check, UserRound } from "lucide-react";
+import { Check, ChevronDown, Loader2, UserRound } from "lucide-react";
 
 import { Dica, ParticipacaoRing } from "@/src/modulos/painel/tela/cliente-quorum";
 import { pesquisasDaUnidade } from "@/src/modulos/painel/tela/cliente-status";
@@ -10,7 +10,7 @@ import { ComQuemEstaModal, RastreioAep } from "@/src/modulos/painel/tela/cliente
 import { Button } from "@/src/compartilhado/ui/button";
 import { formatDiaMes } from "@/src/modulos/painel/dominio/jornada";
 import { cn } from "@/src/compartilhado/utils";
-import type { ClienteJornada, ClienteJornadaEtapa, ClienteQuorum, ClienteUnidade } from "@/src/modulos/painel/tipos";
+import type { ClienteJornada, ClienteJornadaEtapa, ClienteQuorum, ClienteSetor, ClienteUnidade } from "@/src/modulos/painel/tipos";
 
 const numero = new Intl.NumberFormat("pt-BR");
 
@@ -18,8 +18,69 @@ const numero = new Intl.NumberFormat("pt-BR");
 // geral em cima e cada grupo (GHE) abaixo, na ordem do número do GHE e na cor de quem ainda precisa agir.
 const ordemGhe = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
 
-function BlocoParticipacao({ quorum, onParticipantes }: { quorum: ClienteQuorum; onParticipantes: () => void }) {
+// Setores de cada GHE (respostas sobre o total do setor), lidos do COPSOQ na primeira vez que o cliente
+// expande um GHE. O quórum continua por GHE: o setor é só para ver onde falta resposta.
+type Setores = { estado: "carregando" } | { estado: "erro" } | { estado: "pronto"; porGhe: Record<string, ClienteSetor[]> };
+
+function useSetores(pesquisaId: string) {
+  const [setores, setSetores] = useState<Setores | null>(null);
+  const carregar = () => {
+    if (setores && setores.estado !== "erro") return;
+    setSetores({ estado: "carregando" });
+    fetch(`/api/quorum-setores?cardId=${encodeURIComponent(pesquisaId)}`, { cache: "no-store" })
+      .then((resposta) => (resposta.ok ? (resposta.json() as Promise<{ setores: Record<string, ClienteSetor[]> }>) : Promise.reject()))
+      .then((corpo) => setSetores({ estado: "pronto", porGhe: corpo.setores }))
+      .catch(() => setSetores({ estado: "erro" }));
+  };
+  return { setores, carregar };
+}
+
+function SetoresDoGhe({ setores, ghe }: { setores: Setores | null; ghe: string }) {
+  if (!setores || setores.estado === "carregando") {
+    return (
+      <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando setores…
+      </p>
+    );
+  }
+  if (setores.estado === "erro") return <p className="text-xs text-muted-foreground">Não foi possível carregar os setores agora.</p>;
+  const lista = setores.porGhe[ghe] ?? [];
+  if (lista.length === 0) return <p className="text-xs text-muted-foreground">Sem setores cadastrados neste GHE.</p>;
+  return (
+    <ul className="space-y-2">
+      {lista.map((setor) => {
+        const percentual = setor.colaboradores > 0 ? Math.min(100, (setor.respostas / setor.colaboradores) * 100) : 0;
+        return (
+          <li key={setor.nome} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)_150px]">
+            <span className="truncate text-sm" title={setor.nome}>
+              {setor.nome}
+            </span>
+            <span className="col-span-2 row-start-2 block h-2 overflow-hidden rounded-full bg-muted sm:col-span-1 sm:row-start-auto" aria-hidden="true">
+              <span className="block h-full rounded-full bg-[#7FB7C4]" style={{ width: `${percentual}%` }} />
+            </span>
+            <span className="text-right text-xs tabular-nums text-muted-foreground">
+              {numero.format(setor.respostas)} de {numero.format(setor.colaboradores)} {setor.colaboradores === 1 ? "respondeu" : "responderam"}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: ClienteQuorum; pesquisaId: string; onParticipantes: () => void }) {
   const ghes = [...quorum.ghes].sort((a, b) => ordemGhe.compare(a.nome, b.nome));
+  const [abertos, setAbertos] = useState<Set<string>>(new Set());
+  const { setores, carregar } = useSetores(pesquisaId);
+  const alternar = (nome: string) => {
+    const proximo = new Set(abertos);
+    if (proximo.has(nome)) proximo.delete(nome);
+    else {
+      proximo.add(nome);
+      carregar();
+    }
+    setAbertos(proximo);
+  };
   return (
     <section
       className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8"
@@ -63,40 +124,51 @@ function BlocoParticipacao({ quorum, onParticipantes }: { quorum: ClienteQuorum;
         <div className="space-y-4 border-t border-border pt-6">
           <h4 className="flex items-center gap-1.5 font-display text-base font-semibold">
             Por grupo (GHE)
-            <Dica texto="Cada grupo mostra as respostas recebidas sobre o mínimo necessário para o quórum, e não sobre o total de convidados. Ao chegar no mínimo, o grupo atinge o quórum, mesmo que nem todos os convidados tenham respondido." />
+            <Dica texto="Cada grupo mostra as respostas recebidas sobre o mínimo necessário para o quórum, e não sobre o total de convidados. Ao chegar no mínimo, o grupo atinge o quórum, mesmo que nem todos os convidados tenham respondido. Clique no grupo para ver as respostas de cada setor." />
           </h4>
           <ul className="space-y-3.5">
             {ghes.map((ghe) => {
               const percentual = ghe.meta > 0 ? Math.min(100, (ghe.respostas / ghe.meta) * 100) : 0;
               const faltam = Math.max(0, ghe.meta - ghe.respostas);
+              const aberto = abertos.has(ghe.nome);
               return (
-                <li
-                  key={ghe.nome}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)_110px_140px]"
-                >
-                  <span className="truncate font-display text-[0.9375rem] font-semibold" title={ghe.nome}>
-                    {ghe.nome}
-                  </span>
-                  <span
-                    className="col-span-2 row-start-2 block h-3 overflow-hidden rounded-full bg-muted sm:col-span-1 sm:row-start-auto"
-                    aria-hidden="true"
+                <li key={ghe.nome}>
+                  <button
+                    type="button"
+                    onClick={() => alternar(ghe.nome)}
+                    aria-expanded={aberto}
+                    className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)_110px_140px]"
                   >
+                    <span className="flex min-w-0 items-center gap-1.5 font-display text-[0.9375rem] font-semibold" title={ghe.nome}>
+                      <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", aberto && "rotate-180")} aria-hidden="true" />
+                      <span className="truncate">{ghe.nome}</span>
+                    </span>
                     <span
-                      className={cn("block h-full rounded-full", ghe.atingido ? "bg-primary" : "bg-aviso")}
-                      style={{ width: `${percentual}%` }}
-                    />
-                  </span>
-                  <span className="text-right text-sm tabular-nums text-muted-foreground">
-                    {numero.format(ghe.respostas)} / {numero.format(ghe.meta)} mín.
-                  </span>
-                  <span
-                    className={cn(
-                      "hidden h-6 items-center justify-self-start whitespace-nowrap rounded-full px-2.5 text-xs font-medium sm:inline-flex",
-                      ghe.atingido ? "bg-[#E4F3EA] text-[#1E7A4A]" : "bg-aviso/15 text-critico",
-                    )}
-                  >
-                    {ghe.atingido ? "Quórum atingido" : `Faltam ${numero.format(faltam)}`}
-                  </span>
+                      className="col-span-2 row-start-2 block h-3 overflow-hidden rounded-full bg-muted sm:col-span-1 sm:row-start-auto"
+                      aria-hidden="true"
+                    >
+                      <span
+                        className={cn("block h-full rounded-full", ghe.atingido ? "bg-primary" : "bg-aviso")}
+                        style={{ width: `${percentual}%` }}
+                      />
+                    </span>
+                    <span className="text-right text-sm tabular-nums text-muted-foreground">
+                      {numero.format(ghe.respostas)} / {numero.format(ghe.meta)} mín.
+                    </span>
+                    <span
+                      className={cn(
+                        "hidden h-6 items-center justify-self-start whitespace-nowrap rounded-full px-2.5 text-xs font-medium sm:inline-flex",
+                        ghe.atingido ? "bg-[#E4F3EA] text-[#1E7A4A]" : "bg-aviso/15 text-critico",
+                      )}
+                    >
+                      {ghe.atingido ? "Quórum atingido" : `Faltam ${numero.format(faltam)}`}
+                    </span>
+                  </button>
+                  {aberto ? (
+                    <div className="mt-3 border-l-2 border-border pl-4 sm:ml-1.5">
+                      <SetoresDoGhe setores={setores} ghe={ghe.nome} />
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
@@ -222,7 +294,8 @@ export function AvaliacaoGeral({
 }) {
   const [detalhes, setDetalhes] = useState(false);
   // A participação continua visível depois do quórum.
-  const quorum = pesquisasDaUnidade(unidade).find((item) => item.pesquisa.quorum)?.pesquisa.quorum ?? null;
+  const comQuorum = pesquisasDaUnidade(unidade).find((item) => item.pesquisa.quorum)?.pesquisa ?? null;
+  const quorum = comQuorum?.quorum ?? null;
   return (
     <div className="space-y-5">
       {/* Primeiro, onde está a AEP; depois o que pede atenção agora (quórum ou a faixa da situação). */}
@@ -233,7 +306,7 @@ export function AvaliacaoGeral({
       />
       <ComQuemEstaModal unidade={unidade} aberto={detalhes} onClose={() => setDetalhes(false)} />
 
-      {quorum ? <BlocoParticipacao quorum={quorum} onParticipantes={onParticipantes} /> : null}
+      {comQuorum && quorum ? <BlocoParticipacao quorum={quorum} pesquisaId={comQuorum.id} onParticipantes={onParticipantes} /> : null}
 
       <SuasAtividades jornada={unidade.jornada} />
 

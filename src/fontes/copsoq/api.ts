@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { AvaliacaoCopsoq, ParticipanteListItem, QuorumData, StatusCopsoq } from "@/src/fontes/copsoq/tipos";
+import type { AvaliacaoCopsoq, ParticipanteListItem, QuorumData, QuorumPorSetor, StatusCopsoq } from "@/src/fontes/copsoq/tipos";
 
 // Cliente da API COPSOQ (as mesmas variáveis do painel-copsoq). Só leitura: quórum ao vivo,
 // participantes (com e-mail e telefone mascarados pela própria API) e as avaliações de um grupo.
@@ -49,6 +49,19 @@ async function get<T>(path: string, params: Record<string, string> = {}): Promis
 // painel-copsoq). A visão por setor (`por_ghe_setor`) é a fórmula antiga e não se aplica mais.
 function statusQuorum(avaliacaoId: string) {
   return get<QuorumData>(`/cards/${avaliacaoId}/status-quorum`, { agrupamento: "por_ghe", politica_amostragem: "hibrida" });
+}
+
+// Respostas por setor de cada GHE, para o detalhe da participação (o quórum segue por GHE).
+const setoresEmCache = new Map<string, { em: number; leitura: Promise<QuorumPorSetor> }>();
+
+export function setoresDaAvaliacao(avaliacaoId: string): Promise<QuorumPorSetor> {
+  const agora = Date.now();
+  const guardado = setoresEmCache.get(avaliacaoId);
+  if (guardado && agora - guardado.em < QUORUM_VALE_MS) return guardado.leitura;
+  const leitura = get<QuorumPorSetor>(`/cards/${avaliacaoId}/status-quorum`, { agrupamento: "por_ghe_setor", politica_amostragem: "hibrida" });
+  setoresEmCache.set(avaliacaoId, { em: agora, leitura });
+  leitura.catch(() => setoresEmCache.delete(avaliacaoId));
+  return leitura;
 }
 
 const QUORUM_VALE_MS = 60_000;
