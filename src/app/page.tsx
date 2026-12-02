@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
-import ClientePageClient from "@/src/app/cliente-page-client";
-import { ehAdmin } from "@/src/lib/acesso";
+import { perfilInterno } from "@/src/modulos/acesso/perfis";
+import { perfilDe } from "@/src/modulos/acesso/servidor";
+import ClientePageClient from "@/src/modulos/painel/tela/painel-cliente";
 
 export const metadata: Metadata = {
   title: "Acompanhamento NR-01 | BR MED",
@@ -19,6 +20,8 @@ type PageProps = {
 export default async function ClientePage({ searchParams }: PageProps) {
   const session = await auth();
   if (!session?.user?.email) redirect("/login");
+  const perfil = await perfilDe(session.user.email);
+  if (!perfil) redirect("/login?error=AccessDenied");
 
   const params = await searchParams;
   const primeiro = (valor?: string | string[]) => (Array.isArray(valor) ? valor[0] : valor)?.trim() || undefined;
@@ -30,7 +33,8 @@ export default async function ClientePage({ searchParams }: PageProps) {
       initialAba={primeiro(params.aba) === "participantes" ? "participantes" : undefined}
       // Login mostrado no topo: a parte do e-mail antes do @.
       usuario={session.user.email.split("@")[0]}
-      admin={ehAdmin(session.user.email)}
+      // Super admin e customer têm o link para a área administrativa e veem todos os grupos cadastrados.
+      admin={perfilInterno(perfil)}
     />
   );
 }

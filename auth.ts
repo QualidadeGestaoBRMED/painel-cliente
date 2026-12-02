@@ -46,12 +46,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // Google sinaliza e-mails não verificados; sem essa checagem alguém entraria com o e-mail de outra pessoa.
       if (profile?.email_verified !== true) return false;
       const email = String(user.email ?? "").toLowerCase();
-      // Entra o admin e quem tem acesso cadastrado na aba Admin. Import tardio: o banco só é
-      // carregado no login, não em cada passagem pelo proxy.
-      const { ehAdmin } = await import("@/src/lib/acesso");
-      if (ehAdmin(email)) return true;
-      const { acessosDoEmail } = await import("@/src/data/acessos.data");
-      return (await acessosDoEmail(email)).length > 0;
+      // Entra quem tem perfil: super_admin, customer ou client (acesso a algum grupo). Import tardio: o
+      // banco só é carregado no login, não em cada passagem pelo proxy.
+      const { perfilDe } = await import("@/src/modulos/acesso/servidor");
+      return (await perfilDe(email)) !== null;
     },
     // Usado pelo middleware: páginas só renderizam com sessão válida.
     // Sem isso o painel abre para qualquer visitante.

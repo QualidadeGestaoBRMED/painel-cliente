@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { listarGrupos, removerAcesso, salvarAcesso } from "@/src/data/acessos.data";
-import { painelDoGrupo } from "@/src/lib/acesso";
-import { emailValido } from "@/src/lib/admin";
-import { withAdminRoute } from "@/src/lib/api-route";
+import { listarGrupos, removerAcesso, salvarAcesso } from "@/src/modulos/acesso/repositorio";
+import { painelDoGrupo } from "@/src/modulos/painel/servidor";
+import { emailValido } from "@/src/modulos/admin/servidor";
+import { comPermissao } from "@/src/modulos/acesso/rotas";
 
 // Dá (ou troca) o acesso de um e-mail a um grupo. `unidades` vazio: o grupo inteiro.
-export const POST = withAdminRoute(async (req, { email: admin }) => {
+export const POST = comPermissao("gerir_grupos_e_acessos", async (req, { email: admin }) => {
   const corpo = (await req.json().catch(() => null)) as { email?: unknown; grupoId?: unknown; unidades?: unknown } | null;
   const email = typeof corpo?.email === "string" ? corpo.email.trim().toLowerCase() : "";
   if (!emailValido(email)) return NextResponse.json({ error: "E-mail inválido." }, { status: 400 });
@@ -22,7 +22,7 @@ export const POST = withAdminRoute(async (req, { email: admin }) => {
   return new Response(null, { status: 204 });
 });
 
-export const DELETE = withAdminRoute(async (req) => {
+export const DELETE = comPermissao("gerir_grupos_e_acessos", async (req) => {
   const params = new URL(req.url).searchParams;
   const email = params.get("email")?.trim().toLowerCase();
   const grupoId = params.get("grupoId")?.trim();

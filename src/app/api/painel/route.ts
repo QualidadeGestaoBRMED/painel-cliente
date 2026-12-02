@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 
-import { escopoDe, painelDoEscopo } from "@/src/lib/acesso";
-import { withAuthenticatedRoute } from "@/src/lib/api-route";
+import { comSessao } from "@/src/modulos/acesso/rotas";
+import { escopoDe } from "@/src/modulos/acesso/servidor";
+import { painelDoEscopo } from "@/src/modulos/painel/servidor";
 
 // Painel do cliente montado do snapshot do Pipefy, recortado no servidor pelo que o e-mail pode
 // ver. `?grupo=<grupo_id>` escolhe entre os grupos do e-mail; sem ele, vale o primeiro.
 // `grupos` vai junto para o seletor de quem tem mais de um.
-export const GET = withAuthenticatedRoute(async (req, { email }) => {
+export const GET = comSessao(async (req, { email }) => {
   try {
     const escopos = await escopoDe(email);
     const grupos = escopos.map((escopo) => ({ id: escopo.grupoId, nome: escopo.grupoNome }));

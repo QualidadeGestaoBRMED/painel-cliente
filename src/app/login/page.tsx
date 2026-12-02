@@ -1,4 +1,4 @@
-import { Button } from "@/src/components/ui/button";
+import { Button } from "@/src/compartilhado/ui/button";
 import { signIn } from "@/auth";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";

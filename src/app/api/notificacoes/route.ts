@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 
-import { marcarNotificacoesLidas } from "@/src/data/acessos.data";
-import { escopoDe } from "@/src/lib/acesso";
-import { withAuthenticatedRoute } from "@/src/lib/api-route";
-import { notificacoesDoEscopo } from "@/src/lib/notificacoes";
+import { comSessao } from "@/src/modulos/acesso/rotas";
+import { escopoDe } from "@/src/modulos/acesso/servidor";
+import { marcarNotificacoesLidas } from "@/src/modulos/painel/repositorio";
+import { notificacoesDoEscopo } from "@/src/modulos/painel/servidor";
 
 async function escopoPedido(email: string, grupoId: string | null | undefined) {
   return (await escopoDe(email)).find((escopo) => escopo.grupoId === grupoId?.trim()) ?? null;
 }
 
 // Sino do topo: quórum atingido nas pesquisas das unidades que o e-mail vê (`?grupo=<grupo_id>`).
-export const GET = withAuthenticatedRoute(async (req, { email }) => {
+export const GET = comSessao(async (req, { email }) => {
   const escopo = await escopoPedido(email, new URL(req.url).searchParams.get("grupo"));
   if (!escopo) return NextResponse.json({ notificacoes: [] });
   try {
@@ -22,7 +22,7 @@ export const GET = withAuthenticatedRoute(async (req, { email }) => {
 });
 
 // Marca como lidas. Só grava ids que estão no sino de quem pede.
-export const POST = withAuthenticatedRoute(async (req, { email }) => {
+export const POST = comSessao(async (req, { email }) => {
   const corpo = (await req.json().catch(() => null)) as { grupo?: string; ids?: unknown } | null;
   const escopo = await escopoPedido(email, corpo?.grupo);
   if (!escopo || !Array.isArray(corpo?.ids)) return NextResponse.json({ error: "Pedido inválido." }, { status: 400 });

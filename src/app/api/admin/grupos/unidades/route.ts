@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
-import { listarGrupos } from "@/src/data/acessos.data";
-import { painelDoGrupo } from "@/src/lib/acesso";
-import { withAdminRoute } from "@/src/lib/api-route";
+import { listarGrupos } from "@/src/modulos/acesso/repositorio";
+import { painelDoGrupo } from "@/src/modulos/painel/servidor";
+import { comPermissao } from "@/src/modulos/acesso/rotas";
 
 // Nomes das unidades do grupo no snapshot, para escolher as que um e-mail vê. A mesma empresa pode
 // ter mais de uma demanda (um card raiz cada): aparece uma vez só.
-export const GET = withAdminRoute(async (req) => {
+export const GET = comPermissao("gerir_grupos_e_acessos", async (req) => {
   const grupoId = new URL(req.url).searchParams.get("grupoId")?.trim();
   const grupo = (await listarGrupos()).find((item) => item.grupoId === grupoId);
   if (!grupo) return NextResponse.json({ error: "Grupo não cadastrado." }, { status: 404 });
