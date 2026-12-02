@@ -1,4 +1,4 @@
-# painel-nr01-cliente-front
+# painel-cliente
 
 Painel do cliente NR-01: acompanhamento das AEPs de cada grupo, unidade por unidade.
 Next.js 16, React 19, Tailwind 3.
