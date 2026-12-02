@@ -54,6 +54,24 @@ describe("visita (campo Informar data inicial da realização da visita)", () =>
     const passada = card({ faseAtual: "Aguardando Relatórios", campos: { informar_data_da_realiza_o_da_visita: "20 de Novembro de 2026, 09:00" } });
     expect(fatos(passada).visita.estado).toBe("feita");
   });
+
+  it("data futura com a AEP entregue ou concluída: feita na data marcada, com a data real por confirmar", () => {
+    const futura = { informar_data_da_realiza_o_da_visita: "10 de Dezembro de 2026, 09:00" };
+    const entregue = card({ campos: futura, fases: [fase("Demanda Finalizada Cliente", "2026-11-30T18:00:00Z")] });
+    expect(fatos(entregue, copsoq("finalizado")).visita).toMatchObject({ estado: "feita", data: "2026-12-10T12:00:00.000Z", dataPorConfirmar: true });
+
+    const concluida = card({
+      campos: { ...futura, laudo_copsoq_aep: ANEXO, documento_seguran_a_pdf: ANEXO, anexar_relat_rio_elaborado: ANEXO },
+      fases: [fase("Enviar Demandas para a Próxima Área (Segurança do Trabalho)", "2026-11-28T15:00:00Z")],
+    });
+    const fatosConcluida = fatos(concluida, copsoq("em_avaliacao", { quorumEm: "2026-11-10T12:00:00Z" }));
+    expect(fatosConcluida.visita).toMatchObject({ estado: "feita", dataPorConfirmar: true });
+    // O início da elaboração não usa a data marcada, que está no futuro.
+    expect(fatosConcluida.elaboracao).toMatchObject({ estado: "concluida", inicio: "2026-11-10T12:00:00Z" });
+
+    // Ainda em andamento, a data futura continua prevista.
+    expect(fatos(card({ campos: futura }), copsoq("finalizado")).visita).toMatchObject({ estado: "prevista", dataPorConfirmar: false });
+  });
 });
 
 describe("questionário (API do COPSOQ)", () => {

@@ -34,6 +34,10 @@ export type VisitaFato = {
   // em_aberto: no agendamento, sem data. prevista: data futura. feita: data que já passou.
   estado: "sem_visita" | "em_aberto" | "prevista" | "feita";
   data: string | null;
+  // Feita sem a data real: o campo ainda tem a data marcada, no futuro, mas a AEP já foi concluída ou
+  // entregue (a elaboração só conclui com o relatório da visita). Mostra a data marcada e a auditoria
+  // cobra a data em que a visita aconteceu.
+  dataPorConfirmar: boolean;
   // Quando a data foi preenchida no Pipefy. O snapshot ainda não guarda isso (lacuna L2).
   escolhidaEm: string | null;
 };
@@ -107,9 +111,9 @@ function visitaDoCard(card: CardDoPipefy, agora: number): VisitaFato {
   const campo = card.campos[CAMPO.dataDaVisita];
   const data = dataDoPipefy(campo?.valor);
   const escolhidaEm = data ? (campo?.preenchidoEm ?? null) : null;
-  if (data) return { estado: new Date(data).getTime() <= agora ? "feita" : "prevista", data, escolhidaEm };
+  if (data) return { estado: new Date(data).getTime() <= agora ? "feita" : "prevista", data, escolhidaEm, dataPorConfirmar: false };
   const noAgendamento = normalizeText(card.faseAtual).includes(FASE.agendamentoDeVisita);
-  return { estado: noAgendamento ? "em_aberto" : "sem_visita", data: null, escolhidaEm: null };
+  return { estado: noAgendamento ? "em_aberto" : "sem_visita", data: null, escolhidaEm: null, dataPorConfirmar: false };
 }
 
 // Pesquisa arquivada no COPSOQ só conta se o laudo está anexado no card filho: aí ela foi finalizada,
@@ -141,7 +145,9 @@ function elaboracaoDa(card: CardDoPipefy, tipo: TipoComLaudo, visita: VisitaFato
   const visitaResolvida = visita.estado === "feita" || visita.estado === "sem_visita";
   const questionarioResolvido = questionario.estado === "concluido";
   const liberada = visitaResolvida && questionarioResolvido;
-  const inicio = liberada ? maisRecente(visita.estado === "feita" ? visita.data : null, questionario.concluidoEm) : null;
+  // A data marcada de uma visita por confirmar está no futuro: não serve de início.
+  const dataDaVisita = visita.estado === "feita" && !visita.dataPorConfirmar ? visita.data : null;
+  const inicio = liberada ? maisRecente(dataDaVisita, questionario.concluidoEm) : null;
 
   const enviadaParaProximaArea = entradaNaFase(card, FASE.enviarParaProximaArea, "ultima");
   const pendencias = [
@@ -171,12 +177,17 @@ export function fatosDaAep({
   avaliacao: AvaliacaoCopsoq | null;
   agora?: number;
 }): AepFatos {
-  const visita = visitaDoCard(filho, agora);
+  const marcada = visitaDoCard(filho, agora);
   const questionario = questionarioDa(temPesquisa, avaliacao);
-  const elaboracao = elaboracaoDa(filho, tipo, visita, questionario);
   // Entregue: o filho passou por "Demanda Finalizada Cliente" e o COPSOQ está finalizado.
   const finalizadaCliente = entradaNaFase(filho, FASE.demandaFinalizadaCliente, "ultima");
   const entregue = Boolean(finalizadaCliente) && questionario.finalizado;
+  // Visita no futuro com a AEP já concluída ou entregue: aconteceu antes do marcado (foi adiantada) e
+  // ninguém lançou a data real.
+  const adiantada =
+    marcada.estado === "prevista" && (entregue || elaboracaoDa(filho, tipo, marcada, questionario).estado === "concluida");
+  const visita: VisitaFato = adiantada ? { ...marcada, estado: "feita", dataPorConfirmar: true } : marcada;
+  const elaboracao = elaboracaoDa(filho, tipo, visita, questionario);
   return {
     solicitadaEm,
     visita,

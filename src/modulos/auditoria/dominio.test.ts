@@ -71,3 +71,33 @@ describe("pendenciasNaoVerificadas", () => {
     expect(pendenciasNaoVerificadas(achados, ["id-que-nao-existe-mais"])).toHaveLength(achados.length);
   });
 });
+
+describe("visita com data no futuro e AEP concluída", () => {
+  it("é pendência, com o card filho para lançar a data real", () => {
+    const filho = makeRow({ id: "filho", empresa: "OFFSHORE (ACME)", grupoEmpresa: "ACME", rootCardId: "pai", etiqueta: "NR1 - AEP" });
+    const analise = analisarGrupo({
+      rows: [filho],
+      pesquisaItems: [],
+      cards: {
+        pai: card("pai", { criadoEm: "2026-10-01T12:00:00Z" }),
+        filho: card("filho", {
+          criadoEm: "2026-10-02T12:00:00Z",
+          // Elaboração concluída: passou pela próxima área com o laudo, o documento e o relatório da visita.
+          fases: [{ nome: "Enviar Demandas para a Próxima Área (Segurança do Trabalho)", entrada: "2026-11-28T15:00:00Z", ultimaEntrada: null, saida: null }],
+          campos: {
+            objetivo_da_an_lise: campo("Avaliação Ergonômica Preliminar – AEP"),
+            informar_data_da_realiza_o_da_visita: campo("10 de Dezembro de 2026, 09:00"),
+            laudo_copsoq_aep: campo("https://app.pipefy.com/storage/laudo.pdf"),
+            documento_seguran_a_pdf: campo("https://app.pipefy.com/storage/doc.pdf"),
+            anexar_relat_rio_elaborado: campo("https://app.pipefy.com/storage/relatorio.pdf"),
+          },
+        }),
+      },
+      grupo: "ACME",
+      atualizadoEm: null,
+      agora,
+    });
+    const achado = auditarGrupo(analise, REGRAS_PADRAO, agora).find((item) => item.codigo === "visita_sem_data_real");
+    expect(achado).toMatchObject({ gravidade: "pendencia", card: "filho" });
+  });
+});

@@ -121,6 +121,17 @@ function achadosDoServico(servico: ServicoAnalisado, unidade: UnidadeAnalisada, 
     });
   }
 
+  if (fatos.visita.dataPorConfirmar) {
+    achados.push({
+      gravidade: "pendencia",
+      codigo: "visita_sem_data_real",
+      titulo: "Visita com data no futuro e AEP já concluída",
+      detalhe: `A visita está marcada para ${data(fatos.visita.data)}, mas a AEP já foi ${fatos.entrega.entregue ? "entregue" : "concluída"}. O cliente vê a visita como feita nessa data; lance a data em que ela aconteceu de fato.`,
+      card: filho.id,
+      onde: "Informar data inicial da realização da visita",
+    });
+  }
+
   const pendenciasDeAnexo = fatos.elaboracao.pendencias.filter((item) => item.startsWith("anexo"));
   if (passouPelaFase(servico, "enviar demandas para a proxima area") && pendenciasDeAnexo.length > 0) {
     achados.push({

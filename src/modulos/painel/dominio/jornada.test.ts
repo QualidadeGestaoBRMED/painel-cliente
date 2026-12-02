@@ -8,7 +8,7 @@ const agora = new Date("2026-12-02T12:00:00Z").getTime();
 function fatos(overrides: Partial<AepFatos> = {}): AepFatos {
   return {
     solicitadaEm: "2026-10-01T12:00:00Z",
-    visita: { estado: "em_aberto", data: null, escolhidaEm: null },
+    visita: { estado: "em_aberto", data: null, escolhidaEm: null, dataPorConfirmar: false },
     questionario: { estado: "em_coleta", enviadoEm: "2026-10-05T12:00:00Z", quorumEm: null, concluidoEm: null, finalizado: false },
     elaboracao: { estado: "aguardando", inicio: null, fim: null, pendencias: [] },
     entrega: { entregue: false, em: null },
@@ -33,14 +33,14 @@ describe("jornadaDaUnidade", () => {
   });
 
   it("sem visita, a etapa não aparece", () => {
-    const jornada = jornadaDaUnidade({ fatos: fatos({ visita: { estado: "sem_visita", data: null, escolhidaEm: null } }), quorum: null });
+    const jornada = jornadaDaUnidade({ fatos: fatos({ visita: { estado: "sem_visita", data: null, escolhidaEm: null, dataPorConfirmar: false } }), quorum: null });
     expect(jornada.etapas.some((etapa) => etapa.id === "visita")).toBe(false);
   });
 
   it("entregue fecha a jornada com a data da Demanda Finalizada Cliente", () => {
     const jornada = jornadaDaUnidade({
       fatos: fatos({
-        visita: { estado: "feita", data: "2026-10-20T12:00:00Z", escolhidaEm: null },
+        visita: { estado: "feita", data: "2026-10-20T12:00:00Z", escolhidaEm: null, dataPorConfirmar: false },
         questionario: { estado: "concluido", enviadoEm: "2026-10-05T12:00:00Z", quorumEm: "2026-10-30T12:00:00Z", concluidoEm: "2026-10-30T12:00:00Z", finalizado: true },
         elaboracao: { estado: "concluida", inicio: "2026-10-30T12:00:00Z", fim: "2026-11-20T12:00:00Z", pendencias: [] },
         entrega: { entregue: true, em: "2026-11-30T18:00:00Z" },
@@ -71,7 +71,7 @@ describe("eventosDaJornada", () => {
   });
 
   it("a escolha da visita é datada pelo preenchimento do campo; sem ele, fica sem registro", () => {
-    const visita = { estado: "prevista" as const, data: "2026-12-10T12:00:00Z", escolhidaEm: null };
+    const visita = { estado: "prevista" as const, data: "2026-12-10T12:00:00Z", escolhidaEm: null, dataPorConfirmar: false };
     const semData = eventosDaJornada(jornadaDaUnidade({ fatos: fatos({ visita }), quorum: null }), agora);
     expect(semData.find((evento) => evento.id === "visita-escolha")).toMatchObject({ estado: "feito", data: null, lacuna: "L2", detalhe: "visita em 10/12" });
     const comData = eventosDaJornada(
