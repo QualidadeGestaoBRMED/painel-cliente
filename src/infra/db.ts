@@ -3,7 +3,7 @@ import "server-only";
 import { Pool } from "pg";
 
 // Um banco só (DATABASE_URL): o do painel-copsoq, que guarda o snapshot do Pipefy (tabelas dashboard_*,
-// gravadas pelo sync dele e só lidas aqui) e as tabelas deste painel (painel_cliente_*, das migrations).
+// gravadas pelo sync dele e só lidas aqui) e as tabelas deste painel (groups, client_access, staff_users, settings…, das migrations).
 declare global {
   var __painelPool: Pool | undefined;
 }

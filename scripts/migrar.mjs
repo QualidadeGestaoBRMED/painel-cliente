@@ -1,5 +1,5 @@
 // Aplica as migrations de ./migrations, em ordem, no DATABASE_URL. Cada arquivo roda numa transação e
-// fica registrado em painel_cliente_migrations; o que já rodou não roda de novo.
+// fica registrado em schema_migrations; o que já rodou não roda de novo.
 //   npm run db:migrate
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -23,17 +23,26 @@ if (!url) {
 const client = new pg.Client({ connectionString: url, ssl: url.includes("localhost") ? false : { rejectUnauthorized: false } });
 await client.connect();
 try {
-  await client.query(
-    "create table if not exists painel_cliente_migrations (versao text primary key, aplicada_em timestamptz not null default now())",
-  );
-  const feitas = new Set((await client.query("select versao from painel_cliente_migrations")).rows.map((linha) => linha.versao));
+  // Bancos que já tinham o controle com o nome antigo (painel_cliente_migrations, versao, aplicada_em)
+  // passam para o nome em inglês antes de tudo (migrations/0008 renomeia as demais tabelas).
+  await client.query(`
+    do $$ begin
+      if to_regclass('painel_cliente_migrations') is not null and to_regclass('schema_migrations') is null then
+        alter table painel_cliente_migrations rename to schema_migrations;
+        alter table schema_migrations rename column versao to version;
+        alter table schema_migrations rename column aplicada_em to applied_at;
+      end if;
+    end $$;
+  `);
+  await client.query("create table if not exists schema_migrations (version text primary key, applied_at timestamptz not null default now())");
+  const feitas = new Set((await client.query("select version from schema_migrations")).rows.map((linha) => linha.version));
   const arquivos = readdirSync("migrations").filter((nome) => nome.endsWith(".sql")).sort();
   for (const arquivo of arquivos) {
     if (feitas.has(arquivo)) continue;
     await client.query("begin");
     try {
       await client.query(readFileSync(join("migrations", arquivo), "utf8"));
-      await client.query("insert into painel_cliente_migrations (versao) values ($1)", [arquivo]);
+      await client.query("insert into schema_migrations (version) values ($1)", [arquivo]);
       await client.query("commit");
       console.log(`aplicada ${arquivo}`);
     } catch (error) {

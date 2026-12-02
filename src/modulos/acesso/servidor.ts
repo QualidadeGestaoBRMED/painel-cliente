@@ -25,7 +25,7 @@ export const identidadeDe = cache(async (email: string | null | undefined): Prom
   if (usuario) return identidade(usuario.perfil, usuario.permissoes);
   const acessos = await acessosDoEmail(alvo);
   if (acessos.length === 0) return null;
-  return identidade(acessos.some((acesso) => acesso.perfil === "ponto_focal_cliente") ? "ponto_focal_cliente" : "membro_cliente");
+  return identidade(acessos.some((acesso) => acesso.perfil === "client_focal_point") ? "client_focal_point" : "client_member");
 });
 
 export const perfilDe = cache(async (email: string | null | undefined): Promise<Perfil | null> => (await identidadeDe(email))?.perfil ?? null);
@@ -36,7 +36,7 @@ export type Escopo = { grupoId: string; grupoNome: string; empresas: string[] };
 // Quem tem o escopo de ver o painel dos clientes vê todos os grupos liberados; o cliente, só os dele.
 export const escopoDe = cache(async (email: string): Promise<Escopo[]> => {
   const grupos = await listarGrupos();
-  if (pode(await identidadeDe(email), "ver_paineis_dos_clientes")) {
+  if (pode(await identidadeDe(email), "view_client_panels")) {
     return grupos.map(({ grupoId, grupoNome }) => ({ grupoId, grupoNome, empresas: [] }));
   }
   const porId = new Map(grupos.map((grupo) => [grupo.grupoId, grupo.grupoNome]));

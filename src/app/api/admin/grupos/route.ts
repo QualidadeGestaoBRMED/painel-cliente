@@ -10,7 +10,7 @@ import { gruposDoBrNet } from "@/src/modulos/painel/servidor";
 // Libera um grupo do BR NET no painel. Só vale grupo com jornada NR-01 no Pipefy; o nome vem do BR NET.
 // Cada pendência atual do grupo tem de vir em `verificados` (lista de verificação da tela): pendência
 // nova, surgida depois que a lista foi aberta, barra a liberação.
-export const POST = comPermissao("liberar_grupos", async (req, { email }) => {
+export const POST = comPermissao("release_groups", async (req, { email }) => {
   const corpo = (await req.json().catch(() => null)) as { grupoId?: unknown; verificados?: unknown } | null;
   if (!grupoIdValido(corpo?.grupoId)) return NextResponse.json({ error: "Informe o grupo_id numérico do BR NET." }, { status: 400 });
   const grupo = (await gruposDoBrNet()).find((item) => item.grupoId === corpo.grupoId);
@@ -28,7 +28,7 @@ export const POST = comPermissao("liberar_grupos", async (req, { email }) => {
 });
 
 // Tira o grupo do painel e apaga os acessos dele.
-export const DELETE = comPermissao("excluir_grupos", async (req) => {
+export const DELETE = comPermissao("delete_groups", async (req) => {
   const grupoId = new URL(req.url).searchParams.get("grupoId")?.trim();
   if (!grupoIdValido(grupoId)) return NextResponse.json({ error: "grupo_id inválido." }, { status: 400 });
   await removerGrupo(grupoId);

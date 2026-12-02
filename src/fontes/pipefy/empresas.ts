@@ -23,9 +23,9 @@ type Linha = {
 
 async function lerDoBanco(cardIds: string[]): Promise<Linha[]> {
   const { rows } = await db().query<Linha>(
-    `select c.card_id, c.lido_em as card_lido_em, c.record_id, e.group_id, e.group_name, e.empresa_id, e.empresa_name, e.cnpj,
-            e.lido_em as registro_lido_em
-       from painel_cliente_cards_empresa c left join painel_cliente_empresas e on e.record_id = c.record_id
+    `select c.card_id, c.fetched_at as card_lido_em, c.record_id, e.group_id, e.group_name,
+            e.company_id as empresa_id, e.company_name as empresa_name, e.cnpj, e.fetched_at as registro_lido_em
+       from card_companies c left join brnet_companies e on e.record_id = c.record_id
       where c.card_id = any($1::text[])`,
     [cardIds],
   );
@@ -55,9 +55,9 @@ async function atualizar(cardIds: string[], agora: number) {
     const doSnapshot = await registroNoSnapshot(cardsVelhos);
     const registros = new Map([...doSnapshot, ...(await registroDaEmpresaDosCards(cardsVelhos.filter((id) => !doSnapshot.has(id))))]);
     await db().query(
-      `insert into painel_cliente_cards_empresa (card_id, record_id)
+      `insert into card_companies (card_id, record_id)
        select * from unnest($1::text[], $2::text[])
-       on conflict (card_id) do update set record_id = excluded.record_id, lido_em = now()`,
+       on conflict (card_id) do update set record_id = excluded.record_id, fetched_at = now()`,
       [[...registros.keys()], [...registros.values()]],
     );
   }
@@ -74,10 +74,10 @@ async function atualizar(cardIds: string[], agora: number) {
     const ids = [...registros.keys()];
     const valores = (campo: keyof RegistroBrNet) => ids.map((id) => registros.get(id)?.[campo] ?? null);
     await db().query(
-      `insert into painel_cliente_empresas (record_id, group_id, group_name, empresa_id, empresa_name, cnpj)
+      `insert into brnet_companies (record_id, group_id, group_name, company_id, company_name, cnpj)
        select * from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
        on conflict (record_id) do update set group_id = excluded.group_id, group_name = excluded.group_name,
-         empresa_id = excluded.empresa_id, empresa_name = excluded.empresa_name, cnpj = excluded.cnpj, lido_em = now()`,
+         company_id = excluded.company_id, company_name = excluded.company_name, cnpj = excluded.cnpj, fetched_at = now()`,
       [ids, valores("group_id"), valores("group_name"), valores("empresa_id"), valores("empresa_name"), valores("cnpj")],
     );
   }

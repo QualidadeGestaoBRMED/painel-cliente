@@ -28,7 +28,7 @@ src/
     regras/       regras do sistema (parâmetros) e seus padrões
   fontes/
     pipefy/       interface FontePipefy (index.ts): snapshot.ts (fases e campos) e empresas.ts + api.ts
-                  (empresa do BR NET pela API do Pipefy, guardada em painel_cliente_empresas)
+                  (empresa do BR NET pela API do Pipefy, guardada em brnet_companies)
     copsoq/       interface FonteCopsoq (index.ts) e o cliente da API (api.ts)
   sync/           cópia do sync do snapshot do painel-copsoq (npm run sync), com array_value, filled_at,
                   lastTimeIn e deleted_at; só roda em banco local por enquanto
@@ -60,7 +60,7 @@ Regras de convivência:
 | Membro Cliente | Acesso a um grupo com esse perfil | Só o próprio painel |
 
 Os escopos ficam em `src/modulos/acesso/perfis.ts` (`ESCOPOS`, `ESCOPOS_DO_PERFIL`). O super admin pode marcar e
-desmarcar escopos por pessoa da equipe (`painel_cliente_usuarios.permissoes`; vazio = os do perfil), menos as
+desmarcar escopos por pessoa da equipe (`staff_users.permissions`; vazio = os do perfil), menos as
 regras do sistema, que não se concedem. Cliente vê só as unidades em que foi cadastrado (`empresa_id` do BR NET;
 nenhuma marcada = todas).
 
@@ -126,7 +126,7 @@ funcionando sobre o mesmo banco.
 | Variável | Para quê |
 |---|---|
 | `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `NEXTAUTH_URL` | Login Google |
-| `DATABASE_URL` | Banco do painel-copsoq: o snapshot (`dashboard_*`, só leitura) e as tabelas deste painel (`painel_cliente_*`) |
+| `DATABASE_URL` | Banco do painel-copsoq: o snapshot (`dashboard_*`, só leitura) e as tabelas deste painel (`groups`, `client_access`, `staff_users`, `settings`, `read_notifications`, `brnet_companies`, `card_companies`, `schema_migrations`), com nomes em inglês |
 | `BASE_URL_API_NR_01`, `API_KEY_NR_01` | API do COPSOQ (escopos `assessments:read` e `participants:read`) |
 | `PIPEFY_TOKEN` | API do Pipefy, só leitura: empresa do BR NET de cada card pai |
 | `ALLOWED_EMAILS_NR_01` | Super admins, separados por vírgula (os únicos) |

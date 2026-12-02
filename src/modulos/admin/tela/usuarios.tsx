@@ -20,7 +20,7 @@ type Dados = {
 };
 
 const data = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
-const COLUNAS_DA_MATRIZ: Perfil[] = ["super_admin", "coordenador_de_contas", "membro_brmed", "ponto_focal_cliente", "membro_cliente"];
+const COLUNAS_DA_MATRIZ: Perfil[] = ["super_admin", "account_coordinator", "brmed_member", "client_focal_point", "client_member"];
 
 const mesmos = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((item) => b.includes(item));
 
@@ -299,7 +299,7 @@ export function Usuarios() {
                 <td className="px-5 py-2 text-[#193B4F]">Ver o próprio painel (unidades cadastradas)</td>
                 {COLUNAS_DA_MATRIZ.map((coluna) => (
                   <td key={coluna} className="px-3 py-2 text-center">
-                    {coluna === "ponto_focal_cliente" || coluna === "membro_cliente" ? <Check className="mx-auto size-4 text-[#2E7D4F]" /> : <span className="text-[#C9CBCC]">—</span>}
+                    {coluna === "client_focal_point" || coluna === "client_member" ? <Check className="mx-auto size-4 text-[#2E7D4F]" /> : <span className="text-[#C9CBCC]">—</span>}
                   </td>
                 ))}
               </tr>

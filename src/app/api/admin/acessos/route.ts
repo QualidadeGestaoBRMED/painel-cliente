@@ -8,11 +8,11 @@ import { painelDoGrupo } from "@/src/modulos/painel/servidor";
 
 // Dá (ou altera) o acesso de um e-mail de cliente a um grupo, com o perfil do cliente. `empresas`
 // (empresa_id do BR NET) vazio: o grupo inteiro.
-export const POST = comPermissao("adicionar_clientes", async (req, { email: autor }) => {
+export const POST = comPermissao("add_clients", async (req, { email: autor }) => {
   const corpo = (await req.json().catch(() => null)) as { email?: unknown; grupoId?: unknown; perfil?: unknown; empresas?: unknown } | null;
   const email = typeof corpo?.email === "string" ? corpo.email.trim().toLowerCase() : "";
   if (!emailValido(email)) return NextResponse.json({ error: "E-mail inválido." }, { status: 400 });
-  const perfil = PERFIS_DO_CLIENTE.find((item) => item === (corpo?.perfil ?? "membro_cliente"));
+  const perfil = PERFIS_DO_CLIENTE.find((item) => item === (corpo?.perfil ?? "client_member"));
   if (!perfil) return NextResponse.json({ error: "Perfil de cliente inválido." }, { status: 400 });
   const grupo = (await listarGrupos()).find((item) => item.grupoId === corpo?.grupoId);
   if (!grupo) return NextResponse.json({ error: "Libere o grupo antes de dar acesso a ele." }, { status: 422 });
@@ -26,7 +26,7 @@ export const POST = comPermissao("adicionar_clientes", async (req, { email: auto
   return new Response(null, { status: 204 });
 });
 
-export const DELETE = comPermissao("remover_clientes", async (req) => {
+export const DELETE = comPermissao("remove_clients", async (req) => {
   const params = new URL(req.url).searchParams;
   const email = params.get("email")?.trim().toLowerCase();
   const grupoId = params.get("grupoId")?.trim();

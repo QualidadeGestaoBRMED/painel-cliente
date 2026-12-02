@@ -252,7 +252,7 @@ function PaginaDoUsuario({ dados, usuario, onSalvo }: { dados: Dados; usuario: U
         <div className="flex flex-wrap items-center gap-3 border-b border-[#DFE0E2] px-4 py-3">
           <h2 className="text-[15px] font-medium text-[#193B4F]">Grupos que vê</h2>
           <span className="text-[12px] text-[#767A7B]">{usuario.acessos.length} grupo(s)</span>
-          {pode(dados, "adicionar_clientes") && semEste.length > 0 ? (
+          {pode(dados, "add_clients") && semEste.length > 0 ? (
             <Button asChild size="sm" variant="outline" className="ml-auto">
               <Link href={`?acesso=novo&email=${encodeURIComponent(usuario.email)}`}>
                 <Plus className="size-4" />
@@ -273,7 +273,7 @@ function PaginaDoUsuario({ dados, usuario, onSalvo }: { dados: Dados; usuario: U
             <span key="c" className="text-[#767A7B]">
               {dia.format(new Date(acesso.criadoEm))} · {acesso.criadoPor}
             </span>,
-            pode(dados, "remover_clientes") ? (
+            pode(dados, "remove_clients") ? (
               <button key="x" type="button" className="text-[12px] text-critico hover:underline" onClick={() => void remover(acesso)}>
                 Tirar
               </button>
@@ -302,7 +302,7 @@ function FormularioDeAcesso({
   const navegar = useNavegar();
   const [email, setEmail] = useState(atual?.email ?? emailFixo ?? "");
   const [grupoId, setGrupoId] = useState(atual?.grupoId ?? "");
-  const [perfil, setPerfil] = useState<PerfilDoCliente>(atual?.perfil ?? "membro_cliente");
+  const [perfil, setPerfil] = useState<PerfilDoCliente>(atual?.perfil ?? "client_member");
   const [unidades, setUnidades] = useState<Empresa[] | null>(null);
   // "Todas" vale para o grupo inteiro, inclusive unidades que entrarem depois; marcar uma a uma fixa a lista.
   const [todas, setTodas] = useState(!atual || atual.empresas.length === 0);
@@ -377,7 +377,7 @@ function FormularioDeAcesso({
     }
   };
 
-  const pronto = Boolean(email && grupoId && unidades && (todas || validas.size > 0)) && !salvando && pode(dados, "adicionar_clientes");
+  const pronto = Boolean(email && grupoId && unidades && (todas || validas.size > 0)) && !salvando && pode(dados, "add_clients");
   const grupoAtual = dados.grupos.find((grupo) => grupo.grupoId === grupoId);
   const jaTem = atual || emailFixo ? 0 : dados.acessos.filter((acesso) => acesso.email === email.trim().toLowerCase()).length;
 
@@ -404,7 +404,7 @@ function FormularioDeAcesso({
           )}
         </Campo>
         <Campo rotulo="Perfil" ajuda="Ponto focal: contato principal do cliente, que vai receber os recursos exclusivos. Membro: só vê o painel.">
-          <select className={SELECT} value={perfil} onChange={(e) => setPerfil(e.target.value as PerfilDoCliente)} disabled={!pode(dados, "adicionar_clientes")}>
+          <select className={SELECT} value={perfil} onChange={(e) => setPerfil(e.target.value as PerfilDoCliente)} disabled={!pode(dados, "add_clients")}>
             {PERFIS_DO_CLIENTE.map((item) => (
               <option key={item} value={item}>
                 {ROTULO_DO_PERFIL[item]}
@@ -472,7 +472,7 @@ function FormularioDeAcesso({
             <p className="pt-2 text-sm text-[#9EA2A3]">—</p>
           )}
         </Campo>
-        <Envio excluir={atual && pode(dados, "remover_clientes") ? () => void excluir() : undefined}>
+        <Envio excluir={atual && pode(dados, "remove_clients") ? () => void excluir() : undefined}>
           {!atual && !emailFixo ? (
             <Button type="button" variant="outline" disabled={!pronto} onClick={() => void salvar("outro")}>
               Salvar e adicionar outro
@@ -722,7 +722,7 @@ function DetalheDoGrupo({ dados, grupo, onSalvo }: { dados: Dados; grupo: Grupo;
             </ul>
           )}
         </Campo>
-        <Envio excluir={pode(dados, "excluir_grupos") ? () => void excluir() : undefined}>
+        <Envio excluir={pode(dados, "delete_groups") ? () => void excluir() : undefined}>
           <Button type="button" variant="outline" onClick={() => navegar({ aba: "grupos" })}>
             Voltar
           </Button>
@@ -806,7 +806,7 @@ export function GruposEAcessos() {
     conteudo =
       acessoParam !== "novo" && !atual ? (
         <Erro texto="Este acesso não existe mais." />
-      ) : acessoParam === "novo" && !pode(dados, "adicionar_clientes") ? (
+      ) : acessoParam === "novo" && !pode(dados, "add_clients") ? (
         <Erro texto="Você não pode adicionar clientes." />
       ) : (
         <>
@@ -839,7 +839,7 @@ export function GruposEAcessos() {
   } else if (vendoGrupo) {
     const grupo = vendoGrupo === "novo" ? null : (dados.grupos.find((item) => item.grupoId === vendoGrupo) ?? null);
     conteudo =
-      vendoGrupo === "novo" && !pode(dados, "liberar_grupos") ? (
+      vendoGrupo === "novo" && !pode(dados, "release_groups") ? (
         <Erro texto="Você não pode liberar grupos." />
       ) : vendoGrupo === "novo" ? (
         <>
@@ -863,7 +863,7 @@ export function GruposEAcessos() {
           titulo="Grupos e acessos"
           descricao="Grupos do BR NET liberados no painel e os e-mails de clientes que veem cada um."
           acoes={
-            pode(dados, aba === "acessos" ? "adicionar_clientes" : "liberar_grupos") ? (
+            pode(dados, aba === "acessos" ? "add_clients" : "release_groups") ? (
               <Button asChild>
                 <Link href={aba === "acessos" ? "?acesso=novo" : "?grupo=novo"}>
                   <Plus className="size-4" />

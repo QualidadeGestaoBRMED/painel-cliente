@@ -16,6 +16,18 @@ export const REGRAS_PADRAO: Regras = {
   snapshotAtrasoAlertaHoras: 2,
 };
 
+// Chave de cada regra no banco (tabela settings, em inglês); o código usa o nome da propriedade.
+export const CHAVE_GRAVADA: Record<keyof Regras, string> = {
+  janelaDoSinoDias: "bell_window_days",
+  visitaEmAbertoAlertaDias: "open_visit_alert_days",
+  snapshotAtrasoAlertaHoras: "snapshot_delay_alert_hours",
+};
+
+// Chave gravada → nome da propriedade; chave desconhecida volta como veio (e é ignorada por regrasCom).
+export function chaveDoCodigo(gravada: string): string {
+  return (Object.keys(CHAVE_GRAVADA) as Array<keyof Regras>).find((chave) => CHAVE_GRAVADA[chave] === gravada) ?? gravada;
+}
+
 export type DefinicaoDeRegra = {
   chave: keyof Regras;
   rotulo: string;

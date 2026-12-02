@@ -5,11 +5,11 @@ import { DEFINICOES, REGRAS_PADRAO, validarRegra } from "@/src/modulos/regras/do
 import { alteracoesDasRegras, regras, salvarRegra } from "@/src/modulos/regras/servidor";
 
 // Regras do sistema (só super admin): valores em vigor, padrões e quem alterou por último.
-export const GET = comPermissao("gerir_regras", async () =>
+export const GET = comPermissao("manage_settings", async () =>
   NextResponse.json({ definicoes: DEFINICOES, valores: await regras(), padrao: REGRAS_PADRAO, alteracoes: await alteracoesDasRegras() }),
 );
 
-export const PUT = comPermissao("gerir_regras", async (req, { email }) => {
+export const PUT = comPermissao("manage_settings", async (req, { email }) => {
   const corpo = (await req.json().catch(() => null)) as { chave?: unknown; valor?: unknown } | null;
   const valida = validarRegra(String(corpo?.chave ?? ""), corpo?.valor);
   if (!valida) return NextResponse.json({ error: "Valor inválido para esta regra." }, { status: 422 });
