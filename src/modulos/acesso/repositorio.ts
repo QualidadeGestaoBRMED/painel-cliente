@@ -1,6 +1,6 @@
 import "server-only";
 
-import { appDb } from "@/src/infra/db";
+import { db } from "@/src/infra/db";
 
 // Tabelas do banco do painel ligadas a acesso (migrations/0001 e 0002):
 //   painel_cliente_grupos    grupo do BR NET (`grupo_id`) → nome do grupo no snapshot do Pipefy;
@@ -20,7 +20,7 @@ export type Acesso = {
 export type UsuarioInterno = { email: string; perfil: "super_admin" | "customer"; criadoPor: string; criadoEm: string };
 
 async function query<T extends object>(sql: string, params: unknown[] = []) {
-  return (await appDb().query<T>(sql, params)).rows;
+  return (await db().query<T>(sql, params)).rows;
 }
 
 type GrupoLinha = { grupo_id: string; grupo_nome: string; atualizado_por: string; atualizado_em: Date };

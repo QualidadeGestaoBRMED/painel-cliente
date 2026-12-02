@@ -1,9 +1,10 @@
 import "server-only";
 
-import { snapshotDb } from "@/src/infra/db";
+import { db } from "@/src/infra/db";
 import type { CardDoPipefy, DashboardRow, PesquisaSnapshotItem } from "@/src/fontes/pipefy/tipos";
 
-// Leitura do snapshot do Pipefy que o sync do painel-copsoq grava (a cada 30 min) no Neon.
+// Leitura do snapshot do Pipefy que o sync do painel-copsoq grava (a cada 30 min) no mesmo banco
+// (DATABASE_URL).
 // Só SELECT: quem escreve essas tabelas é o painel-copsoq. Em vez da fotografia inteira
 // (`dashboard_cache`, vários MB), lê das tabelas concretas só as linhas de um grupo.
 
@@ -46,7 +47,7 @@ function cardDaLinha(linha: CardLinha): CardDoPipefy {
 
 // Carimbo da última sincronização: muda só quando o sync regrava o snapshot.
 export async function snapshotAtualizadoEm(): Promise<string | null> {
-  const { rows } = await snapshotDb().query<{ updated_at: Date }>(
+  const { rows } = await db().query<{ updated_at: Date }>(
     "select updated_at from dashboard_cache where cache_key = $1",
     [CACHE_KEY],
   );
@@ -55,16 +56,16 @@ export async function snapshotAtualizadoEm(): Promise<string | null> {
 
 // Grupos do snapshot com a etiqueta de cada linha, para o recorte NR-01 ser feito pela mesma regra do painel.
 export async function gruposDoSnapshot(): Promise<Array<{ grupo: string; etiqueta: string | null }>> {
-  const { rows } = await snapshotDb().query<{ grupo: string; etiqueta: string | null }>(
+  const { rows } = await db().query<{ grupo: string; etiqueta: string | null }>(
     "select distinct grupo_empresa as grupo, row_json->>'etiqueta' as etiqueta from dashboard_rows where grupo_empresa is not null",
   );
   return rows;
 }
 
 async function lerGrupo(grupo: string, campos: string[]): Promise<SnapshotDoGrupo> {
-  const db = snapshotDb();
+  const banco = db();
   const [linhas, atualizadoEm] = await Promise.all([
-    db.query<{ row_json: DashboardRow }>("select row_json from dashboard_rows where grupo_empresa = $1", [grupo]),
+    banco.query<{ row_json: DashboardRow }>("select row_json from dashboard_rows where grupo_empresa = $1", [grupo]),
     snapshotAtualizadoEm(),
   ]);
   const rows = linhas.rows.map((linha) => linha.row_json);
@@ -72,12 +73,12 @@ async function lerGrupo(grupo: string, campos: string[]): Promise<SnapshotDoGrup
   const [pesquisas, cards] = await Promise.all([
     // Só pesquisas ligadas a um card do pipe SST do grupo. Pesquisa sem pai no Pipefy é teste e fica de fora,
     // mesmo com o nome do grupo.
-    db.query<{ item_json: PesquisaSnapshotItem }>(
+    banco.query<{ item_json: PesquisaSnapshotItem }>(
       "select item_json from dashboard_pesquisa_snapshot_items where item_json->'parentIds' ?| $1::text[]",
       [cardIds],
     ),
     // `filled_at` (quando o campo foi preenchido) só vem quando o sync passar a gravá-lo.
-    db.query<CardLinha>(
+    banco.query<CardLinha>(
       `select card_id, current_phase, phases_history_json as fases,
               (select jsonb_agg(jsonb_build_object('id', f->'field'->>'id', 'valor', f->>'report_value', 'preenchido_em', f->>'filled_at'))
                  from jsonb_array_elements(fields_json) f where f->'field'->>'id' = any($2::text[])) as campos
@@ -115,7 +116,7 @@ export async function snapshotDoGrupo(grupo: string, campos: string[]): Promise<
 // Pesquisa sem pai no Pipefy é teste e não serve de pista.
 export async function gruposDasPesquisas(ids: string[]): Promise<string[]> {
   if (ids.length === 0) return [];
-  const { rows } = await snapshotDb().query<{ grupo: string }>(
+  const { rows } = await db().query<{ grupo: string }>(
     "select distinct item_json->>'grupoEmpresa' as grupo from dashboard_pesquisa_snapshot_items where card_id = any($1::text[]) and item_json->>'grupoEmpresa' is not null and jsonb_array_length(item_json->'parentIds') > 0",
     [ids],
   );

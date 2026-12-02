@@ -8,7 +8,7 @@ Não depende do backend da Jornada. Lê duas fontes, sempre no servidor:
 
 | Fonte | O que vem dela |
 |---|---|
-| **Snapshot do Pipefy**, gravado pelo `painel-copsoq` no Neon (só leitura) | Cards pai (unidade), filhos (serviço) e netos (pesquisa): fases, campos e anexos |
+| **Snapshot do Pipefy**, gravado pelo `painel-copsoq` no mesmo banco (`DATABASE_URL`; só leitura) | Cards pai (unidade), filhos (serviço) e netos (pesquisa): fases, campos e anexos |
 | **API do COPSOQ** | Status de cada avaliação, criação e quórum atingido, quórum ao vivo por GHE, participantes (contatos mascarados) |
 
 As regras de cada etapa e o que as fontes não trazem estão em
@@ -28,7 +28,7 @@ src/
   fontes/
     pipefy/       interface FontePipefy (index.ts) e a implementação sobre o snapshot (snapshot.ts)
     copsoq/       interface FonteCopsoq (index.ts) e o cliente da API (api.ts)
-  infra/db.ts     pools do Postgres (banco do painel e Neon do snapshot)
+  infra/db.ts     conexão com o banco (DATABASE_URL)
   compartilhado/  ui, normalização de texto, rate limit
 migrations/       SQL versionado do banco do painel (npm run db:migrate)
 ```
@@ -75,16 +75,24 @@ npm run db:migrate           # cria ou atualiza as tabelas do banco do painel
 npm run dev                  # http://localhost:3000
 ```
 
-Em dev, o banco do painel pode ser um container:
-`docker run -d --name painel-mvp-db -p 5499:5432 -e POSTGRES_PASSWORD=mvp -e POSTGRES_DB=painel postgres:17`.
+Em dev, use uma cópia local do staging num container Postgres 17:
+
+```bash
+docker run -d --name painel-mvp-db -p 5499:5432 -e POSTGRES_PASSWORD=mvp postgres:17
+# URL direta do Neon de staging (sem "-pooler" no host)
+docker exec -e URL="$STAGING_URL" painel-mvp-db sh -c 'pg_dump "$URL" -Fc --no-owner --no-acl -f /tmp/staging.dump'
+docker exec painel-mvp-db createdb -U postgres painel_dev
+docker exec painel-mvp-db pg_restore -U postgres -d painel_dev --no-owner --no-acl /tmp/staging.dump
+docker exec painel-mvp-db rm /tmp/staging.dump
+# .env.local: DATABASE_URL=postgresql://postgres:mvp@localhost:5499/painel_dev
+```
 
 ## Variáveis
 
 | Variável | Para quê |
 |---|---|
 | `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `NEXTAUTH_URL` | Login Google |
-| `DATABASE_URL` | Banco do painel |
-| `SNAPSHOT_DATABASE_URL` | Neon do painel-copsoq, só leitura |
+| `DATABASE_URL` | Banco do painel-copsoq: o snapshot (`dashboard_*`, só leitura) e as tabelas deste painel (`painel_cliente_*`) |
 | `BASE_URL_API_NR_01`, `API_KEY_NR_01` | API do COPSOQ (escopos `assessments:read` e `participants:read`) |
 | `ALLOWED_EMAILS_NR_01` | Super admins de partida, separados por vírgula |
 | `NEXT_PUBLIC_BRNET_URL` | Opcional: link "Voltar ao BR NET" no topo |
