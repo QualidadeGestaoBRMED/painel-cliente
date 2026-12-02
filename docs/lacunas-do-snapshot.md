@@ -13,10 +13,10 @@ Números do snapshot gravado em 01/12/2026 06:52 (UTC): 100 grupos com jornada N
 
 | Código | Lacuna | Efeito no painel | Como resolver |
 |---|---|---|---|
-| G1 | O snapshot não guarda o `grupo_id` do BR NET, só o texto do grupo. | Resolvido fora do snapshot: o painel lê pela API do Pipefy o registro "DB - BR NET" ligado ao campo "[New] Informar a empresa (BR NET)" do card pai (`group_id`, `empresa_id`), com cache no banco. 16 cards pai NR-01 não têm o campo preenchido (13 são de teste) e ficam fora de qualquer grupo; a auditoria lista cada um. | O sync do painel-copsoq gravar o `array_value` do campo e os registros da tabela, para o painel não precisar da API. |
+| G1 | O snapshot não guarda o `grupo_id` do BR NET, só o texto do grupo. | Resolvido fora do snapshot: o painel lê pela API do Pipefy o registro "DB - BR NET" ligado ao campo "[New] Informar a empresa (BR NET)" do card pai (`group_id`, `empresa_id`), com cache no banco. Card pai NR-01 sem o campo preenchido fica fora de qualquer grupo; a auditoria lista cada um (2 em 02/12/2026). | O sync do painel-copsoq gravar o `array_value` do campo e os registros da tabela, para o painel não precisar da API. |
 | G5 | O `tipoDemanda` da linha não vem de um campo: o sync deduz o tipo procurando "AEP"/"AET" nos campos preenchidos. Erra 43 dos 83 filhos de RDT (marcados como AEP), filhos de Mapeamento (marcados como AET) e 18 filhos com objetivo AEP marcados como AET. | O tipo do filho vem dos campos do card: "Serviço Solicitado - RDT", "Serviço Solicitado - Mapeamento Psicossocial (NR1)" e "Objetivo da análise" (AEP ou AET). O `tipoDemanda` só vale sem esses campos (42 filhos). Filho de RDT não entra no painel do cliente. | O sync ler esses campos em vez de deduzir pelo texto. |
 | G2 | A unidade é o card pai do Pipefy; a mesma empresa pode ter mais de uma demanda. | O acesso por unidade é gravado pelo `empresa_id` do BR NET e vale para todas as demandas da empresa. | — |
-| G3 | O snapshot tem dados de teste ("GRUPO TESTE"). | O grupo aparece na lista de grupos da aba Admin. | Filtrar no sync, ou arquivar os cards de teste. |
+| G3 | O Pipefy tem cards de teste ("GRUPO TESTE", cards abertos pela equipe). | O painel não os separa: aparecem como qualquer outra demanda, inclusive na auditoria. | Excluir ou arquivar os cards de teste no Pipefy. |
 | G4 | O login é Google. | O cliente só entra se o e-mail cadastrado tiver conta Google (Gmail ou Workspace). | Login do BR NET, ou link mágico por e-mail. |
 
 ## 2. Atualização

@@ -53,7 +53,8 @@ Regras de convivência:
 
 | Perfil | Quem é | Vê e faz |
 |---|---|---|
-| `super_admin` | `ALLOWED_EMAILS_NR_01` (sempre) e quem for cadastrado com esse perfil | Tudo, mais **Usuários** e **Regras do sistema** |
+| `super_admin` | Só quem está em `ALLOWED_EMAILS_NR_01`; não se cadastra pela tela | Tudo o que o member faz, mais **Regras do sistema** |
+| `member` | Equipe da BR MED cadastrada em Usuários | Tudo o que o customer faz, mais **Usuários** (cadastra members e customers) |
 | `customer` | Equipe da BR MED cadastrada em Usuários | Painel de qualquer grupo cadastrado, **Grupos e acessos** e **Auditoria** |
 | `client` | E-mail com acesso a algum grupo (Grupos e acessos) | Só o próprio painel, nas empresas em que foi cadastrado (`empresa_id` do BR NET; nenhuma marcada = todas) |
 
@@ -65,10 +66,10 @@ recebe unidade fora do acesso, e as rotas que recebem o id de uma pesquisa confe
 | Rota | Quem | O que é |
 |---|---|---|
 | `/` | todos | Painel do cliente: indicadores, matriz de etapas, pendências, detalhe da unidade, sino de quórum atingido |
-| `/admin/auditoria` | super_admin, customer | Erros, pendências de dados e cards de teste por grupo e unidade, com o card onde corrigir; exporta CSV |
-| `/admin/grupos` | super_admin, customer | Libera grupos do BR NET (os que têm demanda NR-01 no Pipefy) e cadastra quem vê o quê |
-| `/admin/usuarios` | super_admin | Quem é super_admin ou customer |
-| `/admin/regras` | super_admin | Solicitantes de teste, janela do sino, alertas da auditoria |
+| `/admin/auditoria` | super_admin, member, customer | Erros e pendências de dados por grupo e unidade, com o card onde corrigir; exporta CSV |
+| `/admin/grupos` | super_admin, member, customer | No molde do Django admin: lista de acessos (busca e filtro por grupo) e de grupos liberados; cada registro abre um formulário para alterar ou excluir |
+| `/admin/usuarios` | super_admin, member | Quem é member ou customer (os super admins do env aparecem, sem edição) |
+| `/admin/regras` | super_admin | Janela do sino e alertas da auditoria |
 
 ## Rodar
 
@@ -122,7 +123,7 @@ funcionando sobre o mesmo banco.
 | `DATABASE_URL` | Banco do painel-copsoq: o snapshot (`dashboard_*`, só leitura) e as tabelas deste painel (`painel_cliente_*`) |
 | `BASE_URL_API_NR_01`, `API_KEY_NR_01` | API do COPSOQ (escopos `assessments:read` e `participants:read`) |
 | `PIPEFY_TOKEN` | API do Pipefy, só leitura: empresa do BR NET de cada card pai |
-| `ALLOWED_EMAILS_NR_01` | Super admins de partida, separados por vírgula |
+| `ALLOWED_EMAILS_NR_01` | Super admins, separados por vírgula (os únicos) |
 | `NEXT_PUBLIC_BRNET_URL` | Opcional: link "Voltar ao BR NET" no topo |
 
 ## Verificar
