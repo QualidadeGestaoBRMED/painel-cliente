@@ -1,0 +1,161 @@
+import {
+  COPSOQ_PIPE_ID,
+  QUERY_CARD_HISTORY,
+  QUERY_DETAILS,
+  QUERY_DISCOVERY,
+  QUERY_HEALTH,
+  QUERY_PIPE_PHASES,
+} from "@/src/sync/constants/pipefy.constants";
+import type { CardDetails, CardNode, PhaseHistory } from "@/src/sync/types/dashboard";
+
+const PIPEFY_API_URL = "https://api.pipefy.com/graphql";
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function gqlRequest<T>({
+  query,
+  variables,
+  retries = 4,
+}: {
+  query: string;
+  variables?: Record<string, unknown>;
+  retries?: number;
+}): Promise<T> {
+  let attempt = 0;
+  let lastError: unknown = null;
+
+  while (attempt <= retries) {
+    try {
+      const { status, payload } = await callPipefy(query, variables);
+
+      const retryable = status >= 500 || status === 429 || payload.invalida === true;
+      if (retryable && attempt < retries) {
+        await sleep(400 * 2 ** attempt);
+        attempt += 1;
+        continue;
+      }
+
+      if (status < 200 || status >= 300 || payload?.errors?.length) {
+        throw new Error(
+          payload?.errors?.[0]?.message ||
+            `Falha na API Pipefy (${status}). Tente novamente em instantes.`,
+        );
+      }
+
+      return payload.data as T;
+    } catch (error) {
+      lastError = error;
+      if (attempt >= retries) break;
+      await sleep(400 * 2 ** attempt);
+      attempt += 1;
+    }
+  }
+  throw lastError;
+}
+
+async function callPipefy(query: string, variables?: Record<string, unknown>) {
+  const token = process.env.PIPEFY_TOKEN || "";
+  if (!token) {
+    return {
+      status: 500,
+      payload: { errors: [{ message: "Token Pipefy ausente no .env (defina PIPEFY_TOKEN)." }], invalida: false },
+    };
+  }
+
+  const upstream = await fetch(PIPEFY_API_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ query, variables: variables ?? {} }),
+    cache: "no-store",
+  });
+
+  const text = await upstream.text();
+  let payload: { data?: unknown; errors?: Array<{ message?: string }>; invalida?: boolean };
+  try {
+    payload = text ? JSON.parse(text) : {};
+  } catch {
+    // HTML de erro/limite do gateway: tratado como falha transitória.
+    payload = { errors: [{ message: `Resposta inválida da API Pipefy (${upstream.status}).` }], invalida: true };
+  }
+
+  return { status: upstream.status, payload };
+}
+
+export async function healthCheck() {
+  return gqlRequest<{ me: { id: string } }>({ query: QUERY_HEALTH, retries: 4 });
+}
+
+export async function fetchAllCardsByPhase(phaseId: string) {
+  type PhaseCardsResponse = {
+    phase: {
+      cards: {
+        pageInfo: { hasNextPage: boolean; endCursor: string | null };
+        edges: Array<{ node: CardNode }>;
+      };
+    } | null;
+  };
+
+  const cards: CardNode[] = [];
+  let hasNextPage = true;
+  let after: string | null = null;
+
+  while (hasNextPage) {
+    const data: PhaseCardsResponse = await gqlRequest<PhaseCardsResponse>({
+      query: QUERY_DISCOVERY,
+      variables: { phaseId, after },
+    });
+
+    const conn: NonNullable<PhaseCardsResponse["phase"]>["cards"] | undefined = data.phase?.cards;
+    const edges: Array<{ node: CardNode }> = conn?.edges ?? [];
+    edges.forEach((e: { node: CardNode }) => {
+      if (e?.node) cards.push(e.node);
+    });
+    hasNextPage = Boolean(conn?.pageInfo?.hasNextPage);
+    after = conn?.pageInfo?.endCursor ?? null;
+  }
+
+  return cards;
+}
+
+export async function fetchCardDetails(cardId: string) {
+  const data = await gqlRequest<{ card: CardDetails | null }>({
+    query: QUERY_DETAILS,
+    variables: { cardId },
+  });
+  return data.card;
+}
+
+export async function fetchCardHistory(cardId: string) {
+  const data = await gqlRequest<{
+    card: { title: string; phases_history: PhaseHistory[] } | null;
+  }>({
+    query: QUERY_CARD_HISTORY,
+    variables: { id: cardId },
+  });
+  return data.card;
+}
+
+export async function fetchPipePhases(pipeId: string) {
+  const data = await gqlRequest<{
+    pipe: { id: string; phases: Array<{ id: string; name: string | null }> } | null;
+  }>({
+    query: QUERY_PIPE_PHASES,
+    variables: { pipeId },
+  });
+  return data.pipe?.phases ?? [];
+}
+
+export async function fetchCopsoqCards() {
+  const phases = await fetchPipePhases(COPSOQ_PIPE_ID);
+  const batches = await Promise.all(phases.map((phase) => fetchAllCardsByPhase(phase.id)));
+  const dedup = new Map<string, CardNode>();
+  batches.flat().forEach((card) => {
+    if (!dedup.has(card.id)) dedup.set(card.id, card);
+  });
+  return Array.from(dedup.values());
+}
