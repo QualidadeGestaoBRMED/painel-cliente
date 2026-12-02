@@ -1,22 +1,14 @@
+import type { AepFatos } from "@/src/core/services/aep-fatos.service";
 import type {
   ClienteAtividade,
   ClienteEntrega,
-  ClienteEtapa,
+  ClienteEtapaStatus,
   ClienteEvento,
   ClienteJornada,
   ClienteJornadaEtapa,
-  ClientePesquisa,
-  ClienteServico,
+  ClienteQuorum,
   ClienteSituacao,
-  ClienteUnidadeStatus,
 } from "@/src/types/cliente";
-
-// Datas que a jornada precisa e que só existem nas linhas do snapshot (não nas etapas).
-export type JornadaDatas = {
-  entregaPrevista: string | null;
-  visitaEm: string | null;
-  apresentacaoEm: string | null;
-};
 
 const diaMes = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
@@ -26,160 +18,117 @@ export function formatDiaMes(iso: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? null : diaMes.format(date);
 }
 
-// AEP é o produto do painel: quando a unidade tem mais de um serviço, ela conduz a jornada.
-function servicoPrincipal(servicos: ClienteServico[]) {
-  return servicos.find((servico) => servico.tipo === "AEP") ?? servicos[0] ?? null;
-}
+// Etapas da AEP na ótica do cliente: solicitação, visita (se houver), questionário, elaboração e
+// entrega. Não há etapa de apresentação: depois da elaboração vem a AEP entregue.
+function etapasDaJornada(fatos: AepFatos): ClienteJornadaEtapa[] {
+  const { visita, questionario, elaboracao, entrega } = fatos;
+  const etapa = (
+    id: ClienteJornadaEtapa["id"],
+    label: string,
+    responsavel: ClienteJornadaEtapa["responsavel"],
+    status: ClienteEtapaStatus,
+    inicio: string | null,
+    fim: string | null,
+  ): ClienteJornadaEtapa => ({ id, label, responsavel, status, inicio, fim });
 
-function etapaPorId(servico: ClienteServico | null, ...ids: string[]) {
-  return servico?.etapas.find((etapa) => ids.includes(etapa.id)) ?? null;
-}
-
-function jornadaEtapa(
-  id: ClienteJornadaEtapa["id"],
-  label: string,
-  responsavel: ClienteJornadaEtapa["responsavel"],
-  etapa: Pick<ClienteEtapa, "status" | "inicio" | "fim">,
-): ClienteJornadaEtapa {
-  return { id, label, responsavel, status: etapa.status, inicio: etapa.inicio, fim: etapa.fim };
-}
-
-// Etapas na linha do tempo do cliente, cada uma com quem está com ela. Etapas que o
-// serviço não tem (ex.: AEP sem visita) não aparecem.
-function etapasDaJornada(servico: ClienteServico | null, pesquisa: ClientePesquisa | null): ClienteJornadaEtapa[] {
-  const etapas: ClienteJornadaEtapa[] = [];
-  const triagem = etapaPorId(servico, "triagem");
-  const visita = etapaPorId(servico, "visita");
-  const coleta = pesquisa?.etapas.find((etapa) => etapa.id === "em-pesquisa") ?? null;
-  const elaboracao = etapaPorId(servico, "laudo");
-  const apresentacao = etapaPorId(servico, "aprovacao", "apresentacao");
-
-  if (triagem) etapas.push(jornadaEtapa("solicitacao", "Solicitação recebida", "brmed", triagem));
-  if (visita) etapas.push(jornadaEtapa("visita", "Visita técnica", "cliente", visita));
-  if (coleta) etapas.push(jornadaEtapa("questionario", "Questionário da sua equipe", "cliente", coleta));
-  if (elaboracao) etapas.push(jornadaEtapa("elaboracao", "Elaboração da AEP", "brmed", elaboracao));
-  if (apresentacao) etapas.push(jornadaEtapa("apresentacao", "Apresentação", "cliente", apresentacao));
+  const etapas = [etapa("solicitacao", "Solicitação recebida", "brmed", "concluida", fatos.solicitadaEm, fatos.solicitadaEm)];
+  if (visita.estado !== "sem_visita") {
+    const feita = visita.estado === "feita";
+    etapas.push(etapa("visita", "Visita técnica", "cliente", feita ? "concluida" : "atual", feita ? visita.data : null, feita ? visita.data : null));
+  }
+  const questionarioStatus: ClienteEtapaStatus =
+    questionario.estado === "concluido" ? "concluida" : questionario.estado === "em_coleta" ? "atual" : "pendente";
+  etapas.push(etapa("questionario", "Questionário da sua equipe", "cliente", questionarioStatus, questionario.enviadoEm, questionario.concluidoEm));
+  const elaboracaoStatus: ClienteEtapaStatus =
+    elaboracao.estado === "concluida" ? "concluida" : elaboracao.estado === "em_andamento" ? "atual" : "pendente";
+  etapas.push(etapa("elaboracao", "Elaboração da AEP", "brmed", elaboracaoStatus, elaboracao.inicio, elaboracao.fim));
+  etapas.push(etapa("entrega", "AEP entregue", "brmed", entrega.entregue ? "concluida" : "pendente", entrega.em, entrega.em));
   return etapas;
 }
 
-// Atividades do cliente em aberto, na ordem de precedência. Visita e questionário correm em
-// paralelo: as duas podem estar pendentes ao mesmo tempo, e uma frente da BR MED em paralelo
-// (ex.: relatório da visita) não esconde o que depende do cliente.
-function atividadesDoCliente(
-  servico: ClienteServico | null,
-  pesquisa: ClientePesquisa | null,
-  datas: JornadaDatas,
-): ClienteAtividade[] {
+// O que depende do cliente agora: agendar a visita em aberto e engajar a equipe enquanto a coleta não
+// bate o quórum. Os dois podem estar pendentes juntos.
+function atividadesDoCliente(fatos: AepFatos, quorum: ClienteQuorum | null, desdeDaVisita: string | null): ClienteAtividade[] {
   const atividades: ClienteAtividade[] = [];
-  if (pesquisa?.coletaAberta && !pesquisa.quorum?.atingido) {
+  if (fatos.questionario.estado === "em_coleta" && !quorum?.atingido && !fatos.questionario.quorumEm) {
     atividades.push({
       tipo: "questionario",
       etiqueta: "Engajar participantes",
       titulo: "Engajar os participantes a responder o questionário",
-      desde: pesquisa.inicioColeta,
+      desde: fatos.questionario.enviadoEm,
     });
   }
-  const visita = etapaPorId(servico, "visita");
-  if (visita?.status === "atual" && !datas.visitaEm) {
-    atividades.push({
-      tipo: "visita",
-      etiqueta: "Agendar visita técnica",
-      titulo: "Agendar a visita técnica",
-      desde: visita.inicio,
-    });
-  }
-  const apresentacao = etapaPorId(servico, "aprovacao", "apresentacao");
-  if (apresentacao?.status === "atual" && !datas.apresentacaoEm) {
-    atividades.push({
-      tipo: "apresentacao",
-      etiqueta: "Agendar apresentação",
-      titulo: "Agendar a apresentação da AEP",
-      desde: apresentacao.inicio,
-    });
+  if (fatos.visita.estado === "em_aberto") {
+    atividades.push({ tipo: "visita", etiqueta: "Agendar visita técnica", titulo: "Agendar a visita técnica", desde: desdeDaVisita });
   }
   return atividades;
 }
 
+function iniciada(fatos: AepFatos) {
+  return (
+    fatos.visita.estado !== "sem_visita" ||
+    fatos.questionario.estado === "em_coleta" ||
+    fatos.questionario.estado === "concluido" ||
+    fatos.elaboracao.estado !== "aguardando"
+  );
+}
+
 const ENTREGA_AGUARDANDO: Record<ClienteAtividade["tipo"], string> = {
   questionario: "Aguardando quórum mínimo",
-  visita: "Aguardando disponibilidade para visita técnica",
-  apresentacao: "Aguardando disponibilidade para apresentação",
+  visita: "Aguardando a visita técnica",
 };
 
-// "Previsto para" só vale para a entrega da AEP e só enquanto a avaliação está com a BR MED.
-function entregaDaJornada(
-  situacao: ClienteSituacao,
-  atividade: ClienteAtividade | null,
-  datas: JornadaDatas,
-  entregueEm: string | null,
-  agora: number,
-): ClienteEntrega {
-  if (situacao === "concluida") return { tipo: "entregue", label: "Entregue", data: entregueEm };
+function entregaDaJornada(fatos: AepFatos, situacao: ClienteSituacao, atividade: ClienteAtividade | null, agora: number): ClienteEntrega {
+  if (situacao === "concluida") return { tipo: "entregue", label: "Entregue", data: fatos.entrega.em };
   if (situacao === "nao_iniciada") return { tipo: "nao_iniciada", label: "Não iniciada", data: null };
   if (atividade) return { tipo: "aguardando", label: ENTREGA_AGUARDANDO[atividade.tipo], data: null };
-  const prevista = formatDiaMes(datas.entregaPrevista);
+  const prevista = formatDiaMes(fatos.entregaPrevista);
   if (!prevista) return { tipo: "em_definicao", label: "Em definição", data: null };
   // Previsão que já passou não vai para o cliente: até a BR MED revisar o prazo, ele vê que vem nova data.
-  const venceuEm = new Date(datas.entregaPrevista as string).getTime() + 86_400_000;
-  if (venceuEm < agora) return { tipo: "em_definicao", label: "Nova previsão em breve", data: null };
-  return { tipo: "prevista", label: `Previsto para ${prevista}`, data: datas.entregaPrevista };
+  if (new Date(fatos.entregaPrevista as string).getTime() + 86_400_000 < agora) {
+    return { tipo: "em_definicao", label: "Nova previsão em breve", data: null };
+  }
+  return { tipo: "prevista", label: `Previsto para ${prevista}`, data: fatos.entregaPrevista };
+}
+
+// O que a BR MED está fazendo agora, quando nada depende do cliente.
+function acaoDaBrmed(fatos: AepFatos) {
+  const { visita, questionario, elaboracao } = fatos;
+  if (elaboracao.estado === "concluida") return "AEP pronta · finalizando a entrega";
+  if (elaboracao.estado === "em_andamento") return "Elaborando sua AEP";
+  if (visita.estado === "prevista") return `Visita técnica marcada para ${formatDiaMes(visita.data)}`;
+  if (questionario.estado === "em_coleta") return "Quórum atingido · encerrando a coleta";
+  if (questionario.estado !== "concluido") return "Preparando o questionário";
+  if (questionario.estado === "concluido") return "Analisando as respostas do questionário";
+  return "Planejando sua avaliação";
 }
 
 const ACAO_DO_CLIENTE: Record<ClienteAtividade["tipo"], string> = {
   questionario: "Sua equipe está respondendo o questionário",
-  visita: "Escolha da data da visita técnica",
-  apresentacao: "Escolha da data da apresentação",
+  visita: "Agendamento da visita técnica",
 };
 
-// O que a BR MED está fazendo agora, a partir da etapa em andamento do serviço.
-function acaoDaBrmed(servico: ClienteServico | null, pesquisa: ClientePesquisa | null, datas: JornadaDatas) {
-  const atual = servico?.etapas.find((etapa) => etapa.status === "atual");
-  const visitaEm = formatDiaMes(datas.visitaEm);
-  const apresentacaoEm = formatDiaMes(datas.apresentacaoEm);
-  switch (atual?.id) {
-    case "triagem":
-      return "Planejando sua avaliação";
-    case "visita":
-      return visitaEm ? `Visita técnica marcada para ${visitaEm}` : "Organizando a visita técnica";
-    case "pesquisa":
-      return pesquisa?.coletaAberta ? "Quórum atingido · encerrando a coleta" : "Analisando as respostas do questionário";
-    case "laudo":
-      return "Elaborando sua AEP";
-    case "aprovacao":
-    case "apresentacao":
-      return apresentacaoEm ? `Apresentação marcada para ${apresentacaoEm}` : "Preparando a apresentação";
-    default:
-      return "Em andamento com a BR MED";
-  }
-}
-
 export function jornadaDaUnidade({
-  servicos,
-  status,
-  datas,
+  fatos,
+  quorum,
+  desdeDaVisita = null,
   agora = Date.now(),
 }: {
-  servicos: ClienteServico[];
-  status: ClienteUnidadeStatus;
-  datas: JornadaDatas;
+  fatos: AepFatos;
+  quorum: ClienteQuorum | null;
+  // Desde quando a visita está em aberto (entrada do card no agendamento), para "há N dias".
+  desdeDaVisita?: string | null;
   agora?: number;
 }): ClienteJornada {
-  const servico = servicoPrincipal(servicos);
-  const pesquisa = servico?.pesquisa ?? null;
-  const atividades = status === "em_andamento" ? atividadesDoCliente(servico, pesquisa, datas) : [];
+  const atividades = fatos.entrega.entregue ? [] : atividadesDoCliente(fatos, quorum, desdeDaVisita);
   const atividade = atividades[0] ?? null;
-  const situacao: ClienteSituacao =
-    status === "concluida"
-      ? "concluida"
-      : status === "a_iniciar"
-        ? "nao_iniciada"
-        : atividade
-          ? "aguardando_cliente"
-          : "com_brmed";
-  const etapas = etapasDaJornada(servico, pesquisa);
-  const coleta = etapas.find((etapa) => etapa.id === "questionario");
-  const ultima = etapas[etapas.length - 1];
-
+  const situacao: ClienteSituacao = fatos.entrega.entregue
+    ? "concluida"
+    : !iniciada(fatos)
+      ? "nao_iniciada"
+      : atividade
+        ? "aguardando_cliente"
+        : "com_brmed";
   return {
     situacao,
     atividade,
@@ -191,65 +140,56 @@ export function jornadaDaUnidade({
           ? "Aguardando início"
           : atividade
             ? ACAO_DO_CLIENTE[atividade.tipo]
-            : acaoDaBrmed(servico, pesquisa, datas),
-    entrega: entregaDaJornada(situacao, atividade, datas, datas.apresentacaoEm ?? ultima?.fim ?? null, agora),
-    etapas,
-    visitaEm: datas.visitaEm,
-    apresentacaoEm: datas.apresentacaoEm,
-    // O quórum fecha a coleta: com ele atingido, o fim da coleta marca o tempo que levou.
-    quorumEm: coleta?.status === "concluida" || pesquisa?.quorum?.atingido ? (coleta?.fim ?? null) : null,
+            : acaoDaBrmed(fatos),
+    entrega: entregaDaJornada(fatos, situacao, atividade, agora),
+    etapas: etapasDaJornada(fatos),
+    visitaEm: fatos.visita.data,
+    visitaEscolhidaEm: fatos.visita.escolhidaEm,
+    quorumEm: fatos.questionario.quorumEm,
   };
 }
 
-// Linha do tempo detalhada: cada ida e volta entre BR MED e cliente. O que tem data vem do
-// snapshot do Pipefy ou da API COPSOQ; o que acontece mas não é gravado em lugar nenhum aparece
-// sem data, como `sem_registro`, com a lacuna correspondente (docs/lacunas-do-snapshot.md).
+// Linha do tempo detalhada ("Com quem está cada etapa"). O que tem data vem do Pipefy ou da API do
+// COPSOQ; o que acontece mas ainda não é gravado aparece sem data, como `sem_registro`, com a lacuna
+// correspondente (docs/lacunas-do-snapshot.md).
 export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): ClienteEvento[] {
   const etapa = (id: ClienteJornadaEtapa["id"]) => jornada.etapas.find((item) => item.id === id) ?? null;
   const solicitacao = etapa("solicitacao");
   const visita = etapa("visita");
   const questionario = etapa("questionario");
   const elaboracao = etapa("elaboracao");
-  const apresentacao = etapa("apresentacao");
+  const entrega = etapa("entrega");
   const pendente = (tipo: ClienteAtividade["tipo"]) => jornada.atividades.some((item) => item.tipo === tipo);
   const passou = (iso: string | null) => Boolean(iso && new Date(iso).getTime() <= agora);
   const eventos: ClienteEvento[] = [];
   const evento = (item: Omit<ClienteEvento, "detalhe" | "lacuna"> & Partial<Pick<ClienteEvento, "detalhe" | "lacuna">>) =>
     eventos.push({ detalhe: null, lacuna: null, ...item });
-  const semRegistro = (lacuna: string) => ({ data: null, fonte: "sem_registro" as const, lacuna });
+  const registro = (data: string | null | undefined, fonte: ClienteEvento["fonte"], lacuna: string) =>
+    data ? { data, fonte, lacuna: null } : { data: null, fonte: "sem_registro" as const, lacuna };
 
   evento({ id: "solicitacao", titulo: "Solicitação recebida", responsavel: "brmed", estado: "feito", data: solicitacao?.inicio ?? null, fonte: "pipefy" });
-  const iniciada = jornada.situacao !== "nao_iniciada";
-  evento({ id: "inicio-programado", titulo: "Início programado", responsavel: "brmed", estado: iniciada ? "feito" : "pendente", ...semRegistro("L14") });
 
   if (visita) {
-    evento({
-      id: "visita-datas",
-      titulo: "Datas da visita enviadas a você",
-      responsavel: "brmed",
-      estado: visita.status !== "pendente" ? "feito" : "pendente",
-      ...semRegistro("L1"),
-    });
     evento({
       id: "visita-escolha",
       titulo: "Você escolheu a data da visita",
       responsavel: "cliente",
-      estado: jornada.visitaEm || visita.status === "concluida" ? "feito" : pendente("visita") ? "agora" : "pendente",
+      estado: jornada.visitaEm ? "feito" : pendente("visita") ? "agora" : "pendente",
       detalhe: jornada.visitaEm ? `visita em ${formatDiaMes(jornada.visitaEm)}` : null,
-      ...semRegistro("L2"),
+      ...(jornada.visitaEm ? registro(jornada.visitaEscolhidaEm, "pipefy", "L2") : { data: null, fonte: "pipefy" as const }),
     });
   }
 
   if (questionario) {
+    const enviado = questionario.status !== "pendente";
     evento({
       id: "questionario-disparo",
       titulo: "Questionário enviado à sua equipe",
       responsavel: "brmed",
-      estado: questionario.inicio ? "feito" : "pendente",
-      data: questionario.inicio,
-      fonte: "pipefy",
+      estado: enviado ? "feito" : "pendente",
+      ...(enviado ? registro(questionario.inicio, "copsoq", "L10") : { data: null, fonte: "copsoq" as const }),
     });
-    if (questionario.status !== "pendente") {
+    if (enviado) {
       evento({
         id: "questionario-lembretes",
         titulo: "Lembretes e reenvios aos colaboradores",
@@ -257,20 +197,20 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
         estado: questionario.status === "atual" ? "agora" : "feito",
         ...(jornada.ultimoEnvioEm
           ? { data: jornada.ultimoEnvioEm, detalhe: "último envio", fonte: "copsoq" as const }
-          : semRegistro("L4")),
+          : registro(null, "copsoq", "L4")),
       });
     }
   }
 
   if (visita) {
-    const realizada = visita.status === "concluida";
+    const feita = visita.status === "concluida";
     evento({
       id: "visita-realizada",
-      titulo: realizada ? "Visita técnica realizada" : "Visita técnica",
+      titulo: feita ? "Visita técnica realizada" : "Visita técnica",
       responsavel: "brmed",
-      estado: realizada || passou(jornada.visitaEm) ? "feito" : jornada.visitaEm ? "agora" : "pendente",
-      data: realizada ? (jornada.visitaEm ?? visita.fim) : jornada.visitaEm,
-      detalhe: !realizada && jornada.visitaEm ? "marcada" : null,
+      estado: feita || passou(jornada.visitaEm) ? "feito" : jornada.visitaEm ? "agora" : "pendente",
+      data: jornada.visitaEm,
+      detalhe: !feita && jornada.visitaEm ? "prevista" : null,
       fonte: "pipefy",
     });
   }
@@ -286,12 +226,19 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
         jornada.quorumEm && questionario.inicio
           ? `em ${Math.max(1, Math.round((new Date(jornada.quorumEm).getTime() - new Date(questionario.inicio).getTime()) / 86_400_000))} dias`
           : null,
-      fonte: "pipefy",
+      fonte: "copsoq",
     });
   }
 
   if (elaboracao) {
-    evento({ id: "elaboracao-inicio", titulo: "Elaboração da AEP iniciada", responsavel: "brmed", estado: elaboracao.inicio ? "feito" : "pendente", data: elaboracao.inicio, fonte: "pipefy" });
+    evento({
+      id: "elaboracao-inicio",
+      titulo: "Elaboração da AEP iniciada",
+      responsavel: "brmed",
+      estado: elaboracao.status !== "pendente" ? "feito" : "pendente",
+      data: elaboracao.status !== "pendente" ? elaboracao.inicio : null,
+      fonte: "calculado",
+    });
     evento({
       id: "elaboracao-fim",
       titulo: "Elaboração da AEP concluída",
@@ -304,35 +251,19 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
   }
 
   evento({
-    id: "apresentacao-datas",
-    titulo: "Datas da apresentação enviadas a você",
-    responsavel: "brmed",
-    estado: apresentacao && apresentacao.status !== "pendente" ? "feito" : "pendente",
-    ...semRegistro("L5"),
-  });
-  evento({
-    id: "apresentacao-escolha",
-    titulo: "Você escolheu a data da apresentação",
-    responsavel: "cliente",
-    estado: jornada.apresentacaoEm || jornada.situacao === "concluida" ? "feito" : pendente("apresentacao") ? "agora" : "pendente",
-    detalhe: jornada.apresentacaoEm ? `apresentação em ${formatDiaMes(jornada.apresentacaoEm)}` : null,
-    ...semRegistro("L6"),
-  });
-  evento({
     id: "entrega",
     titulo: "AEP apresentada e entregue",
     responsavel: "brmed",
-    estado: jornada.situacao === "concluida" ? "feito" : "pendente",
-    data: jornada.situacao === "concluida" ? jornada.entrega.data : null,
+    estado: entrega?.status === "concluida" ? "feito" : "pendente",
+    data: entrega?.status === "concluida" ? entrega.fim : null,
     fonte: "pipefy",
   });
 
   return emOrdemCronologica(eventos);
 }
 
-// O que já aconteceu, na ordem em que aconteceu: a BR MED pode sugerir datas da visita depois do
-// quórum, por exemplo. Item feito sem data fica logo depois do item anterior no fluxo; o que está em
-// andamento ou ainda vai acontecer vem por último, na ordem do fluxo.
+// O que já aconteceu, na ordem em que aconteceu. Item feito sem data fica logo depois do item anterior
+// no fluxo; o que está em andamento ou ainda vai acontecer vem por último, na ordem do fluxo.
 function emOrdemCronologica(eventos: ClienteEvento[]): ClienteEvento[] {
   let ancora = Number.NEGATIVE_INFINITY;
   return eventos

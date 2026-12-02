@@ -10,7 +10,7 @@ export const GET = withAdminRoute(async (req) => {
   const grupoId = new URL(req.url).searchParams.get("grupoId")?.trim();
   const grupo = (await listarGrupos()).find((item) => item.grupoId === grupoId);
   if (!grupo) return NextResponse.json({ error: "Grupo não cadastrado." }, { status: 404 });
-  const painel = await painelDoGrupo(grupo.grupoNome);
+  const painel = await painelDoGrupo(grupo.grupoNome, grupo.grupoId);
   const nomes = [...new Set(painel.unidades.map((unidade) => unidade.nome))].sort((a, b) => a.localeCompare(b, "pt-BR"));
   return NextResponse.json({ unidades: nomes });
 });

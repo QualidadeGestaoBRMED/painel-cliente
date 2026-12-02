@@ -159,24 +159,6 @@ function tarefasDoCliente(jornada: ClienteJornada): Tarefa[] {
           },
     );
   }
-  const apresentacao = etapa("apresentacao");
-  tarefas.push(
-    jornada.situacao === "concluida"
-      ? { label: "Agendar a apresentação", detalhe: "Feito · AEP entregue", estado: "feito" }
-      : jornada.apresentacaoEm
-        ? {
-            label: "Agendar a apresentação",
-            detalhe: `Feito · marcada para ${formatDiaMes(jornada.apresentacaoEm)}`,
-            estado: "feito",
-          }
-        : apresentacao?.status === "atual"
-          ? {
-              label: "Agendar a apresentação",
-              detalhe: "A AEP é entregue na apresentação; a BR MED vai combinar a data com você",
-              estado: "pendente",
-            }
-          : { label: "Agendar a apresentação", detalhe: "Liberado ao fim da elaboração", estado: "bloqueado" },
-  );
   return tarefas;
 }
 

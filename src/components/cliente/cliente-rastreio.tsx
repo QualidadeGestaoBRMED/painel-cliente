@@ -48,7 +48,7 @@ type No = {
   sub: string;
   estado: Estado | "entregue";
   responsavel: ClienteResponsavel;
-  // Atividade do cliente que este nó representa (a visita em aberto, o questionário, a apresentação).
+  // Atividade do cliente que este nó representa (a visita em aberto ou o questionário).
   tipo?: ClienteAtividadeTipo;
   // Questionário em aberto: o nó vira um cadeado fechado que o cliente abre para ver quem falta responder.
   acao?: "questionario";
@@ -57,7 +57,7 @@ type No = {
   rotuloAcima?: boolean;
 };
 
-// Distância entre os nós da sequência depois das trilhas (elaboração, visitas extras, apresentação, entrega).
+// Distância entre os nós da sequência depois das trilhas (elaboração e entrega).
 const PASSO = 210;
 const X_ELABORACAO = 620;
 
@@ -70,7 +70,6 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
   const visita = etapa("visita");
   const questionario = etapa("questionario");
   const elaboracao = etapa("elaboracao");
-  const apresentacao = etapa("apresentacao");
   const paralelo = Boolean(visita && questionario);
   const quorum = unidade.pesquisaEmColeta?.quorum ?? null;
   const faltam = quorum ? Math.max(0, quorum.respostasNecessarias - quorum.respostasConsideradas) : null;
@@ -123,7 +122,7 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
             ? jornada.quorumEm
               ? `quórum em ${dias(questionario.inicio, jornada.quorumEm)} dias · ${formatDiaMes(jornada.quorumEm)}`
               : "concluído"
-            : "enviado um dia antes da visita",
+            : "aguardando o envio",
       estado,
       responsavel: "cliente",
       tipo: "questionario",
@@ -154,35 +153,20 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
       y: 180,
     });
   }
-  let x = X_ELABORACAO;
-  if (apresentacao) {
-    const estado = ESTADO[apresentacao.status];
-    nos.push({
-      id: "apresentacao",
-      titulo: "Apresentação",
-      sub:
-        estado === "feito"
-          ? "realizada"
-          : jornada.apresentacaoEm
-            ? `marcada para ${formatDiaMes(jornada.apresentacaoEm)}`
-            : estado === "agora"
-              ? "a BR MED combina a data com você"
-              : "a data é combinada com você",
-      estado,
-      responsavel: "cliente",
-      tipo: "apresentacao",
-      x: (x += PASSO),
-      y: 180,
-    });
-  }
   const entregue = jornada.entrega.tipo === "entregue";
   nos.push({
     id: "entrega",
     titulo: "AEP entregue",
-    sub: entregue ? (jornada.entrega.data ? `entregue ${formatDiaMes(jornada.entrega.data)}` : "entregue") : "na apresentação",
+    sub: entregue
+      ? jornada.entrega.data
+        ? `entregue ${formatDiaMes(jornada.entrega.data)}`
+        : "entregue"
+      : elaboracao?.status === "concluida"
+        ? "pronta · em entrega"
+        : "quando a elaboração terminar",
     estado: entregue ? "entregue" : "pendente",
     responsavel: "brmed",
-    x: x + PASSO,
+    x: X_ELABORACAO + PASSO,
     y: 180,
   });
   const abertas = new Set(jornada.atividades.map((atividade) => atividade.tipo));
@@ -327,8 +311,7 @@ function DesenhoRastreio({
   const fim = porId("entrega") as No;
   const trilhas = [porId("visita"), porId("questionario")].filter((no): no is No => Boolean(no));
   const elab = porId("elaboracao");
-  const apres = porId("apresentacao");
-  const sequencia = [elab, apres, fim].filter((no): no is No => Boolean(no));
+  const sequencia = [elab, fim].filter((no): no is No => Boolean(no));
   const largura = Math.max(1120, fim.x + 80);
   const trechos: Array<[No, No]> = [
     ...trilhas.map((no): [No, No] => [sol, no]),

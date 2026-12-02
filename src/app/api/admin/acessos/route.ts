@@ -14,7 +14,7 @@ export const POST = withAdminRoute(async (req, { email: admin }) => {
   if (!grupo) return NextResponse.json({ error: "Cadastre o grupo antes de dar acesso a ele." }, { status: 422 });
 
   const pedidas = Array.isArray(corpo?.unidades) ? corpo.unidades.filter((id): id is string => typeof id === "string") : [];
-  const doGrupo = new Set((await painelDoGrupo(grupo.grupoNome)).unidades.map((unidade) => unidade.nome));
+  const doGrupo = new Set((await painelDoGrupo(grupo.grupoNome, grupo.grupoId)).unidades.map((unidade) => unidade.nome));
   if (pedidas.some((id) => !doGrupo.has(id))) {
     return NextResponse.json({ error: "Há unidades que não são deste grupo." }, { status: 422 });
   }

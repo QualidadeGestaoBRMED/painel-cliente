@@ -4,6 +4,7 @@ import { cache } from "react";
 
 import { buildClientePainel, recortarUnidades } from "@/src/core/services/cliente-painel.service";
 import { acessosDoEmail, listarGrupos } from "@/src/data/acessos.data";
+import { avaliacoesParaAJornada } from "@/src/lib/copsoq-api";
 import { snapshotDoGrupo } from "@/src/data/snapshot.data";
 import type { ClientePainel, ClienteUnidade } from "@/src/types/cliente";
 
@@ -32,15 +33,18 @@ export const escopoDe = cache(async (email: string): Promise<Escopo[]> => {
   });
 });
 
-// Painel de todo o grupo, como o snapshot tem.
-export async function painelDoGrupo(grupoNome: string): Promise<ClientePainel> {
-  const { rows, pesquisaItems, atualizadoEm } = await snapshotDoGrupo(grupoNome);
-  return buildClientePainel({ rows, pesquisaItems, grupo: grupoNome, atualizadoEm });
+// Painel de todo o grupo: snapshot do Pipefy e avaliações do COPSOQ.
+export async function painelDoGrupo(grupoNome: string, grupoId: string): Promise<ClientePainel> {
+  const [{ rows, pesquisaItems, cards, atualizadoEm }, avaliacoes] = await Promise.all([
+    snapshotDoGrupo(grupoNome),
+    avaliacoesParaAJornada(grupoId),
+  ]);
+  return buildClientePainel({ rows, pesquisaItems, cards, avaliacoes, grupo: grupoNome, atualizadoEm });
 }
 
 // Painel recortado no servidor: o navegador nunca recebe unidade fora do escopo.
 export async function painelDoEscopo(escopo: Escopo): Promise<ClientePainel> {
-  return recortarUnidades(await painelDoGrupo(escopo.grupoNome), escopo.unidades);
+  return recortarUnidades(await painelDoGrupo(escopo.grupoNome, escopo.grupoId), escopo.unidades);
 }
 
 function idsDasPesquisas(unidade: ClienteUnidade): string[] {

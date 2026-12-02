@@ -55,12 +55,12 @@ export type ClienteServico = {
 };
 
 // Jornada da AEP na ótica do cliente: com quem está, o que depende dele e quando a
-// AEP é entregue. A AEP só é entregue na apresentação; não há marco de "AEP pronta".
+// AEP é entregue. Depois da elaboração vem a entrega; não há etapa de apresentação.
 export type ClienteResponsavel = "cliente" | "brmed";
 
 export type ClienteSituacao = "nao_iniciada" | "aguardando_cliente" | "com_brmed" | "concluida";
 
-export type ClienteAtividadeTipo = "visita" | "questionario" | "apresentacao";
+export type ClienteAtividadeTipo = "visita" | "questionario";
 
 export type ClienteAtividade = {
   tipo: ClienteAtividadeTipo;
@@ -78,7 +78,7 @@ export type ClienteEntrega = {
 };
 
 export type ClienteJornadaEtapa = {
-  id: "solicitacao" | "visita" | "questionario" | "elaboracao" | "apresentacao";
+  id: "solicitacao" | "visita" | "questionario" | "elaboracao" | "entrega";
   label: string;
   responsavel: ClienteResponsavel;
   status: ClienteEtapaStatus;
@@ -97,8 +97,10 @@ export type ClienteJornada = {
   acao: string;
   entrega: ClienteEntrega;
   etapas: ClienteJornadaEtapa[];
+  // Data da visita (campo "Informar data inicial da realização da visita") e quando ela foi preenchida.
   visitaEm: string | null;
-  apresentacaoEm: string | null;
+  visitaEscolhidaEm: string | null;
+  // Quórum atingido, do COPSOQ.
   quorumEm: string | null;
   // Último envio (ou reenvio) do questionário aos colaboradores, lido do COPSOQ ao abrir a unidade.
   ultimoEnvioEm?: string | null;

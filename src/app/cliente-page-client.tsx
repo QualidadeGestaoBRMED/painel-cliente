@@ -424,7 +424,7 @@ export default function ClientePageClient({
     setPedidoDeAbertura((atual) => atual + 1);
   }, []);
 
-  // Questionário abre a aba de participantes; visita e apresentação abrem a unidade (a data é combinada com a BR MED).
+  // Questionário abre a aba de participantes; a visita abre a unidade (a data é combinada com a BR MED).
   const agir = useCallback(
     (unidade: ClienteUnidade, tipo: ClienteAtividadeTipo) => abrir(unidade, tipo === "questionario" ? "participantes" : "geral"),
     [abrir],

@@ -10,12 +10,11 @@ import type { ClienteAtividade, ClienteAtividadeTipo, ClienteUnidade } from "@/s
 
 const numero = new Intl.NumberFormat("pt-BR");
 
-// O cliente agenda (a BR MED combina a data com ele fora do painel) e engaja; quem responde o
-// questionário são os participantes da equipe dele.
+// O cliente agenda a visita (a BR MED combina a data com ele fora do painel) e engaja; quem responde
+// o questionário são os participantes da equipe dele.
 const GRUPOS: Array<{ tipo: ClienteAtividadeTipo; titulo: string; botao: string }> = [
   { tipo: "visita", titulo: "Agendar visita técnica", botao: "Ver unidade" },
   { tipo: "questionario", titulo: "Engajar participantes", botao: "Ver participantes" },
-  { tipo: "apresentacao", titulo: "Agendar apresentação", botao: "Ver unidade" },
 ];
 
 type Pendencia = { unidade: ClienteUnidade; atividade: ClienteAtividade };

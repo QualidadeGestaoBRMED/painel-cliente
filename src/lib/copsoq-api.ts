@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { AvaliacaoCopsoq, StatusCopsoq } from "@/src/core/services/aep-fatos.service";
 import type { QuorumData } from "@/src/types/dashboard";
 import type { ParticipanteListItem } from "@/src/types/participante";
 
@@ -64,6 +65,7 @@ export type AvaliacaoDoGrupo = {
   empresa_id: string;
   empresa_name: string;
   status: string;
+  created_at: string | null;
   quorum_reached_at: string | null;
 };
 
@@ -82,4 +84,37 @@ export async function avaliacoesDoGrupo(grupoId: string): Promise<AvaliacaoDoGru
     cursor = pagina.next_cursor;
   } while (cursor);
   return todas;
+}
+
+const STATUS: StatusCopsoq[] = ["agendada", "em_andamento", "em_avaliacao", "finalizado", "arquivado"];
+const VALIDADE_MS = 60_000;
+const emCache = new Map<string, { em: number; leitura: Promise<Map<string, AvaliacaoCopsoq>> }>();
+
+// Avaliações do grupo por id, no formato das regras da jornada. O painel, o sino e a checagem de
+// acesso pedem a mesma lista: fica 1 minuto em memória. Com o COPSOQ fora do ar, volta vazia e os
+// questionários aparecem com erro até a próxima leitura.
+export function avaliacoesParaAJornada(grupoId: string): Promise<Map<string, AvaliacaoCopsoq>> {
+  const guardada = emCache.get(grupoId);
+  if (guardada && Date.now() - guardada.em < VALIDADE_MS) return guardada.leitura;
+  const leitura = avaliacoesDoGrupo(grupoId)
+    .then(
+      (itens) =>
+        new Map(
+          itens.map((item): [string, AvaliacaoCopsoq] => [
+            String(item.avaliacao_id),
+            {
+              status: STATUS.includes(item.status as StatusCopsoq) ? (item.status as StatusCopsoq) : null,
+              criadaEm: item.created_at,
+              quorumEm: item.quorum_reached_at,
+            },
+          ]),
+        ),
+    )
+    .catch((error: unknown) => {
+      console.warn(`[copsoq] avaliações do grupo ${grupoId} indisponíveis: ${error instanceof Error ? error.message : error}`);
+      emCache.delete(grupoId);
+      return new Map<string, AvaliacaoCopsoq>();
+    });
+  emCache.set(grupoId, { em: Date.now(), leitura });
+  return leitura;
 }

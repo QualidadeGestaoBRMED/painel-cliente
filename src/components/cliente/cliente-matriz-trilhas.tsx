@@ -109,19 +109,15 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
     return { tom: visitaAberta || questionarioAberto ? "bloqueado" : "vazio" };
   })();
 
-  const celApresentacao: Celula = (() => {
-    if (pendente("apresentacao")) return { tom: "cliente", texto: "Agendar" };
-    if (jornada.situacao === "concluida" || etapa("apresentacao")?.status === "concluida") {
-      return {
-        tom: "feito",
-        texto: formatDiaMes(jornada.apresentacaoEm) ?? undefined,
-      };
-    }
-    if (jornada.apresentacaoEm) return { tom: "marcada", texto: previsto(jornada.apresentacaoEm) };
-    return { tom: "vazio" };
+  // Depois da elaboração vem a entrega da AEP; não há etapa de apresentação.
+  const celEntrega: Celula = (() => {
+    const entrega = etapa("entrega");
+    if (entrega?.status === "concluida") return { tom: "feito", texto: formatDiaMes(entrega.fim) ?? "Entregue" };
+    if (elaboracao?.status === "concluida") return { tom: "brmed", texto: "Em entrega" };
+    return { tom: elaboracao?.status === "atual" ? "bloqueado" : "vazio" };
   })();
 
-  return [celInicio, celVisita, celQuestionario, celElaboracao, celApresentacao];
+  return [celInicio, celVisita, celQuestionario, celElaboracao, celEntrega];
 }
 
 // Há quanto tempo a pendência mais antiga do cliente está parada (para ordenar a matriz).
@@ -298,7 +294,7 @@ export function ClienteMatrizTrilhas({
             <div className={cn("grid border-b border-border px-5 py-3 text-[13px] text-[#767A7B] dark:text-muted-foreground sm:px-6", COLUNAS)}>
               <span>Unidade</span>
               <span className={cn(ETAPAS, "text-center")}>
-                {["Início", "Visitas", "Questionário", "Elaboração", "Apresentação"].map((coluna) => (
+                {["Início", "Visitas", "Questionário", "Elaboração", "AEP entregue"].map((coluna) => (
                   <span key={coluna}>{coluna}</span>
                 ))}
               </span>
