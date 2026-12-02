@@ -33,7 +33,7 @@ export default async function ClientePage({ searchParams }: PageProps) {
       initialAba={primeiro(params.aba) === "participantes" ? "participantes" : undefined}
       // Login mostrado no topo: a parte do e-mail antes do @.
       usuario={session.user.email.split("@")[0]}
-      // Super admin e customer têm o link para a área administrativa e veem todos os grupos cadastrados.
+      // A equipe BR MED tem o link para a área administrativa.
       admin={perfilInterno(perfil)}
     />
   );

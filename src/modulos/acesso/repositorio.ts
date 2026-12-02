@@ -1,23 +1,26 @@
 import "server-only";
 
 import { db } from "@/src/infra/db";
+import type { PerfilDaEquipe, PerfilDoCliente } from "@/src/modulos/acesso/perfis";
 
-// Tabelas do banco do painel ligadas a acesso (migrations/0001 e 0002):
+// Tabelas do banco do painel ligadas a acesso (migrations/0001, 0002 e 0007):
 //   painel_cliente_grupos    grupos do BR NET (`grupo_id`) liberados no painel, com o nome do grupo;
-//   painel_cliente_acessos   e-mail de cliente → grupo, com as empresas (empresa_id do BR NET) que ele vê (vazio = todas);
-//   painel_cliente_usuarios  e-mails internos com perfil member ou customer.
+//   painel_cliente_acessos   e-mail de cliente → grupo, com o perfil do cliente e as empresas (empresa_id
+//                            do BR NET) que ele vê (vazio = todas);
+//   painel_cliente_usuarios  equipe BR MED: perfil e escopos personalizados (null = os do perfil).
 
 export type GrupoCadastrado = { grupoId: string; grupoNome: string; atualizadoPor: string; atualizadoEm: string };
 
 export type Acesso = {
   email: string;
   grupoId: string;
+  perfil: PerfilDoCliente;
   empresas: string[];
   criadoPor: string;
   criadoEm: string;
 };
 
-export type UsuarioInterno = { email: string; perfil: "member" | "customer"; criadoPor: string; criadoEm: string };
+export type UsuarioInterno = { email: string; perfil: PerfilDaEquipe; permissoes: string[] | null; criadoPor: string; criadoEm: string };
 
 async function query<T extends object>(sql: string, params: unknown[] = []) {
   return (await db().query<T>(sql, params)).rows;
@@ -48,10 +51,11 @@ export async function removerGrupo(grupoId: string) {
   await query("delete from painel_cliente_grupos where grupo_id = $1", [grupoId]);
 }
 
-type AcessoLinha = { email: string; grupo_id: string; empresas: string[]; criado_por: string; criado_em: Date };
+type AcessoLinha = { email: string; grupo_id: string; perfil: PerfilDoCliente; empresas: string[]; criado_por: string; criado_em: Date };
 const acessoDaLinha = (linha: AcessoLinha): Acesso => ({
   email: linha.email,
   grupoId: linha.grupo_id,
+  perfil: linha.perfil,
   empresas: linha.empresas,
   criadoPor: linha.criado_por,
   criadoEm: linha.criado_em.toISOString(),
@@ -65,39 +69,48 @@ export async function acessosDoEmail(email: string): Promise<Acesso[]> {
   return (await query<AcessoLinha>("select * from painel_cliente_acessos where email = $1", [email])).map(acessoDaLinha);
 }
 
-export async function salvarAcesso(email: string, grupoId: string, empresas: string[], por: string) {
+export async function salvarAcesso(email: string, grupoId: string, perfil: PerfilDoCliente, empresas: string[], por: string) {
   await query(
-    `insert into painel_cliente_acessos (email, grupo_id, empresas, criado_por) values ($1, $2, $3, $4)
-     on conflict (email, grupo_id) do update set empresas = excluded.empresas, criado_por = excluded.criado_por, criado_em = now()`,
-    [email, grupoId, empresas, por],
+    `insert into painel_cliente_acessos (email, grupo_id, perfil, empresas, criado_por) values ($1, $2, $3, $4, $5)
+     on conflict (email, grupo_id) do update
+       set perfil = excluded.perfil, empresas = excluded.empresas, criado_por = excluded.criado_por, criado_em = now()`,
+    [email, grupoId, perfil, empresas, por],
   );
+}
+
+export async function acessoDe(email: string, grupoId: string): Promise<Acesso | null> {
+  const [linha] = await query<AcessoLinha>("select * from painel_cliente_acessos where email = $1 and grupo_id = $2", [email, grupoId]);
+  return linha ? acessoDaLinha(linha) : null;
 }
 
 export async function removerAcesso(email: string, grupoId: string) {
   await query("delete from painel_cliente_acessos where email = $1 and grupo_id = $2", [email, grupoId]);
 }
 
-type UsuarioLinha = { email: string; perfil: UsuarioInterno["perfil"]; criado_por: string; criado_em: Date };
+type UsuarioLinha = { email: string; perfil: PerfilDaEquipe; permissoes: string[] | null; criado_por: string; criado_em: Date };
+const usuarioDaLinha = (linha: UsuarioLinha): UsuarioInterno => ({
+  email: linha.email,
+  perfil: linha.perfil,
+  permissoes: linha.permissoes,
+  criadoPor: linha.criado_por,
+  criadoEm: linha.criado_em.toISOString(),
+});
 
 export async function listarUsuarios(): Promise<UsuarioInterno[]> {
-  return (await query<UsuarioLinha>("select * from painel_cliente_usuarios order by perfil, email")).map((linha) => ({
-    email: linha.email,
-    perfil: linha.perfil,
-    criadoPor: linha.criado_por,
-    criadoEm: linha.criado_em.toISOString(),
-  }));
+  return (await query<UsuarioLinha>("select * from painel_cliente_usuarios order by perfil, email")).map(usuarioDaLinha);
 }
 
-export async function perfilCadastrado(email: string): Promise<UsuarioInterno["perfil"] | null> {
-  const [linha] = await query<{ perfil: UsuarioInterno["perfil"] }>("select perfil from painel_cliente_usuarios where email = $1", [email]);
-  return linha?.perfil ?? null;
+export async function usuarioCadastrado(email: string): Promise<UsuarioInterno | null> {
+  const [linha] = await query<UsuarioLinha>("select * from painel_cliente_usuarios where email = $1", [email]);
+  return linha ? usuarioDaLinha(linha) : null;
 }
 
-export async function salvarUsuario(email: string, perfil: UsuarioInterno["perfil"], por: string) {
+export async function salvarUsuario(email: string, perfil: PerfilDaEquipe, permissoes: string[] | null, por: string) {
   await query(
-    `insert into painel_cliente_usuarios (email, perfil, criado_por) values ($1, $2, $3)
-     on conflict (email) do update set perfil = excluded.perfil, criado_por = excluded.criado_por, criado_em = now()`,
-    [email, perfil, por],
+    `insert into painel_cliente_usuarios (email, perfil, permissoes, criado_por) values ($1, $2, $3, $4)
+     on conflict (email) do update
+       set perfil = excluded.perfil, permissoes = excluded.permissoes, criado_por = excluded.criado_por, criado_em = now()`,
+    [email, perfil, permissoes, por],
   );
 }
 

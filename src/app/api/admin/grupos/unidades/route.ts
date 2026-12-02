@@ -8,7 +8,7 @@ export type EmpresaDoGrupo = { empresaId: string; nome: string; demandas: number
 
 // Empresas (empresa_id do BR NET) do grupo que aparecem no painel, para escolher as que um e-mail vê.
 // Uma empresa com mais de uma demanda aparece uma vez só.
-export const GET = comPermissao("gerir_grupos_e_acessos", async (req) => {
+export const GET = comPermissao("adicionar_clientes", async (req) => {
   const grupoId = new URL(req.url).searchParams.get("grupoId")?.trim();
   if (!(await listarGrupos()).some((item) => item.grupoId === grupoId) || !grupoId) {
     return NextResponse.json({ error: "Grupo não cadastrado." }, { status: 404 });

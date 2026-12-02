@@ -4,35 +4,28 @@ import type { ReactNode } from "react";
 
 import { Building2, LayoutDashboard, ShieldAlert, SlidersHorizontal, UsersRound } from "lucide-react";
 
-import { pode, ROTULO_DO_PERFIL, type Perfil } from "@/src/modulos/acesso/perfis";
+import { PAGINAS_DO_ADMIN, pode, ROTULO_DO_PERFIL, type Identidade } from "@/src/modulos/acesso/perfis";
 import { AdminShell, type GrupoMenu } from "@/src/modulos/admin/tela/shell";
 
-// Menu da área administrativa conforme o perfil: o customer vê grupos e auditoria; o member também
-// usuários; o super admin também as regras do sistema.
-export function AdminArea({ perfil, usuario, children }: { perfil: Perfil; usuario: string; children: ReactNode }) {
+// Menu da área administrativa conforme os escopos de quem entra: cada item só aparece se a pessoa pode
+// abrir a página.
+export function AdminArea({ quem, usuario, children }: { quem: Identidade; usuario: string; children: ReactNode }) {
+  const pagina = (chave: keyof typeof PAGINAS_DO_ADMIN) => pode(quem, ...PAGINAS_DO_ADMIN[chave]);
+  const itensDosDados = [
+    ...(pagina("auditoria") ? [{ rotulo: "Auditoria", icone: ShieldAlert, href: "/admin/auditoria" }] : []),
+    ...(pagina("grupos") ? [{ rotulo: "Grupos e acessos", icone: Building2, href: "/admin/grupos" }] : []),
+  ];
+  const itensDoSistema = [
+    ...(pagina("usuarios") ? [{ rotulo: "Usuários", icone: UsersRound, href: "/admin/usuarios" }] : []),
+    ...(pagina("regras") ? [{ rotulo: "Regras do sistema", icone: SlidersHorizontal, href: "/admin/regras" }] : []),
+  ];
   const grupos: GrupoMenu[] = [
-    {
-      titulo: "Dados",
-      itens: [
-        { rotulo: "Auditoria", icone: ShieldAlert, href: "/admin/auditoria" },
-        { rotulo: "Grupos e acessos", icone: Building2, href: "/admin/grupos" },
-      ],
-    },
-    ...(pode(perfil, "gerir_usuarios")
-      ? [
-          {
-            titulo: "Sistema",
-            itens: [
-              { rotulo: "Usuários", icone: UsersRound, href: "/admin/usuarios" },
-              ...(pode(perfil, "gerir_regras") ? [{ rotulo: "Regras do sistema", icone: SlidersHorizontal, href: "/admin/regras" }] : []),
-            ],
-          },
-        ]
-      : []),
+    ...(itensDosDados.length ? [{ titulo: "Dados", itens: itensDosDados }] : []),
+    ...(itensDoSistema.length ? [{ titulo: "Sistema", itens: itensDoSistema }] : []),
     { titulo: "Cliente", itens: [{ rotulo: "Ver o painel do cliente", icone: LayoutDashboard, href: "/" }] },
   ];
   return (
-    <AdminShell grupos={grupos} usuario={usuario} perfil={ROTULO_DO_PERFIL[perfil]}>
+    <AdminShell grupos={grupos} usuario={usuario} perfil={ROTULO_DO_PERFIL[quem.perfil]}>
       {children}
     </AdminShell>
   );
