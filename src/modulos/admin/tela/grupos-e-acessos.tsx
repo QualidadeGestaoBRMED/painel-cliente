@@ -1,15 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 
 import { TituloDaPagina } from "@/src/modulos/admin/tela/area";
 import { Button } from "@/src/compartilhado/ui/button";
 import { Input } from "@/src/compartilhado/ui/input";
-import { Label } from "@/src/compartilhado/ui/label";
 import { normalizeText } from "@/src/compartilhado/normalize";
 import { cn } from "@/src/compartilhado/utils";
+
+// Grupos e acessos no molde do Django admin: uma lista por modelo (busca, filtro e "Adicionar") e um
+// formulário por registro (Salvar, Excluir). O estado da tela fica na URL, então voltar funciona:
+//   ?aba=acessos|grupos   lista (com &q= e &filtro=<grupoId> nos acessos)
+//   ?acesso=novo          formulário de acesso novo; ?acesso=<email>|<grupoId> edita
+//   ?grupo=novo           liberar grupo; ?grupo=<grupoId> mostra o grupo
 
 type Grupo = { grupoId: string; grupoNome: string; atualizadoPor: string; atualizadoEm: string };
 type Acesso = { email: string; grupoId: string; empresas: string[]; criadoPor: string; criadoEm: string };
@@ -18,6 +25,7 @@ type Dados = { grupos: Grupo[]; acessos: Acesso[]; disponiveis: GrupoDoBrNet[] }
 type Empresa = { empresaId: string; nome: string; demandas: number };
 
 const dia = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+const chaveDoAcesso = (acesso: Pick<Acesso, "email" | "grupoId">) => `${acesso.email}|${acesso.grupoId}`;
 
 async function chamar<T = null>(url: string, init?: RequestInit): Promise<T> {
   const resposta = await fetch(url, {
@@ -31,74 +39,183 @@ async function chamar<T = null>(url: string, init?: RequestInit): Promise<T> {
   return corpo;
 }
 
-function Secao({ titulo, descricao, children }: { titulo: string; descricao: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-xl border border-[#DFE0E2] bg-white p-5 dark:border-border dark:bg-card sm:p-6">
-      <h2 className="text-[17px] font-medium text-[#193B4F] dark:text-foreground">{titulo}</h2>
-      <p className="mt-1 text-[13px] text-muted-foreground">{descricao}</p>
-      <div className="mt-5 space-y-5">{children}</div>
-    </section>
-  );
+const SELECT =
+  "h-9 w-full max-w-md rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const LINK = "font-medium text-[#1F6F9F] hover:underline";
+
+function Caixa({ children, className }: { children: ReactNode; className?: string }) {
+  return <section className={cn("rounded-lg border border-[#DFE0E2] bg-white", className)}>{children}</section>;
 }
 
-const SELECT =
-  "h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-
-// Libera um grupo do BR NET no painel. A lista vem das demandas NR-01 do Pipefy: o grupo é o do
-// registro "DB - BR NET" ligado ao card pai.
-function NovoGrupo({ disponiveis, cadastrados, onSalvo }: { disponiveis: GrupoDoBrNet[]; cadastrados: Grupo[]; onSalvo: () => void }) {
-  const [grupoId, setGrupoId] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
-  const jaCadastrados = new Set(cadastrados.map((grupo) => grupo.grupoId));
-  const opcoes = disponiveis.filter((grupo) => !jaCadastrados.has(grupo.grupoId));
-
-  const salvar = async () => {
-    setErro(null);
-    try {
-      await chamar("/api/admin/grupos", { method: "POST", body: JSON.stringify({ grupoId }) });
-      setGrupoId("");
-      onSalvo();
-    } catch (error) {
-      setErro((error as Error).message);
-    }
-  };
-
+function Tabela({ cabecalho, linhas, vazio }: { cabecalho: string[]; linhas: ReactNode[][]; vazio: string }) {
+  if (linhas.length === 0) return <p className="px-4 py-6 text-sm text-[#767A7B]">{vazio}</p>;
   return (
-    <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-      <div className="space-y-1.5">
-        <Label htmlFor="grupo-id">Grupo do BR NET</Label>
-        <select id="grupo-id" className={SELECT} value={grupoId} onChange={(e) => setGrupoId(e.target.value)}>
-          <option value="">Escolha… ({opcoes.length} grupos com NR-01 no Pipefy)</option>
-          {opcoes.map((grupo) => (
-            <option key={grupo.grupoId} value={grupo.grupoId}>
-              {grupo.grupoNome} · {grupo.grupoId} · {grupo.demandas} demanda(s)
-            </option>
+    <div className="overflow-x-auto">
+      <table className="w-full text-[13px]">
+        <thead className="border-b border-[#DFE0E2] bg-[#F7F7F7] text-left text-[11px] uppercase tracking-wide text-[#767A7B]">
+          <tr>
+            {cabecalho.map((titulo) => (
+              <th key={titulo} className="px-4 py-2 font-medium">
+                {titulo}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((linha, index) => (
+            <tr key={index} className="border-b border-[#EFEFEF] last:border-0 even:bg-[#FAFAFA]">
+              {linha.map((celula, coluna) => (
+                <td key={coluna} className="px-4 py-2 align-top">
+                  {celula}
+                </td>
+              ))}
+            </tr>
           ))}
-        </select>
-      </div>
-      <Button type="button" onClick={salvar} disabled={!grupoId}>
-        Liberar grupo
-      </Button>
-      {erro ? <p className="text-xs text-critico md:col-span-2">{erro}</p> : null}
+        </tbody>
+      </table>
     </div>
   );
 }
 
-// E-mail → grupo, com as empresas (empresa_id do BR NET) que ele vê (nenhuma marcada = o grupo inteiro).
-function NovoAcesso({ grupos, onSalvo }: { grupos: Grupo[]; onSalvo: () => void }) {
-  const [email, setEmail] = useState("");
-  const [grupoId, setGrupoId] = useState("");
+// Linha do formulário: rótulo à esquerda e campo à direita, com a ajuda embaixo.
+function Campo({ rotulo, ajuda, children }: { rotulo: string; ajuda?: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1.5 border-b border-[#EFEFEF] px-4 py-3 last:border-0 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4">
+      <span className="pt-2 text-[13px] font-medium text-[#193B4F]">{rotulo}</span>
+      <div className="min-w-0">
+        {children}
+        {ajuda ? <p className="mt-1 text-[12px] text-[#9EA2A3]">{ajuda}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+// Barra de envio: Excluir à esquerda, salvar à direita.
+function Envio({ excluir, children }: { excluir?: () => void; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-lg border-t border-[#DFE0E2] bg-[#F7F7F7] px-4 py-3">
+      {excluir ? (
+        <Button type="button" variant="ghost" className="text-critico hover:bg-critico/10 hover:text-critico" onClick={excluir}>
+          Excluir
+        </Button>
+      ) : (
+        <span />
+      )}
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
+function Erro({ texto }: { texto: string | null }) {
+  return texto ? <p className="rounded-md border border-critico/40 bg-critico/10 px-4 py-2 text-sm text-critico">{texto}</p> : null;
+}
+
+function useNavegar() {
+  const router = useRouter();
+  const pathname = usePathname();
+  return useCallback(
+    (params: Record<string, string | null>) => {
+      const busca = new URLSearchParams();
+      for (const [chave, valor] of Object.entries(params)) if (valor) busca.set(chave, valor);
+      const texto = busca.toString();
+      router.push(texto ? `${pathname}?${texto}` : pathname);
+    },
+    [router, pathname],
+  );
+}
+
+// ---------- Acessos ----------
+
+function ListaDeAcessos({ dados }: { dados: Dados }) {
+  const params = useSearchParams();
+  const navegar = useNavegar();
+  const q = params.get("q") ?? "";
+  const filtro = params.get("filtro") ?? "";
+  const [busca, setBusca] = useState(q);
+  useEffect(() => setBusca(q), [q]);
+
+  const nomeDoGrupo = new Map(dados.grupos.map((grupo) => [grupo.grupoId, grupo.grupoNome]));
+  const porGrupo = new Map<string, number>();
+  for (const acesso of dados.acessos) porGrupo.set(acesso.grupoId, (porGrupo.get(acesso.grupoId) ?? 0) + 1);
+  const visiveis = dados.acessos.filter(
+    (acesso) => (!filtro || acesso.grupoId === filtro) && normalizeText(acesso.email).includes(normalizeText(q)),
+  );
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_14rem]">
+      <Caixa>
+        <form
+          className="flex flex-wrap items-center gap-2 border-b border-[#DFE0E2] px-4 py-3"
+          onSubmit={(evento) => {
+            evento.preventDefault();
+            navegar({ aba: "acessos", q: busca.trim() || null, filtro: filtro || null });
+          }}
+        >
+          <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="E-mail" className="h-9 max-w-xs" />
+          <Button type="submit" variant="outline" size="sm">
+            Pesquisar
+          </Button>
+          <span className="ml-auto text-[12px] text-[#767A7B]">
+            {visiveis.length} de {dados.acessos.length} acesso(s)
+          </span>
+        </form>
+        <Tabela
+          vazio={dados.acessos.length === 0 ? "Nenhum acesso cadastrado." : "Nenhum acesso com esse filtro."}
+          cabecalho={["E-mail", "Grupo", "Unidades", "Cadastrado"]}
+          linhas={visiveis.map((acesso) => [
+            <Link key="e" className={LINK} href={`?acesso=${encodeURIComponent(chaveDoAcesso(acesso))}`}>
+              {acesso.email}
+            </Link>,
+            nomeDoGrupo.get(acesso.grupoId) ?? acesso.grupoId,
+            acesso.empresas.length === 0 ? "Todas" : `${acesso.empresas.length} empresa(s)`,
+            <span key="c" className="text-[#767A7B]">
+              {dia.format(new Date(acesso.criadoEm))} · {acesso.criadoPor}
+            </span>,
+          ])}
+        />
+      </Caixa>
+
+      <Caixa className="h-fit">
+        <h3 className="border-b border-[#DFE0E2] px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-[#767A7B]">Filtro: por grupo</h3>
+        <ul className="max-h-[28rem] overflow-y-auto py-1 text-[13px]">
+          {[{ grupoId: "", grupoNome: "Todos", total: dados.acessos.length }, ...dados.grupos.map((g) => ({ ...g, total: porGrupo.get(g.grupoId) ?? 0 }))].map(
+            (item) => (
+              <li key={item.grupoId || "todos"}>
+                <button
+                  type="button"
+                  onClick={() => navegar({ aba: "acessos", q: q || null, filtro: item.grupoId || null })}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 px-4 py-1.5 text-left hover:bg-[#F7F7F7]",
+                    filtro === item.grupoId ? "font-medium text-[#193B4F]" : "text-[#1F6F9F]",
+                  )}
+                >
+                  <span className="truncate">{item.grupoNome}</span>
+                  <span className="text-[12px] text-[#9EA2A3]">{item.total}</span>
+                </button>
+              </li>
+            ),
+          )}
+        </ul>
+      </Caixa>
+    </div>
+  );
+}
+
+// Acesso novo ou edição. Na edição, e-mail e grupo são a chave do registro e ficam travados.
+function FormularioDeAcesso({ dados, atual, onSalvo }: { dados: Dados; atual: Acesso | null; onSalvo: () => void }) {
+  const navegar = useNavegar();
+  const [email, setEmail] = useState(atual?.email ?? "");
+  const [grupoId, setGrupoId] = useState(atual?.grupoId ?? "");
   const [unidades, setUnidades] = useState<Empresa[] | null>(null);
   // "Todas" vale para o grupo inteiro, inclusive unidades que entrarem depois; marcar uma a uma fixa a lista.
-  const [todas, setTodas] = useState(true);
-  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const [todas, setTodas] = useState(!atual || atual.empresas.length === 0);
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set(atual?.empresas ?? []));
   const [filtro, setFiltro] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     setUnidades(null);
-    setTodas(true);
-    setMarcadas(new Set());
     if (!grupoId) return;
     let cancelado = false;
     chamar<{ empresas: Empresa[] }>(`/api/admin/grupos/unidades?grupoId=${encodeURIComponent(grupoId)}`)
@@ -109,110 +226,314 @@ function NovoAcesso({ grupos, onSalvo }: { grupos: Grupo[]; onSalvo: () => void 
     };
   }, [grupoId]);
 
+  const trocarGrupo = (id: string) => {
+    setGrupoId(id);
+    setTodas(true);
+    setMarcadas(new Set());
+  };
+
   const visiveis = useMemo(
     () => (unidades ?? []).filter((unidade) => normalizeText(`${unidade.nome} ${unidade.empresaId}`).includes(normalizeText(filtro))),
     [unidades, filtro],
   );
+  // Empresa marcada que saiu do grupo não volta a ser gravada.
+  const validas = useMemo(() => new Set((unidades ?? []).map((u) => u.empresaId).filter((id) => marcadas.has(id))), [unidades, marcadas]);
 
-  const salvar = async () => {
+  const alternar = (empresaId: string) => {
+    const proximo = new Set(todas ? (unidades ?? []).map((unidade) => unidade.empresaId) : validas);
+    if (proximo.has(empresaId)) proximo.delete(empresaId);
+    else proximo.add(empresaId);
+    setTodas(false);
+    setMarcadas(proximo);
+  };
+
+  const salvar = async (depois: "lista" | "outro") => {
     setErro(null);
+    setSalvando(true);
     try {
       await chamar("/api/admin/acessos", {
         method: "POST",
-        body: JSON.stringify({ email: email.trim(), grupoId, empresas: todas ? [] : [...marcadas] }),
+        body: JSON.stringify({ email: email.trim(), grupoId, empresas: todas ? [] : [...validas] }),
       });
-      setEmail("");
-      setTodas(true);
-      setMarcadas(new Set());
       onSalvo();
+      navegar(depois === "outro" ? { acesso: "novo" } : { aba: "acessos" });
+      if (depois === "outro") {
+        setEmail("");
+        trocarGrupo(grupoId);
+      }
+    } catch (error) {
+      setErro((error as Error).message);
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const excluir = async () => {
+    if (!atual || !window.confirm(`Excluir o acesso de ${atual.email}?`)) return;
+    try {
+      await chamar(`/api/admin/acessos?email=${encodeURIComponent(atual.email)}&grupoId=${encodeURIComponent(atual.grupoId)}`, { method: "DELETE" });
+      onSalvo();
+      navegar({ aba: "acessos" });
     } catch (error) {
       setErro((error as Error).message);
     }
   };
 
-  // Desmarcar uma unidade com "Todas" ligado deixa marcadas todas as outras.
-  const alternar = (nome: string) => {
-    const proximo = new Set(todas ? (unidades ?? []).map((unidade) => unidade.empresaId) : marcadas);
-    if (proximo.has(nome)) proximo.delete(nome);
-    else proximo.add(nome);
-    setTodas(false);
-    setMarcadas(proximo);
-  };
-
-  const alternarTodas = () => {
-    setTodas((atual) => !atual);
-    setMarcadas(new Set());
-  };
+  const pronto = Boolean(email && grupoId && unidades && (todas || validas.size > 0)) && !salvando;
+  const grupoAtual = dados.grupos.find((grupo) => grupo.grupoId === grupoId);
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end">
-        <div className="space-y-1.5">
-          <Label htmlFor="acesso-email">E-mail</Label>
-          <Input id="acesso-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="pessoa@cliente.com.br" />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="acesso-grupo">Grupo</Label>
-          <select id="acesso-grupo" className={SELECT} value={grupoId} onChange={(e) => setGrupoId(e.target.value)}>
-            <option value="">Escolha…</option>
-            {grupos.map((grupo) => (
-              <option key={grupo.grupoId} value={grupo.grupoId}>
-                {grupo.grupoNome} · {grupo.grupoId}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Button type="button" onClick={salvar} disabled={!email || !grupoId || !unidades || (!todas && marcadas.size === 0)}>
-          Salvar acesso
-        </Button>
-      </div>
-      {grupoId ? (
-        <div className="rounded-lg border border-border">
-          <div className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2">
-            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-              <input type="checkbox" checked={todas} onChange={alternarTodas} disabled={!unidades} />
-              Todas ({unidades?.length ?? "…"})
-            </label>
-            <span className="text-xs text-muted-foreground">
-              {todas
-                ? "Vê o grupo inteiro, inclusive unidades novas"
-                : marcadas.size === 0
-                  ? "Marque ao menos uma unidade"
-                  : `${marcadas.size} de ${unidades?.length ?? 0} marcada(s)`}
-            </span>
-            <Input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Filtrar unidades" className="ml-auto h-8 max-w-[16rem]" />
-          </div>
-          {!unidades ? (
-            <p className="flex items-center gap-2 px-3 py-4 text-xs text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando unidades…
+      <Erro texto={erro} />
+      <Caixa>
+        <Campo rotulo="E-mail" ajuda={atual ? undefined : "O cliente entra com a conta Google deste e-mail."}>
+          {atual ? (
+            <p className="pt-2 text-sm">{atual.email}</p>
+          ) : (
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="pessoa@cliente.com.br" className="h-9 max-w-md" />
+          )}
+        </Campo>
+        <Campo rotulo="Grupo">
+          {atual ? (
+            <p className="pt-2 text-sm">
+              {grupoAtual?.grupoNome ?? atual.grupoId} <span className="text-[#9EA2A3]">· {atual.grupoId}</span>
             </p>
           ) : (
-            <ul className="grid max-h-64 gap-x-4 overflow-y-auto px-3 py-2 sm:grid-cols-2">
-              {visiveis.map((unidade) => (
-                <li key={unidade.empresaId}>
-                  <label className="flex cursor-pointer items-center gap-2 py-1 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={todas || marcadas.has(unidade.empresaId)}
-                      onChange={() => alternar(unidade.empresaId)}
-                    />
-                    <span className="truncate" title={`${unidade.nome} · empresa_id ${unidade.empresaId}`}>
-                      {unidade.nome}
-                    </span>
-                    {unidade.demandas > 1 ? <span className="shrink-0 text-xs text-muted-foreground">{unidade.demandas} demandas</span> : null}
-                  </label>
-                </li>
+            <select className={SELECT} value={grupoId} onChange={(e) => trocarGrupo(e.target.value)}>
+              <option value="">---------</option>
+              {dados.grupos.map((grupo) => (
+                <option key={grupo.grupoId} value={grupo.grupoId}>
+                  {grupo.grupoNome} · {grupo.grupoId}
+                </option>
               ))}
-            </ul>
+            </select>
           )}
-        </div>
-      ) : null}
-      {erro ? <p className="text-xs text-critico">{erro}</p> : null}
+        </Campo>
+        <Campo rotulo="Unidades" ajuda={grupoId ? "“Todas” inclui as unidades que entrarem no grupo depois." : "Escolha o grupo primeiro."}>
+          {grupoId ? (
+            <div className="rounded-md border border-[#DFE0E2]">
+              <div className="flex flex-wrap items-center gap-3 border-b border-[#DFE0E2] px-3 py-2">
+                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                  <input
+                    type="checkbox"
+                    checked={todas}
+                    disabled={!unidades}
+                    onChange={() => {
+                      setTodas((valor) => !valor);
+                      setMarcadas(new Set());
+                    }}
+                  />
+                  Todas ({unidades?.length ?? "…"})
+                </label>
+                {!todas ? <span className="text-xs text-[#767A7B]">{validas.size} marcada(s)</span> : null}
+                <Input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Filtrar" className="ml-auto h-8 max-w-[14rem]" />
+              </div>
+              {!unidades ? (
+                <p className="flex items-center gap-2 px-3 py-4 text-xs text-[#767A7B]">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando unidades…
+                </p>
+              ) : (
+                <ul className="grid max-h-72 gap-x-4 overflow-y-auto px-3 py-2 sm:grid-cols-2">
+                  {visiveis.map((unidade) => (
+                    <li key={unidade.empresaId}>
+                      <label className="flex cursor-pointer items-center gap-2 py-1 text-sm">
+                        <input type="checkbox" checked={todas || validas.has(unidade.empresaId)} onChange={() => alternar(unidade.empresaId)} />
+                        <span className="truncate" title={`${unidade.nome} · empresa_id ${unidade.empresaId}`}>
+                          {unidade.nome}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <p className="pt-2 text-sm text-[#9EA2A3]">—</p>
+          )}
+        </Campo>
+        <Envio excluir={atual ? () => void excluir() : undefined}>
+          {!atual ? (
+            <Button type="button" variant="outline" disabled={!pronto} onClick={() => void salvar("outro")}>
+              Salvar e adicionar outro
+            </Button>
+          ) : null}
+          <Button type="button" disabled={!pronto} onClick={() => void salvar("lista")}>
+            {salvando ? <Loader2 className="size-4 animate-spin" /> : null}
+            Salvar
+          </Button>
+        </Envio>
+      </Caixa>
     </div>
   );
 }
 
+// ---------- Grupos ----------
+
+function ListaDeGrupos({ dados }: { dados: Dados }) {
+  const porGrupo = new Map<string, number>();
+  for (const acesso of dados.acessos) porGrupo.set(acesso.grupoId, (porGrupo.get(acesso.grupoId) ?? 0) + 1);
+  return (
+    <Caixa>
+      <p className="border-b border-[#DFE0E2] px-4 py-3 text-[12px] text-[#767A7B]">
+        {dados.grupos.length} grupo(s) liberado(s) de {dados.disponiveis.length} com NR-01 no Pipefy. Só os liberados aparecem no painel e na auditoria.
+      </p>
+      <Tabela
+        vazio="Nenhum grupo liberado."
+        cabecalho={["Grupo", "grupo_id", "Acessos", "Liberado"]}
+        linhas={dados.grupos.map((grupo) => [
+          <Link key="g" className={LINK} href={`?grupo=${encodeURIComponent(grupo.grupoId)}`}>
+            {grupo.grupoNome}
+          </Link>,
+          grupo.grupoId,
+          porGrupo.get(grupo.grupoId) ?? 0,
+          <span key="l" className="text-[#767A7B]">
+            {dia.format(new Date(grupo.atualizadoEm))} · {grupo.atualizadoPor}
+          </span>,
+        ])}
+      />
+    </Caixa>
+  );
+}
+
+function LiberarGrupo({ dados, onSalvo }: { dados: Dados; onSalvo: () => void }) {
+  const navegar = useNavegar();
+  const [grupoId, setGrupoId] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const liberados = new Set(dados.grupos.map((grupo) => grupo.grupoId));
+  const opcoes = dados.disponiveis.filter((grupo) => !liberados.has(grupo.grupoId));
+
+  const salvar = async () => {
+    setErro(null);
+    try {
+      await chamar("/api/admin/grupos", { method: "POST", body: JSON.stringify({ grupoId }) });
+      onSalvo();
+      navegar({ grupo: grupoId });
+    } catch (error) {
+      setErro((error as Error).message);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <Erro texto={erro} />
+      <Caixa>
+        <Campo rotulo="Grupo do BR NET" ajuda={'Grupos com demanda NR-01 no Pipefy, pelo registro "DB - BR NET" do card pai.'}>
+          <select className={SELECT} value={grupoId} onChange={(e) => setGrupoId(e.target.value)}>
+            <option value="">--------- ({opcoes.length} disponíveis)</option>
+            {opcoes.map((grupo) => (
+              <option key={grupo.grupoId} value={grupo.grupoId}>
+                {grupo.grupoNome} · {grupo.grupoId} · {grupo.demandas} demanda(s)
+              </option>
+            ))}
+          </select>
+        </Campo>
+        <Envio>
+          <Button type="button" disabled={!grupoId} onClick={() => void salvar()}>
+            Salvar
+          </Button>
+        </Envio>
+      </Caixa>
+    </div>
+  );
+}
+
+function DetalheDoGrupo({ dados, grupo, onSalvo }: { dados: Dados; grupo: Grupo; onSalvo: () => void }) {
+  const navegar = useNavegar();
+  const [erro, setErro] = useState<string | null>(null);
+  const acessos = dados.acessos.filter((acesso) => acesso.grupoId === grupo.grupoId);
+
+  const excluir = async () => {
+    const aviso = acessos.length > 0 ? ` Os ${acessos.length} acesso(s) a este grupo também serão excluídos.` : "";
+    if (!window.confirm(`Excluir o grupo ${grupo.grupoNome}?${aviso}`)) return;
+    try {
+      await chamar(`/api/admin/grupos?grupoId=${encodeURIComponent(grupo.grupoId)}`, { method: "DELETE" });
+      onSalvo();
+      navegar({ aba: "grupos" });
+    } catch (error) {
+      setErro((error as Error).message);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <Erro texto={erro} />
+      <Caixa>
+        <Campo rotulo="grupo_id">
+          <p className="pt-2 text-sm">{grupo.grupoId}</p>
+        </Campo>
+        <Campo rotulo="Liberado">
+          <p className="pt-2 text-sm">
+            {dia.format(new Date(grupo.atualizadoEm))} · {grupo.atualizadoPor}
+          </p>
+        </Campo>
+        <Campo rotulo="Acessos">
+          {acessos.length === 0 ? (
+            <p className="pt-2 text-sm text-[#9EA2A3]">Nenhum e-mail tem acesso a este grupo.</p>
+          ) : (
+            <ul className="space-y-1 pt-2 text-sm">
+              {acessos.map((acesso) => (
+                <li key={acesso.email}>
+                  <Link className={LINK} href={`?acesso=${encodeURIComponent(chaveDoAcesso(acesso))}`}>
+                    {acesso.email}
+                  </Link>{" "}
+                  <span className="text-[#9EA2A3]">· {acesso.empresas.length === 0 ? "todas as unidades" : `${acesso.empresas.length} empresa(s)`}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Campo>
+        <Envio excluir={() => void excluir()}>
+          <Button type="button" variant="outline" onClick={() => navegar({ aba: "grupos" })}>
+            Voltar
+          </Button>
+        </Envio>
+      </Caixa>
+    </div>
+  );
+}
+
+// ---------- Página ----------
+
+function Abas({ aba }: { aba: "acessos" | "grupos" }) {
+  return (
+    <nav className="mb-4 flex gap-1 border-b border-[#DFE0E2] text-sm">
+      {(["acessos", "grupos"] as const).map((item) => (
+        <Link
+          key={item}
+          href={`?aba=${item}`}
+          className={cn(
+            "-mb-px border-b-2 px-3 py-2",
+            aba === item ? "border-[#193B4F] font-medium text-[#193B4F]" : "border-transparent text-[#767A7B] hover:text-[#193B4F]",
+          )}
+        >
+          {item === "acessos" ? "Acessos" : "Grupos"}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+function Migalhas({ itens }: { itens: Array<{ rotulo: string; href?: string }> }) {
+  return (
+    <p className="mb-2 text-[12px] text-[#767A7B]">
+      {itens.map((item, index) => (
+        <span key={item.rotulo}>
+          {index > 0 ? " › " : ""}
+          {item.href ? (
+            <Link className="hover:underline" href={item.href}>
+              {item.rotulo}
+            </Link>
+          ) : (
+            item.rotulo
+          )}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 export function GruposEAcessos() {
+  const params = useSearchParams();
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -224,126 +545,75 @@ export function GruposEAcessos() {
       })
       .catch((error: Error) => setErro(error.message));
   }, []);
-
   useEffect(carregar, [carregar]);
 
-  const remover = async (url: string, confirmacao: string) => {
-    if (!window.confirm(confirmacao)) return;
-    try {
-      await chamar(url, { method: "DELETE" });
-      carregar();
-    } catch (error) {
-      setErro((error as Error).message);
-    }
-  };
+  const acessoParam = params.get("acesso");
+  const grupoParam = params.get("grupo");
+  const aba = params.get("aba") === "grupos" ? "grupos" : "acessos";
+  const vendoGrupo = grupoParam;
 
-  const nomeDoGrupo = new Map((dados?.grupos ?? []).map((grupo) => [grupo.grupoId, grupo.grupoNome]));
+  let conteudo: ReactNode;
+  if (!dados) {
+    conteudo = (
+      <p className="flex items-center gap-2 text-sm text-[#767A7B]">
+        <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+      </p>
+    );
+  } else if (acessoParam) {
+    const atual = acessoParam === "novo" ? null : (dados.acessos.find((acesso) => chaveDoAcesso(acesso) === acessoParam) ?? null);
+    conteudo =
+      acessoParam !== "novo" && !atual ? (
+        <Erro texto="Este acesso não existe mais." />
+      ) : (
+        <>
+          <Migalhas itens={[{ rotulo: "Acessos", href: "?aba=acessos" }, { rotulo: atual ? atual.email : "Adicionar acesso" }]} />
+          <TituloDaPagina titulo={atual ? "Alterar acesso" : "Adicionar acesso"} />
+          <FormularioDeAcesso key={acessoParam} dados={dados} atual={atual} onSalvo={carregar} />
+        </>
+      );
+  } else if (vendoGrupo) {
+    const grupo = vendoGrupo === "novo" ? null : (dados.grupos.find((item) => item.grupoId === vendoGrupo) ?? null);
+    conteudo =
+      vendoGrupo === "novo" ? (
+        <>
+          <Migalhas itens={[{ rotulo: "Grupos", href: "?aba=grupos" }, { rotulo: "Liberar grupo" }]} />
+          <TituloDaPagina titulo="Liberar grupo" />
+          <LiberarGrupo dados={dados} onSalvo={carregar} />
+        </>
+      ) : grupo ? (
+        <>
+          <Migalhas itens={[{ rotulo: "Grupos", href: "?aba=grupos" }, { rotulo: grupo.grupoNome }]} />
+          <TituloDaPagina titulo={grupo.grupoNome} />
+          <DetalheDoGrupo dados={dados} grupo={grupo} onSalvo={carregar} />
+        </>
+      ) : (
+        <Erro texto="Este grupo não está liberado." />
+      );
+  } else {
+    conteudo = (
+      <>
+        <TituloDaPagina
+          titulo="Grupos e acessos"
+          descricao="Grupos do BR NET liberados no painel e os e-mails de clientes que veem cada um."
+          acoes={
+            <Button asChild>
+              <Link href={aba === "acessos" ? "?acesso=novo" : "?grupo=novo"}>
+                <Plus className="size-4" />
+                {aba === "acessos" ? "Adicionar acesso" : "Liberar grupo"}
+              </Link>
+            </Button>
+          }
+        />
+        <Abas aba={aba} />
+        {aba === "acessos" ? <ListaDeAcessos dados={dados} /> : <ListaDeGrupos dados={dados} />}
+      </>
+    );
+  }
 
   return (
-    <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-5 p-4 sm:p-6 lg:p-8">
-          <TituloDaPagina
-            titulo="Grupos e acessos"
-            descricao="Libere os grupos do BR NET no painel e defina quais e-mails de clientes veem quais unidades."
-          />
-          {erro ? <p className="rounded-md border border-critico/40 bg-critico/10 px-4 py-2 text-sm text-critico">{erro}</p> : null}
-          {!dados ? (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
-            </p>
-          ) : (
-            <>
-              <Secao
-                titulo="Grupos"
-                descricao='Grupos do BR NET com demanda NR-01 no Pipefy (pelo registro "DB - BR NET" do card pai). Só os liberados aparecem no painel e na auditoria.'
-              >
-                <NovoGrupo disponiveis={dados.disponiveis} cadastrados={dados.grupos} onSalvo={carregar} />
-                <Tabela
-                  vazio="Nenhum grupo cadastrado."
-                  cabecalho={["grupo_id", "Grupo", "Liberado", ""]}
-                  linhas={dados.grupos.map((grupo) => [
-                    grupo.grupoId,
-                    grupo.grupoNome,
-                    `${dia.format(new Date(grupo.atualizadoEm))} · ${grupo.atualizadoPor}`,
-                    <BotaoRemover
-                      key="x"
-                      rotulo={`Remover o grupo ${grupo.grupoNome}`}
-                      onClick={() =>
-                        remover(
-                          `/api/admin/grupos?grupoId=${encodeURIComponent(grupo.grupoId)}`,
-                          `Remover ${grupo.grupoNome}? Os acessos a este grupo também serão apagados.`,
-                        )
-                      }
-                    />,
-                  ])}
-                />
-              </Secao>
-
-              <Secao
-                titulo="Quem vê o quê"
-                descricao="Cada e-mail só entra no painel se estiver aqui, e só vê as unidades marcadas (ou todas do grupo). O login é com a conta Google desse e-mail."
-              >
-                <NovoAcesso grupos={dados.grupos} onSalvo={carregar} />
-                <Tabela
-                  vazio="Nenhum acesso cadastrado."
-                  cabecalho={["E-mail", "Grupo", "Unidades", "Cadastrado", ""]}
-                  linhas={dados.acessos.map((acesso) => [
-                    acesso.email,
-                    nomeDoGrupo.get(acesso.grupoId) ?? acesso.grupoId,
-                    acesso.empresas.length === 0 ? "Todas" : <span title={acesso.empresas.join(", ")}>{acesso.empresas.length} empresa(s)</span>,
-                    `${dia.format(new Date(acesso.criadoEm))} · ${acesso.criadoPor}`,
-                    <BotaoRemover
-                      key="x"
-                      rotulo={`Remover o acesso de ${acesso.email}`}
-                      onClick={() =>
-                        remover(
-                          `/api/admin/acessos?email=${encodeURIComponent(acesso.email)}&grupoId=${encodeURIComponent(acesso.grupoId)}`,
-                          `Remover o acesso de ${acesso.email} a ${nomeDoGrupo.get(acesso.grupoId) ?? acesso.grupoId}?`,
-                        )
-                      }
-                    />,
-                  ])}
-                />
-              </Secao>
-            </>
-          )}
-    </div>
-  );
-}
-
-function BotaoRemover({ rotulo, onClick }: { rotulo: string; onClick: () => void }) {
-  return (
-    <Button type="button" variant="ghost" size="icon" onClick={onClick} aria-label={rotulo} title={rotulo}>
-      <Trash2 className="h-4 w-4" />
-    </Button>
-  );
-}
-
-function Tabela({ cabecalho, linhas, vazio }: { cabecalho: string[]; linhas: React.ReactNode[][]; vazio: string }) {
-  if (linhas.length === 0) return <p className="text-sm text-muted-foreground">{vazio}</p>;
-  return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-          <tr>
-            {cabecalho.map((titulo, index) => (
-              <th key={index} className="px-3 py-2 font-medium">
-                {titulo}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border/70">
-          {linhas.map((linha, index) => (
-            <tr key={index}>
-              {linha.map((celula, coluna) => (
-                <td key={coluna} className={cn("px-3 py-2", coluna === linha.length - 1 && "w-10 text-right")}>
-                  {celula}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="mx-auto flex w-full max-w-[72rem] flex-col p-4 sm:p-6 lg:p-8">
+      <Erro texto={erro} />
+      {conteudo}
     </div>
   );
 }
