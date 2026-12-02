@@ -198,7 +198,6 @@ export const CAMPOS_LIDOS = [
   CAMPO.dataDaVisita,
   CAMPO.relatorioDaVisita,
   CAMPO.documentoSeguranca,
-  CAMPO.prazoDeEntrega,
   CAMPO.servicoRdt,
   CAMPO.servicoMapeamento,
   CAMPO.objetivoDaAnalise,
@@ -245,7 +244,7 @@ export function analisarGrupo({
       const fatos = fatosDaAep({ filho: card, tipo, solicitadaEm, temPesquisa: Boolean(item), avaliacao, agora });
       const pesquisa = item ? pesquisaDoCliente(item, fatos, avaliacao, SERVICOS[tipo].sigla) : null;
       const desdeDaVisita = card.fases.find((fase) => normalizeText(fase.nome).includes("agendamento de visita"))?.entrada ?? null;
-      const jornada = jornadaDaUnidade({ fatos, quorum: pesquisa?.quorum ?? null, desdeDaVisita, agora });
+      const jornada = jornadaDaUnidade({ fatos, quorum: pesquisa?.quorum ?? null, desdeDaVisita });
       const servico: ClienteServico = {
         tipo,
         label: SERVICOS[tipo].label,

@@ -71,8 +71,9 @@ export type ClienteAtividade = {
 };
 
 export type ClienteEntrega = {
-  tipo: "prevista" | "aguardando" | "entregue" | "nao_iniciada" | "em_definicao";
-  // "Previsto para 21/11", "Aguardando quórum mínimo", "Entregue"...
+  // Sem previsão de data por enquanto: o cliente não recebe prazo de entrega.
+  tipo: "aguardando" | "em_elaboracao" | "entregue" | "nao_iniciada";
+  // "Aguardando quórum mínimo", "Em elaboração", "Entregue"...
   label: string;
   data: string | null;
 };

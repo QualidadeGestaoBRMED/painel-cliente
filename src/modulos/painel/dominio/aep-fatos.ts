@@ -10,7 +10,6 @@ export const CAMPO = {
   dataDaVisita: "informar_data_da_realiza_o_da_visita",
   relatorioDaVisita: "anexar_relat_rio_elaborado",
   documentoSeguranca: "documento_seguran_a_pdf",
-  prazoDeEntrega: "prazo_de_entrega_do_relat_rio",
   servicoRdt: "servi_o_solicitado_rdt",
   objetivoDaAnalise: "objetivo_da_an_lise",
   // No card pai.
@@ -67,7 +66,6 @@ export type AepFatos = {
   questionario: QuestionarioFato;
   elaboracao: ElaboracaoFato;
   entrega: EntregaFato;
-  entregaPrevista: string | null;
 };
 
 const MESES: Record<string, string> = {
@@ -185,6 +183,5 @@ export function fatosDaAep({
     questionario,
     elaboracao,
     entrega: { entregue, em: entregue ? finalizadaCliente : null },
-    entregaPrevista: dataDoPipefy(filho.campos[CAMPO.prazoDeEntrega]?.valor),
   };
 }

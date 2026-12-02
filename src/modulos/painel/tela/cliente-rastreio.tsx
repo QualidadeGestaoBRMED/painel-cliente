@@ -137,9 +137,7 @@ function nosDoRastreio(unidade: ClienteUnidade): No[] {
       titulo: "Elaboração da AEP",
       sub:
         estado === "agora"
-          ? jornada.entrega.tipo === "prevista"
-            ? `entrega prevista ${formatDiaMes(jornada.entrega.data)}`
-            : "em andamento"
+          ? "em andamento"
           : estado === "feito"
             ? elaboracao.fim
               ? `concluída ${formatDiaMes(elaboracao.fim)}`

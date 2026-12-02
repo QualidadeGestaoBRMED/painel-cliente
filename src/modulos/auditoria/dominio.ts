@@ -155,28 +155,6 @@ function achadosDoServico(servico: ServicoAnalisado, unidade: UnidadeAnalisada, 
     });
   }
 
-  if (fatos.elaboracao.estado === "em_andamento") {
-    if (!fatos.entregaPrevista) {
-      achados.push({
-        gravidade: "pendencia",
-        codigo: "sem_previsao_de_entrega",
-        titulo: "Em elaboração sem previsão de entrega",
-        detalhe: "O cliente vê a entrega como \"Em definição\".",
-        card: filho.id,
-        onde: "Prazo de entrega do relatório",
-      });
-    } else if (new Date(fatos.entregaPrevista).getTime() + DIA < agora) {
-      achados.push({
-        gravidade: "pendencia",
-        codigo: "previsao_vencida",
-        titulo: "Previsão de entrega vencida",
-        detalhe: `Previsto para ${data(fatos.entregaPrevista)}. O cliente vê "Nova previsão em breve".`,
-        card: filho.id,
-        onde: "Prazo de entrega do relatório",
-      });
-    }
-  }
-
   return achados;
 }
 

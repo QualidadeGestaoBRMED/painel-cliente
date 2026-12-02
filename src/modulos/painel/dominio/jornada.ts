@@ -78,17 +78,12 @@ const ENTREGA_AGUARDANDO: Record<ClienteAtividade["tipo"], string> = {
   visita: "Aguardando a visita técnica",
 };
 
-function entregaDaJornada(fatos: AepFatos, situacao: ClienteSituacao, atividade: ClienteAtividade | null, agora: number): ClienteEntrega {
+// Sem previsão de data: o prazo de entrega não vai para o cliente por enquanto.
+function entregaDaJornada(fatos: AepFatos, situacao: ClienteSituacao, atividade: ClienteAtividade | null): ClienteEntrega {
   if (situacao === "concluida") return { tipo: "entregue", label: "Entregue", data: fatos.entrega.em };
   if (situacao === "nao_iniciada") return { tipo: "nao_iniciada", label: "Não iniciada", data: null };
   if (atividade) return { tipo: "aguardando", label: ENTREGA_AGUARDANDO[atividade.tipo], data: null };
-  const prevista = formatDiaMes(fatos.entregaPrevista);
-  if (!prevista) return { tipo: "em_definicao", label: "Em definição", data: null };
-  // Previsão que já passou não vai para o cliente: até a BR MED revisar o prazo, ele vê que vem nova data.
-  if (new Date(fatos.entregaPrevista as string).getTime() + 86_400_000 < agora) {
-    return { tipo: "em_definicao", label: "Nova previsão em breve", data: null };
-  }
-  return { tipo: "prevista", label: `Previsto para ${prevista}`, data: fatos.entregaPrevista };
+  return { tipo: "em_elaboracao", label: "Em elaboração", data: null };
 }
 
 // O que a BR MED está fazendo agora, quando nada depende do cliente.
@@ -112,13 +107,11 @@ export function jornadaDaUnidade({
   fatos,
   quorum,
   desdeDaVisita = null,
-  agora = Date.now(),
 }: {
   fatos: AepFatos;
   quorum: ClienteQuorum | null;
   // Desde quando a visita está em aberto (entrada do card no agendamento), para "há N dias".
   desdeDaVisita?: string | null;
-  agora?: number;
 }): ClienteJornada {
   const atividades = fatos.entrega.entregue ? [] : atividadesDoCliente(fatos, quorum, desdeDaVisita);
   const atividade = atividades[0] ?? null;
@@ -141,7 +134,7 @@ export function jornadaDaUnidade({
           : atividade
             ? ACAO_DO_CLIENTE[atividade.tipo]
             : acaoDaBrmed(fatos),
-    entrega: entregaDaJornada(fatos, situacao, atividade, agora),
+    entrega: entregaDaJornada(fatos, situacao, atividade),
     etapas: etapasDaJornada(fatos),
     visitaEm: fatos.visita.data,
     visitaEscolhidaEm: fatos.visita.escolhidaEm,
@@ -245,7 +238,7 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
       responsavel: "brmed",
       estado: elaboracao.status === "concluida" ? "feito" : elaboracao.status === "atual" ? "agora" : "pendente",
       data: elaboracao.status === "concluida" ? elaboracao.fim : null,
-      detalhe: elaboracao.status === "atual" && jornada.entrega.tipo === "prevista" ? `entrega prevista ${formatDiaMes(jornada.entrega.data)}` : null,
+      detalhe: null,
       fonte: "pipefy",
     });
   }

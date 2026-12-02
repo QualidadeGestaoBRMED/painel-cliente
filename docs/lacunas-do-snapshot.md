@@ -50,7 +50,7 @@ Não há etapa de apresentação: depois da elaboração vem a AEP entregue.
 | L11 | Card de pesquisa no Pipefy sem a avaliação no COPSOQ (pela listagem do grupo). | É erro: o questionário aparece como não enviado. No grupo 3272 não há nenhum caso. | Corrigir o card filho ou registrar a avaliação no COPSOQ. |
 | L13 | `quorum_reached_at` vazio nas 57 avaliações do grupo 3272. | Sem quórum atingido, nenhuma coleta encerra pela data, e a elaboração não tem data de início. | Conferir no COPSOQ se o campo é gravado quando o quórum bate. |
 | L12 | O sync do painel-copsoq não pede `lastTimeIn` ao Pipefy. | Nas finalizações vale a última entrada; sem ela, cai na primeira. | O sync deste projeto já grava `lastTimeIn`; em produção, depende do sync que grava o snapshot. |
-| L7 | `prazo_de_entrega_do_relat_rio` não muda quando o prazo passa. | Previsão vencida vira "Nova previsão em breve". | Prazo revisado registrado pela BR MED. |
+| L7 | `prazo_de_entrega_do_relat_rio` não muda quando o prazo passa. | Por enquanto o painel não mostra previsão de entrega ao cliente: durante a elaboração ele vê só "em andamento", e a auditoria não cobra o prazo. | Voltar a mostrar quando a BR MED registrar o prazo revisado. |
 
 ## 3b. Cards excluídos no Pipefy
 

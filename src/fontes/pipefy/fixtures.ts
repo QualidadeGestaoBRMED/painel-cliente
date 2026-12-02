@@ -9,7 +9,6 @@ export function makeRow(overrides: Partial<DashboardRow> & Pick<DashboardRow, "i
     etiqueta: null,
     faseAtual: null,
     agingDias: null,
-    entregaPrevistaAep: null,
     aepAtrasado: false,
     statusCopsoq: null,
     quorumAtingido: null,

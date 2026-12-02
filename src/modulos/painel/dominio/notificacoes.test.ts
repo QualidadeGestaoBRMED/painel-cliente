@@ -37,7 +37,7 @@ function unidade(id: string, pesquisaDaUnidade: ClientePesquisa, quorumEm: strin
       atividade: null,
       atividades: [],
       acao: "",
-      entrega: { tipo: "em_definicao", label: "", data: null },
+      entrega: { tipo: "em_elaboracao", label: "", data: null },
       etapas: [],
       visitaEm: null,
       visitaEscolhidaEm: null,

@@ -68,7 +68,6 @@ export type DashboardRow = {
   etiqueta: string | null;
   faseAtual: string | null;
   agingDias: number | null;
-  entregaPrevistaAep: string | null;
   aepAtrasado: boolean;
   statusCopsoq: string | null;
   quorumAtingido: boolean | null;
