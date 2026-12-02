@@ -10,11 +10,12 @@ import { Label } from "@/src/compartilhado/ui/label";
 import { ROTULO_DO_PERFIL } from "@/src/modulos/acesso/perfis";
 import { TituloDaPagina } from "@/src/modulos/admin/tela/area";
 
-type Usuario = { email: string; perfil: "super_admin" | "customer"; criadoPor: string; criadoEm: string };
+type Usuario = { email: string; perfil: "member" | "customer"; criadoPor: string; criadoEm: string };
 
 const data = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 
-// Quem é da BR MED no painel: super admin (regras e usuários) e customer (grupos, acessos e auditoria).
+// Quem é da BR MED no painel: member (grupos, acessos, auditoria e usuários) e customer (sem usuários).
+// Super admin é só quem está em ALLOWED_EMAILS_NR_01: aparece na lista, mas não se altera aqui.
 // Os clientes não ficam aqui: entram pelo cadastro de acesso a um grupo.
 export function Usuarios() {
   const [usuarios, setUsuarios] = useState<Usuario[] | null>(null);
@@ -50,7 +51,7 @@ export function Usuarios() {
     <div className="mx-auto flex w-full max-w-[60rem] flex-col gap-5 p-4 sm:p-6 lg:p-8">
       <TituloDaPagina
         titulo="Usuários"
-        descricao="Equipe da BR MED com acesso à área administrativa. Customer cadastra grupos e acessos e vê a auditoria; super admin também define as regras do sistema e os usuários."
+        descricao="Equipe da BR MED com acesso à área administrativa. Customer cadastra grupos e acessos e vê a auditoria; member também cadastra os usuários. Super admin vem da configuração do servidor (ALLOWED_EMAILS_NR_01) e é o único que altera as regras do sistema."
       />
 
       <section className="rounded-xl border border-[#DFE0E2] bg-white p-5">
@@ -68,7 +69,7 @@ export function Usuarios() {
               className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
             >
               <option value="customer">{ROTULO_DO_PERFIL.customer}</option>
-              <option value="super_admin">{ROTULO_DO_PERFIL.super_admin}</option>
+              <option value="member">{ROTULO_DO_PERFIL.member}</option>
             </select>
           </div>
           <Button

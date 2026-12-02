@@ -5,10 +5,10 @@ import { listarUsuarios, removerUsuario, salvarUsuario } from "@/src/modulos/ace
 import { superAdminDoEnv } from "@/src/modulos/acesso/servidor";
 import { emailValido } from "@/src/modulos/admin/servidor";
 
-const PERFIS = ["super_admin", "customer"] as const;
+const PERFIS = ["member", "customer"] as const;
 
-// Usuários internos (super admin e customer). Os super admins do ALLOWED_EMAILS_NR_01 vêm à parte: não
-// se alteram pela tela.
+// Usuários internos (member e customer). Super admin é só quem está em ALLOWED_EMAILS_NR_01: vem à
+// parte e não se altera pela tela.
 export const GET = comPermissao("gerir_usuarios", async () => {
   const doEnv = (process.env.ALLOWED_EMAILS_NR_01 ?? "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
   return NextResponse.json({ usuarios: await listarUsuarios(), superAdminsDoEnv: doEnv });

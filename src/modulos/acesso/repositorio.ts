@@ -5,7 +5,7 @@ import { db } from "@/src/infra/db";
 // Tabelas do banco do painel ligadas a acesso (migrations/0001 e 0002):
 //   painel_cliente_grupos    grupos do BR NET (`grupo_id`) liberados no painel, com o nome do grupo;
 //   painel_cliente_acessos   e-mail de cliente → grupo, com as empresas (empresa_id do BR NET) que ele vê (vazio = todas);
-//   painel_cliente_usuarios  e-mails internos com perfil super_admin ou customer.
+//   painel_cliente_usuarios  e-mails internos com perfil member ou customer.
 
 export type GrupoCadastrado = { grupoId: string; grupoNome: string; atualizadoPor: string; atualizadoEm: string };
 
@@ -17,7 +17,7 @@ export type Acesso = {
   criadoEm: string;
 };
 
-export type UsuarioInterno = { email: string; perfil: "super_admin" | "customer"; criadoPor: string; criadoEm: string };
+export type UsuarioInterno = { email: string; perfil: "member" | "customer"; criadoPor: string; criadoEm: string };
 
 async function query<T extends object>(sql: string, params: unknown[] = []) {
   return (await db().query<T>(sql, params)).rows;

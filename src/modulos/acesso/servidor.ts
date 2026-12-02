@@ -6,8 +6,8 @@ import type { Perfil } from "@/src/modulos/acesso/perfis";
 import { pode } from "@/src/modulos/acesso/perfis";
 import { acessosDoEmail, listarGrupos, perfilCadastrado } from "@/src/modulos/acesso/repositorio";
 
-// Super admins de partida: ALLOWED_EMAILS_NR_01 (a mesma lista do painel-copsoq). Valem sempre, mesmo
-// com o banco vazio, para alguém conseguir entrar e cadastrar os demais.
+// Super admins: só os de ALLOWED_EMAILS_NR_01 (a mesma lista do painel-copsoq). Não se cadastram pela
+// tela, e valem mesmo com o banco vazio, para alguém conseguir entrar e cadastrar os demais.
 export function superAdminDoEnv(email: string): boolean {
   return (process.env.ALLOWED_EMAILS_NR_01 ?? "")
     .split(",")
@@ -16,7 +16,7 @@ export function superAdminDoEnv(email: string): boolean {
     .includes(email.toLowerCase());
 }
 
-// Perfil do e-mail: super_admin (env ou banco) > customer (banco) > client (tem acesso a algum grupo).
+// Perfil do e-mail: super_admin (env) > member ou customer (banco) > client (tem acesso a algum grupo).
 // Sem nenhum, null: não entra.
 export const perfilDe = cache(async (email: string | null | undefined): Promise<Perfil | null> => {
   const alvo = String(email ?? "").trim().toLowerCase();

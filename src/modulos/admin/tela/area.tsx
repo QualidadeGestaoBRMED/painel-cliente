@@ -7,8 +7,8 @@ import { Building2, LayoutDashboard, ShieldAlert, SlidersHorizontal, UsersRound 
 import { pode, ROTULO_DO_PERFIL, type Perfil } from "@/src/modulos/acesso/perfis";
 import { AdminShell, type GrupoMenu } from "@/src/modulos/admin/tela/shell";
 
-// Menu da área administrativa conforme o perfil: o customer vê grupos e auditoria; o super admin
-// também usuários e regras do sistema.
+// Menu da área administrativa conforme o perfil: o customer vê grupos e auditoria; o member também
+// usuários; o super admin também as regras do sistema.
 export function AdminArea({ perfil, usuario, children }: { perfil: Perfil; usuario: string; children: ReactNode }) {
   const grupos: GrupoMenu[] = [
     {
@@ -24,7 +24,7 @@ export function AdminArea({ perfil, usuario, children }: { perfil: Perfil; usuar
             titulo: "Sistema",
             itens: [
               { rotulo: "Usuários", icone: UsersRound, href: "/admin/usuarios" },
-              { rotulo: "Regras do sistema", icone: SlidersHorizontal, href: "/admin/regras" },
+              ...(pode(perfil, "gerir_regras") ? [{ rotulo: "Regras do sistema", icone: SlidersHorizontal, href: "/admin/regras" }] : []),
             ],
           },
         ]
