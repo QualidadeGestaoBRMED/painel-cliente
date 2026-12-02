@@ -51,25 +51,37 @@ function SetoresDoGhe({ setores, ghe }: { setores: Setores | null; ghe: string }
   const lista = setores.porGhe[ghe] ?? [];
   if (lista.length === 0) return <p className="text-xs text-muted-foreground">Sem setores cadastrados neste GHE.</p>;
   return (
-    <ul className="space-y-2">
-      {lista.map((setor) => {
-        const percentual = setor.colaboradores > 0 ? Math.min(100, (setor.respostas / setor.colaboradores) * 100) : 0;
-        return (
-          // A mesma grade da linha do GHE (nome · barra · números): o setor nunca passa da largura do pai.
-          <li key={setor.nome} className={cn("grid items-center gap-x-4 gap-y-1", GRADE_DO_GHE)}>
-            <span className="truncate border-l-2 border-border pl-5 text-sm" title={setor.nome}>
-              {setor.nome}
-            </span>
-            <span className="col-span-2 row-start-2 block h-2 overflow-hidden rounded-full bg-muted sm:col-span-1 sm:row-start-auto" aria-hidden="true">
-              <span className="block h-full rounded-full bg-[#7FB7C4]" style={{ width: `${percentual}%` }} />
-            </span>
-            <span className="text-right text-xs tabular-nums text-muted-foreground sm:col-span-2 sm:text-left">
-              {numero.format(setor.respostas)} de {numero.format(setor.colaboradores)} {setor.colaboradores === 1 ? "respondeu" : "responderam"}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <div>
+      <p className="mb-1 pl-6 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        Setores · respostas sobre o total do setor
+      </p>
+      <ul>
+        {lista.map((setor, index) => {
+          const percentual = setor.colaboradores > 0 ? Math.min(100, (setor.respostas / setor.colaboradores) * 100) : 0;
+          const ultimo = index === lista.length - 1;
+          return (
+            // A mesma grade da linha do GHE (nome · barra · números): o setor nunca passa da largura do pai.
+            <li key={setor.nome} className={cn("grid items-center gap-x-4", GRADE_DO_GHE)}>
+              <span className="relative flex h-8 min-w-0 items-center pl-6 text-[13px] text-muted-foreground" title={setor.nome}>
+                {/* Ramo da árvore: o traço vertical desce até o meio no último setor, e o horizontal liga ao nome. */}
+                <span aria-hidden="true" className={cn("absolute left-2 top-0 w-px bg-[#C3CED3]", ultimo ? "h-1/2" : "h-full")} />
+                <span aria-hidden="true" className="absolute left-2 top-1/2 h-px w-3 bg-[#C3CED3]" />
+                <span className="truncate">{setor.nome}</span>
+              </span>
+              <span
+                className="col-span-2 row-start-2 block h-1.5 overflow-hidden rounded-full bg-[#E3E9EC] sm:col-span-1 sm:row-start-auto dark:bg-muted"
+                aria-hidden="true"
+              >
+                <span className="block h-full rounded-full bg-[#7FB7C4]" style={{ width: `${percentual}%` }} />
+              </span>
+              <span className="text-right text-xs tabular-nums text-muted-foreground sm:col-span-2 sm:text-left">
+                {numero.format(setor.respostas)} de {numero.format(setor.colaboradores)} {setor.colaboradores === 1 ? "respondeu" : "responderam"}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -78,13 +90,14 @@ function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: Cl
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const { setores, carregar } = useSetores(pesquisaId);
   const alternar = (nome: string) => {
-    const proximo = new Set(abertos);
-    if (proximo.has(nome)) proximo.delete(nome);
-    else {
-      proximo.add(nome);
-      carregar();
-    }
-    setAbertos(proximo);
+    if (!abertos.has(nome)) carregar();
+    // Atualização pelo valor atual: dois cliques seguidos não se sobrescrevem.
+    setAbertos((atual) => {
+      const proximo = new Set(atual);
+      if (proximo.has(nome)) proximo.delete(nome);
+      else proximo.add(nome);
+      return proximo;
+    });
   };
   const todosAbertos = ghes.length > 0 && ghes.every((ghe) => abertos.has(ghe.nome));
   const alternarTodos = () => {
@@ -155,7 +168,11 @@ function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: Cl
               const faltam = Math.max(0, ghe.meta - ghe.respostas);
               const aberto = abertos.has(ghe.nome);
               return (
-                <li key={ghe.nome}>
+                // GHE aberto ganha um fundo que envolve ele e os setores: fica claro onde cada grupo começa e termina.
+                <li
+                  key={ghe.nome}
+                  className={cn("rounded-xl transition-colors", aberto && "-mx-3 bg-[#F4F7F8] px-3 py-3 dark:bg-muted/40")}
+                >
                   <button
                     type="button"
                     onClick={() => alternar(ghe.nome)}
@@ -191,7 +208,7 @@ function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: Cl
                     </span>
                   </button>
                   {aberto ? (
-                    <div className="mt-3">
+                    <div className="mt-2">
                       <SetoresDoGhe setores={setores} ghe={ghe.nome} />
                     </div>
                   ) : null}
