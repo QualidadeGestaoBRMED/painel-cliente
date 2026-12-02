@@ -40,7 +40,7 @@ function BlocoParticipacao({ quorum, onParticipantes }: { quorum: ClienteQuorum;
       </div>
 
       <div className="flex flex-col gap-6 md:flex-row md:items-center md:gap-10">
-        <ParticipacaoRing percentual={quorum.percentual} atingido={quorum.atingido} />
+        <ParticipacaoRing percentual={quorum.percentual} />
         <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-8 gap-y-5 lg:grid-cols-4">
           {[
             { label: "Respostas recebidas", valor: numero.format(quorum.totalRespostas) },

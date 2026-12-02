@@ -7,7 +7,7 @@ import { plural } from "@/src/modulos/painel/tela/cliente-status";
 import { cn } from "@/src/compartilhado/utils";
 import type { ClienteQuorum } from "@/src/modulos/painel/tipos";
 
-export function ParticipacaoRing({ percentual, atingido }: { percentual: number; atingido: boolean }) {
+export function ParticipacaoRing({ percentual }: { percentual: number }) {
   const entrou = useEntrada();
   const exibido = useContagem(percentual, 1800);
   const raio = 52;

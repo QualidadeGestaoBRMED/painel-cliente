@@ -82,15 +82,6 @@ const config: Config = {
           "70%": { boxShadow: "0 0 0 7px rgba(204, 133, 30, 0)" },
           "100%": { boxShadow: "0 0 0 0 rgba(204, 133, 30, 0)" },
         },
-        "modal-pop": {
-          "0%": { opacity: "0", transform: "scale(0.7) translateY(16px)" },
-          "60%": { opacity: "1", transform: "scale(1.04) translateY(0)" },
-          "100%": { opacity: "1", transform: "scale(1)" },
-        },
-        shimmer: {
-          "0%": { backgroundPosition: "-200% 0" },
-          "100%": { backgroundPosition: "200% 0" },
-        },
         "fade-in": {
           from: { opacity: "0" },
           to: { opacity: "1" },
@@ -111,8 +102,6 @@ const config: Config = {
         "cadeado-abre": "cadeado-abre 800ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards",
         estouro: "estouro 900ms cubic-bezier(0.34, 1.56, 0.64, 1)",
         "pulso-cliente": "pulso-cliente 1.8s ease-out infinite",
-        "modal-pop": "modal-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards",
-        shimmer: "shimmer 2.8s linear infinite",
         "fade-in": "fade-in 350ms ease-out both",
         "fade-in-up": "fade-in-up 500ms ease-out backwards",
         "dialog-in": "dialog-in 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards",
