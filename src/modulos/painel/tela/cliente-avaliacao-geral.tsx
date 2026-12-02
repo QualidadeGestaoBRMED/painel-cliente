@@ -18,6 +18,10 @@ const numero = new Intl.NumberFormat("pt-BR");
 // geral em cima e cada grupo (GHE) abaixo, na ordem do número do GHE e na cor de quem ainda precisa agir.
 const ordemGhe = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
 
+// Colunas da linha do GHE (nome · barra · respostas/mínimo · selo), repetidas nos setores para que
+// o detalhe nunca fique mais largo que o GHE.
+const GRADE_DO_GHE = "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)_110px_140px]";
+
 // Setores de cada GHE (respostas sobre o total do setor), lidos do COPSOQ na primeira vez que o cliente
 // expande um GHE. O quórum continua por GHE: o setor é só para ver onde falta resposta.
 type Setores = { estado: "carregando" } | { estado: "erro" } | { estado: "pronto"; porGhe: Record<string, ClienteSetor[]> };
@@ -51,14 +55,15 @@ function SetoresDoGhe({ setores, ghe }: { setores: Setores | null; ghe: string }
       {lista.map((setor) => {
         const percentual = setor.colaboradores > 0 ? Math.min(100, (setor.respostas / setor.colaboradores) * 100) : 0;
         return (
-          <li key={setor.nome} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)_150px]">
-            <span className="truncate text-sm" title={setor.nome}>
+          // A mesma grade da linha do GHE (nome · barra · números): o setor nunca passa da largura do pai.
+          <li key={setor.nome} className={cn("grid items-center gap-x-4 gap-y-1", GRADE_DO_GHE)}>
+            <span className="truncate border-l-2 border-border pl-5 text-sm" title={setor.nome}>
               {setor.nome}
             </span>
             <span className="col-span-2 row-start-2 block h-2 overflow-hidden rounded-full bg-muted sm:col-span-1 sm:row-start-auto" aria-hidden="true">
               <span className="block h-full rounded-full bg-[#7FB7C4]" style={{ width: `${percentual}%` }} />
             </span>
-            <span className="text-right text-xs tabular-nums text-muted-foreground">
+            <span className="text-right text-xs tabular-nums text-muted-foreground sm:col-span-2 sm:text-left">
               {numero.format(setor.respostas)} de {numero.format(setor.colaboradores)} {setor.colaboradores === 1 ? "respondeu" : "responderam"}
             </span>
           </li>
@@ -80,6 +85,12 @@ function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: Cl
       carregar();
     }
     setAbertos(proximo);
+  };
+  const todosAbertos = ghes.length > 0 && ghes.every((ghe) => abertos.has(ghe.nome));
+  const alternarTodos = () => {
+    if (todosAbertos) return setAbertos(new Set());
+    carregar();
+    setAbertos(new Set(ghes.map((ghe) => ghe.nome)));
   };
   return (
     <section
@@ -122,10 +133,22 @@ function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: Cl
 
       {ghes.length > 0 ? (
         <div className="space-y-4 border-t border-border pt-6">
-          <h4 className="flex items-center gap-1.5 font-display text-base font-semibold">
-            Por grupo (GHE)
-            <Dica texto="Cada grupo mostra as respostas recebidas sobre o mínimo necessário para o quórum, e não sobre o total de convidados. Ao chegar no mínimo, o grupo atinge o quórum, mesmo que nem todos os convidados tenham respondido. Clique no grupo para ver as respostas de cada setor." />
-          </h4>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="flex items-center gap-1.5 font-display text-base font-semibold">
+              Por grupo (GHE)
+              <Dica texto="Cada grupo mostra as respostas recebidas sobre o mínimo necessário para o quórum, e não sobre o total de convidados. Ao chegar no mínimo, o grupo atinge o quórum, mesmo que nem todos os convidados tenham respondido. Clique no grupo para ver as respostas de cada setor." />
+            </h4>
+            {ghes.length > 1 ? (
+              <button
+                type="button"
+                onClick={alternarTodos}
+                aria-expanded={todosAbertos}
+                className="text-[13px] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {todosAbertos ? "Recolher todos" : "Expandir todos"}
+              </button>
+            ) : null}
+          </div>
           <ul className="space-y-3.5">
             {ghes.map((ghe) => {
               const percentual = ghe.meta > 0 ? Math.min(100, (ghe.respostas / ghe.meta) * 100) : 0;
@@ -137,7 +160,10 @@ function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: Cl
                     type="button"
                     onClick={() => alternar(ghe.nome)}
                     aria-expanded={aberto}
-                    className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)_110px_140px]"
+                    className={cn(
+                      "grid w-full items-center gap-x-4 gap-y-2 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      GRADE_DO_GHE,
+                    )}
                   >
                     <span className="flex min-w-0 items-center gap-1.5 font-display text-[0.9375rem] font-semibold" title={ghe.nome}>
                       <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", aberto && "rotate-180")} aria-hidden="true" />
@@ -165,7 +191,7 @@ function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: Cl
                     </span>
                   </button>
                   {aberto ? (
-                    <div className="mt-3 border-l-2 border-border pl-4 sm:ml-1.5">
+                    <div className="mt-3">
                       <SetoresDoGhe setores={setores} ghe={ghe.nome} />
                     </div>
                   ) : null}
