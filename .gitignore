@@ -22,6 +22,7 @@ pnpm-debug.log*
 .env
 .env.*
 !.env.example
+!.env.staging.example
 .env*.local
 
 # vercel

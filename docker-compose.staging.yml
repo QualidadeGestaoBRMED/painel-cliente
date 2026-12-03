@@ -1,0 +1,56 @@
+# Staging: aplica as migrations e roda o sync do snapshot do Pipefy no banco de staging; opcionalmente sobe
+# o painel apontando para ele. Usa o código desta pasta (montada no container), sem build de imagem.
+#
+#   cp .env.staging.example .env.staging          preencha com os valores de staging
+#   o PIPEFY_TOKEN também vai no .env.staging (arquivo ignorado pelo git)
+#
+#   docker compose -f docker-compose.staging.yml run --rm migrate              só as migrations
+#   docker compose -f docker-compose.staging.yml run --rm sync                 migrations + sync incremental
+#   docker compose -f docker-compose.staging.yml run --rm sync --full          migrations + sync com o ARQUIVO
+#   docker compose -f docker-compose.staging.yml --profile painel up painel    painel em http://localhost:3000
+#     (porta 3000 fixa: é a URL cadastrada no login do Google; libere a 3000 do host antes)
+#
+# O .env.local (banco local) é tapado dentro do container: vale só o .env.staging, para nenhum comando
+# cair no banco errado por uma variável esquecida.
+
+x-node: &node
+  image: node:22-slim
+  working_dir: /app
+  user: "${UID:-1000}:${GID:-1000}"
+  env_file: .env.staging
+  volumes:
+    - .:/app
+    - /dev/null:/app/.env.local:ro
+
+services:
+  migrate:
+    <<: *node
+    environment:
+      HOME: /tmp
+    command: ["npm", "run", "db:migrate"]
+
+  sync:
+    <<: *node
+    environment:
+      HOME: /tmp
+      # O sync recusa banco que não é local sem esta liberação explícita.
+      SYNC_BANCO_REMOTO: permitir
+    entrypoint: ["npm", "run", "sync", "--"]
+    command: []
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  painel:
+    <<: *node
+    profiles: ["painel"]
+    environment:
+      HOME: /tmp
+    command: ["npm", "run", "dev", "--", "-p", "3000", "-H", "0.0.0.0"]
+    ports: ["3000:3000"]
+    # Build do dev em memória, separado do .next do host, para não brigar com um `npm run dev` local.
+    tmpfs:
+      - /app/.next:uid=${UID:-1000},gid=${GID:-1000},mode=0755
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
