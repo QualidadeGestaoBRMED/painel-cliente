@@ -71,7 +71,7 @@ export function ClienteRelatorio({
           <div className="flex items-center justify-between gap-6">
             <img src="/marca-principal-branco-small.png" alt="BR MED" width={220} height={50} className="h-8 w-auto" />
             <p className="font-display text-sm tracking-[0.06em] text-white/85">
-              <b className="font-medium text-white">{grupo}</b> · COPSOQ
+              <b className="font-medium text-white">{grupo}</b>
             </p>
           </div>
           <h1 className="mt-14 font-display text-[2.125rem] font-light leading-tight">
@@ -87,7 +87,7 @@ export function ClienteRelatorio({
         <PesquisaVisaoGeral pesquisa={pesquisa} />
 
         <footer className="flex flex-wrap justify-between gap-2 px-2 pt-6 text-xs text-muted-foreground">
-          <span>BR MED · Relatório COPSOQ · {grupo}</span>
+          <span>BR MED · Relatório da pesquisa · {grupo}</span>
           <span>{hoje}</span>
         </footer>
       </div>
