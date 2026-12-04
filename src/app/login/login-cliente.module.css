@@ -1,0 +1,173 @@
+/* Login do cliente, no desenho do cofre BR MED (login-cofre-brmed.html): faixa da marca à esquerda,
+   formulário à direita; e-mail → código de 6 dígitos. Tokens do Design System BR MED. */
+.login {
+  --brand-navy: #193b4f;
+  --brand-teal: #007891;
+  --care-blue-light: #9bd5e1;
+  --human-leaf: #2cad6e;
+  --neutral-25: #f8f9f9;
+  --neutral-200: #bfc3c6;
+  --neutral-400: #767a7b;
+  --teal-700: #006276;
+  --teal-800: #00536b;
+  --teal-100: #e0eff2;
+  --teal-50: #f0f7f9;
+  --text-strong: var(--brand-navy);
+  --text-body: #2c4456;
+  --text-muted: #6b7072;
+  --success: #1e7a4a;
+  --success-soft: #e4f3ea;
+  --warning: #a05e1e;
+  --warning-soft: #fbf0dd;
+  --danger: #c0392b;
+  --danger-soft: #f8e6e3;
+  --focus-ring: 0 0 0 3px rgba(0, 120, 145, 0.28);
+  --display: var(--font-display), "Work Sans", "Helvetica Neue", Arial, sans-serif;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  display: flex;
+  min-height: 100vh;
+  background: #fff;
+  color: var(--text-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.login h1,
+.login h2 {
+  font-family: var(--display);
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0;
+  text-wrap: balance;
+}
+.login p {
+  margin: 0;
+}
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60% { transform: translateX(4px); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+.spin { animation: spin 0.8s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .login *, .login *::before, .login *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+
+/* Faixa da marca */
+.brand {
+  position: relative; overflow: hidden; flex: 0 0 46%;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 48px 56px; background: var(--brand-navy); color: #fff;
+}
+.brand img { height: 34px; width: auto; align-self: flex-start; position: relative; }
+.pitch { position: relative; max-width: 460px; animation: riseIn 600ms var(--ease-out); }
+.eyebrow {
+  font-family: var(--display); font-weight: 600; font-size: 12px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--care-blue-light); margin-bottom: 18px;
+}
+.login .pitch h1 { color: #fff; font-size: 44px; line-height: 1.1; }
+.login .pitch p { color: rgba(255, 255, 255, 0.72); font-size: 18px; margin-top: 18px; }
+.features { list-style: none; padding: 0; margin: 40px 0 0; display: flex; flex-direction: column; gap: 14px; }
+.features li { display: flex; align-items: center; gap: 14px; color: rgba(255, 255, 255, 0.88); font-size: 15px; }
+.tile {
+  width: 38px; height: 38px; flex: none; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.08); color: var(--care-blue-light);
+}
+.legal { position: relative; display: flex; justify-content: space-between; gap: 16px; font-size: 13px; color: rgba(255, 255, 255, 0.5); }
+.legal a { color: rgba(255, 255, 255, 0.5); }
+.legal a:hover { color: rgba(255, 255, 255, 0.85); }
+.deco { position: absolute; border-radius: 24px; pointer-events: none; }
+.deco1 { right: -200px; bottom: -220px; width: 440px; height: 440px; border: 44px solid rgba(255, 255, 255, 0.045); }
+.deco2 { right: 56px; top: 56px; width: 56px; height: 56px; border-radius: 10px; background: rgba(155, 213, 225, 0.08); }
+.deco3 { right: 124px; top: 124px; width: 24px; height: 24px; border-radius: 6px; background: rgba(155, 213, 225, 0.12); }
+
+/* Painel do formulário */
+.panel { flex: 1; display: flex; align-items: center; justify-content: center; padding: 40px 24px; }
+.form { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 22px; animation: riseIn 420ms var(--ease-out); }
+.mobileLogo { display: none; height: 30px; width: auto; align-self: flex-start; }
+.login .head h2 { font-size: 30px; }
+.login .head p { color: var(--text-muted); margin-top: 8px; font-size: 15px; }
+.head strong { color: var(--text-strong); font-weight: 500; }
+
+/* Campo */
+.field { display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; }
+.label { font-size: 14px; font-weight: 500; color: var(--text-strong); }
+.control { position: relative; display: flex; align-items: center; }
+.icon { position: absolute; left: 14px; display: inline-flex; color: var(--text-muted); pointer-events: none; transition: color 120ms var(--ease-standard); }
+.control:focus-within .icon { color: var(--brand-teal); }
+.input {
+  width: 100%; height: 52px; padding: 0 14px 0 42px;
+  font-size: 16px; color: var(--text-body); background: #fff;
+  border: 1px solid var(--neutral-200); border-radius: 6px; outline: none;
+  transition: border-color 120ms var(--ease-standard), box-shadow 120ms var(--ease-standard);
+}
+.input::placeholder { color: #9a9fa2; }
+.input:hover:not(:disabled):not(:focus) { border-color: var(--neutral-400); }
+.input:focus { border-color: var(--brand-teal); box-shadow: var(--focus-ring); }
+.fieldError .input { border-color: var(--danger); }
+.fieldError .input:focus { box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.2); }
+.erroDoCampo { font-size: 12px; color: var(--danger); display: flex; align-items: center; gap: 4px; animation: riseIn 200ms var(--ease-out); }
+
+/* Botão */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; height: 52px; padding: 0 26px;
+  font-family: var(--display); font-weight: 600; font-size: 16px; letter-spacing: 0.01em; line-height: 1;
+  border-radius: 6px; border: 1px solid transparent; cursor: pointer; white-space: nowrap; user-select: none;
+  background: var(--brand-teal); color: #fff; box-shadow: 0 1px 2px rgba(0, 98, 118, 0.25);
+  transition: background 120ms var(--ease-standard), transform 120ms var(--ease-standard);
+}
+.btn:hover:not(:disabled) { background: var(--teal-700); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:focus-visible, .linkBtn:focus-visible, .input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* Código de 6 dígitos */
+.otp { display: flex; gap: 10px; justify-content: space-between; }
+.otpError { animation: shake 0.42s var(--ease-standard); }
+.box {
+  width: 100%; max-width: 56px; aspect-ratio: 56 / 64; min-width: 0;
+  text-align: center; font-family: var(--display); font-weight: 600; font-size: 28px; color: var(--brand-navy);
+  background: #fff; border: 1px solid var(--neutral-200); border-radius: 10px; outline: none; caret-color: var(--brand-teal);
+  transition: border-color 120ms var(--ease-standard), box-shadow 120ms var(--ease-standard);
+}
+.box:focus { border-color: var(--brand-teal); box-shadow: var(--focus-ring); }
+.boxFilled { border-color: var(--brand-navy); background: var(--neutral-25); }
+.otpError .box { border-color: var(--danger); }
+.sep { align-self: center; width: 10px; height: 2px; background: var(--neutral-200); border-radius: 2px; flex: none; }
+
+/* Alertas */
+.alert { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; font-size: 14px; line-height: 1.45; animation: riseIn 320ms var(--ease-out); }
+.alert svg { flex: none; margin-top: 1px; }
+.info { background: var(--teal-50); color: var(--teal-800); border: 1px solid var(--teal-100); }
+.warning { background: var(--warning-soft); color: var(--warning); border: 1px solid #f1ddb8; }
+.danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #f0cbc5; }
+.success { background: var(--success-soft); color: var(--success); border: 1px solid #c5e5d2; }
+
+/* Links e rodapé do formulário */
+.linkBtn { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; border: none; background: none; padding: 0; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--brand-teal); }
+.linkBtn:hover { color: var(--teal-700); }
+.resend { text-align: center; font-size: 14px; color: var(--text-muted); }
+.resend button { border: none; background: none; padding: 0; cursor: pointer; font-weight: 500; color: var(--brand-teal); }
+.resend button:disabled { color: var(--text-muted); cursor: default; }
+.trust { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--text-muted); padding-top: 4px; text-align: center; }
+.trust svg { color: var(--human-leaf); flex: none; }
+.nota { text-align: center; font-size: 13px; color: var(--text-muted); }
+
+@media (max-width: 960px) {
+  .brand { display: none; }
+  .mobileLogo { display: block; }
+}

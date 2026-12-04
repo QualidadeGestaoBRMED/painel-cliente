@@ -1,47 +1,56 @@
 import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 
-function cleanEnv(value: string | undefined) {
-  const v = String(value ?? "").trim();
-  if ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'"))) {
-    return v.slice(1, -1).trim();
-  }
-  return v;
-}
+import { NOMES, env } from "@/src/config";
 
-const GOOGLE_CLIENT_ID = cleanEnv(process.env.AUTH_GOOGLE_ID ?? process.env.GOOGLE_CLIENT_ID);
-const GOOGLE_CLIENT_SECRET = cleanEnv(process.env.AUTH_GOOGLE_SECRET ?? process.env.GOOGLE_CLIENT_SECRET);
+const GOOGLE_CLIENT_ID = env.googleId();
+const GOOGLE_CLIENT_SECRET = env.googleSecret();
 
 if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
   throw new Error(
-    "Configuração Google OAuth ausente. Defina AUTH_GOOGLE_ID/AUTH_GOOGLE_SECRET (ou GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET).",
+    `Configuração Google OAuth ausente. Defina ${NOMES.googleId}/${NOMES.googleSecret} (ou ${NOMES.googleIdLegado}/${NOMES.googleSecretLegado}).`,
   );
 }
 
 if (!GOOGLE_CLIENT_ID.includes(".apps.googleusercontent.com")) {
-  throw new Error("AUTH_GOOGLE_ID inválido: esperado formato '*.apps.googleusercontent.com'.");
+  throw new Error(`${NOMES.googleId} inválido: esperado formato '*.apps.googleusercontent.com'.`);
 }
 
 if (GOOGLE_CLIENT_SECRET.length < 20) {
-  throw new Error("AUTH_GOOGLE_SECRET inválido: valor parece curto/incompleto.");
+  throw new Error(`${NOMES.googleSecret} inválido: valor parece curto/incompleto.`);
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
+  secret: env.authSecret() || undefined,
   trustHost: true,
-  debug: process.env.AUTH_DEBUG === "true",
+  debug: env.authDebug(),
   providers: [
     Google({
       clientId: GOOGLE_CLIENT_ID,
       clientSecret: GOOGLE_CLIENT_SECRET,
     }),
+    // Clientes (Ponto focal e Membro): código de 6 dígitos enviado por e-mail (src/modulos/login).
+    Credentials({
+      id: "codigo",
+      name: "Código por e-mail",
+      credentials: { email: {}, codigo: {} },
+      async authorize(credenciais) {
+        const { validarCodigo } = await import("@/src/modulos/login/servidor");
+        const email = await validarCodigo(String(credenciais?.email ?? ""), String(credenciais?.codigo ?? ""));
+        return email ? { id: email, email } : null;
+      },
+    }),
   ],
   // Sessão curta: app crítico e JWT não tem revogação server-side — expirar
   // rápido limita a janela de um token roubado.
   session: { strategy: "jwt", maxAge: 60 * 60 * 12 },
-  pages: { signIn: "/login" },
+  // Erros do login (quase sempre do Google, da equipe) caem na tela da BR MED.
+  pages: { signIn: "/login", error: "/login/brmed" },
   callbacks: {
     async signIn({ user, account, profile }) {
+      // O código já foi conferido no authorize, que só aceita os perfis de cliente.
+      if (account?.provider === "codigo") return true;
       if (account?.provider !== "google") return false;
       // Google sinaliza e-mails não verificados; sem essa checagem alguém entraria com o e-mail de outra pessoa.
       if (profile?.email_verified !== true) return false;
