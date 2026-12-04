@@ -5,16 +5,17 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ArrowLeft, Settings } from "lucide-react";
+import { ArrowLeft, FileText, Settings } from "lucide-react";
 
 import { LogoutButton } from "@/src/modulos/acesso/tela/logout-button";
-import { AjudaLink, GuiaBotao } from "@/src/modulos/painel/tela/cliente-ajuda";
+import { GuiaBotao } from "@/src/modulos/painel/tela/cliente-ajuda";
 import { ClientePendencias } from "@/src/modulos/painel/tela/cliente-atividades";
 import { CampoBusca } from "@/src/modulos/painel/tela/cliente-busca";
 import { diasDesde } from "@/src/modulos/painel/tela/cliente-jornada-ui";
 import { ClienteMatrizTrilhas } from "@/src/modulos/painel/tela/cliente-matriz-trilhas";
 import { ClienteNotificacoes } from "@/src/modulos/painel/tela/cliente-notificacoes";
 import { GrupoSeletorTopo } from "@/src/modulos/painel/tela/grupo-seletor-topo";
+import { ClienteInformativoGrupo } from "@/src/modulos/painel/tela/cliente-informativo-grupo";
 import { Contagem } from "@/src/modulos/painel/tela/cliente-motion";
 import { SITUACAO_META, pesquisasDaUnidade, situacaoDaPesquisa, type PesquisaSituacao } from "@/src/modulos/painel/tela/cliente-status";
 import { ClienteUnidadeDetalhe, type DetalheAba } from "@/src/modulos/painel/tela/cliente-unidade-detalhe";
@@ -87,19 +88,22 @@ function GrupoSeletor({ grupos, grupoId, onChange }: { grupos: GrupoDoEmail[]; g
   );
 }
 
-// Faixa do topo no padrão do BR NET: marca à esquerda; à direita, volta ao BR NET (quando configurado), Admin, sino, guia, ajuda e sair.
+// Faixa do topo no padrão do BR NET: marca à esquerda; à direita, volta ao BR NET (quando configurado), Admin, sino, guia, informativo e sair.
 function ClienteTopbar({
   usuario,
   admin,
   grupoId,
   seletor,
   onAbrirUnidade,
+  onInformativo,
 }: {
   usuario?: string;
   admin: boolean;
   grupoId: string | null;
   seletor?: React.ReactNode;
   onAbrirUnidade: (unidadeId: string) => void;
+  // Abre o informativo executivo do grupo; sem painel carregado, o botão não aparece.
+  onInformativo?: () => void;
 }) {
   return (
     <header data-topbar className="sticky top-0 z-50 flex h-14 items-center gap-7 bg-[#273b4b] px-4 text-white shadow-[0_1px_0_rgba(0,0,0,0.2)] sm:px-5">
@@ -130,7 +134,18 @@ function ClienteTopbar({
         ) : null}
         <ClienteNotificacoes grupoId={grupoId} onAbrirUnidade={onAbrirUnidade} />
         <GuiaBotao />
-        <AjudaLink />
+        {/* No lugar da antiga "Ajuda", com o mesmo destaque: o informativo executivo do grupo. */}
+        {onInformativo ? (
+          <button
+            type="button"
+            onClick={onInformativo}
+            title="Informativo executivo do grupo, pronto para imprimir"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-white px-2.5 py-1 text-[0.8125rem] font-bold text-[#273b4b] transition-colors hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Informativo
+          </button>
+        ) : null}
         <LogoutButton variant="topo" />
       </div>
     </header>
@@ -326,6 +341,7 @@ export default function ClientePageClient({
   const [aba, setAba] = useState<Aba>("todas");
   const [faixas, setFaixas] = useState<Faixa[]>([]);
   const [busca, setBusca] = useState("");
+  const [informativo, setInformativo] = useState(false);
   const [aberta, setAberta] = useState<ClienteUnidade | null>(null);
   const [abaDetalhe, setAbaDetalhe] = useState<DetalheAba>("geral");
   const buscaAplicada = useDeferredValue(busca);
@@ -492,7 +508,14 @@ export default function ClientePageClient({
 
   return (
     <main className="min-h-screen bg-background">
-      <ClienteTopbar usuario={usuario} admin={admin} grupoId={grupoId} seletor={seletorDoTopo} onAbrirUnidade={abrirPeloId} />
+      <ClienteTopbar
+        usuario={usuario}
+        admin={admin}
+        grupoId={grupoId}
+        seletor={seletorDoTopo}
+        onAbrirUnidade={abrirPeloId}
+        onInformativo={painel && unidades.length > 0 ? () => setInformativo(true) : undefined}
+      />
       <div className="container py-6 sm:py-8">
         <div className="mx-auto flex w-full max-w-[87.5rem] flex-col gap-5">
           <ClienteTitulo nome={nomeDoGrupo} seletor={admin ? null : seletor} />
@@ -537,6 +560,9 @@ export default function ClientePageClient({
       </div>
 
       <ClienteUnidadeDetalhe unidade={aberta} grupo={painel?.grupo ?? ""} abaInicial={abaDetalhe} onClose={fecharDetalhe} />
+      {informativo && painel ? (
+        <ClienteInformativoGrupo unidades={unidades} grupo={painel.grupo} onClose={() => setInformativo(false)} />
+      ) : null}
     </main>
   );
 }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
 import { createPortal } from "react-dom";
 
-import { ArrowLeft, ArrowRight, Check, CircleHelp, Lightbulb, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Lightbulb, X } from "lucide-react";
 
 import { LEGENDA } from "@/src/modulos/painel/tela/cliente-matriz-trilhas";
 import { cn } from "@/src/compartilhado/utils";
@@ -260,23 +260,6 @@ function Guia({ passos: todos, onClose }: { passos: Passo[]; onClose: () => void
           </div>
         </div>,
     document.body,
-  );
-}
-
-const CENTRAL_DE_AJUDA = "https://ajuda.grupobrmed.com.br/";
-
-// Ajuda: leva à central de ajuda da BR MED, em outra aba.
-export function AjudaLink() {
-  return (
-    <a
-      href={CENTRAL_DE_AJUDA}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1 text-[0.8125rem] font-bold text-[#273b4b] transition-colors hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-    >
-      <CircleHelp className="h-3.5 w-3.5" />
-      Ajuda
-    </a>
   );
 }
 
