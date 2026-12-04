@@ -1,0 +1,50 @@
+name: Sync do snapshot do Pipefy
+
+# Grava as tabelas dashboard_* do banco de produção. Substitui o "Sync dashboard snapshot" do
+# painel-copsoq: os dois gravando as mesmas tabelas se sobrescrevem, então só um pode ficar ligado.
+
+on:
+  schedule:
+    # A cada 30 min, como o do painel-copsoq.
+    - cron: "5,35 * * * *"
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "incremental (padrão), full (repagina o ARQUIVO) ou fresh (rebusca tudo, ~1h+)"
+        type: choice
+        options: [incremental, full, fresh]
+        default: incremental
+
+concurrency:
+  group: sync-snapshot-pipefy
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.modo == 'fresh' && 150 || 40 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Rodar o sync
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PIPEFY_TOKEN: ${{ secrets.PIPEFY_TOKEN }}
+          SYNC_BANCO_REMOTO: permitir
+          MODO: ${{ inputs.modo || 'incremental' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABASE_URL}" ]; then echo "secret DATABASE_URL é obrigatório."; exit 1; fi
+          if [ -z "${PIPEFY_TOKEN}" ]; then echo "secret PIPEFY_TOKEN é obrigatório."; exit 1; fi
+          case "${MODO}" in
+            fresh) npm run sync -- --fresh ;;
+            full) npm run sync -- --full ;;
+            *) npm run sync ;;
+          esac
