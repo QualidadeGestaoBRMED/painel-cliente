@@ -7,15 +7,37 @@ import type { ClientePesquisa } from "@/src/modulos/painel/tipos";
 
 const DIA = 86_400_000;
 
-type Barra = {
+export type Barra = {
   id: string;
   label: string;
   status: "concluida" | "atual" | "pendente";
   inicio: number;
   fim: number;
-  // "Pesquisa finalizada" é um instante, não um período: vira marco na linha.
+  // Um instante, não um período (ex.: "Pesquisa finalizada", a visita técnica): vira marco na linha.
   marco: boolean;
+  // Cor da barra; sem ela, a do tema (finalizada em primary, em andamento em secondary).
+  cor?: string;
 };
+
+export type ItemDaLegenda = { nome: string; cor: string };
+
+const LEGENDA_PADRAO: ItemDaLegenda[] = [
+  { nome: "Finalizada", cor: "hsl(var(--primary))" },
+  { nome: "Em andamento", cor: "hsl(var(--secondary))" },
+];
+
+// Fundo da barra: cheia quando terminou; em andamento, um degradê que esmaece até hoje.
+function fundo(barra: Barra): React.CSSProperties {
+  if (barra.cor) {
+    return { background: barra.status === "atual" ? `linear-gradient(90deg, ${barra.cor}, ${barra.cor}8C)` : barra.cor };
+  }
+  return {};
+}
+
+function classeDoFundo(barra: Barra) {
+  if (barra.cor) return "";
+  return barra.status === "atual" ? "bg-[linear-gradient(90deg,hsl(var(--secondary)),hsl(var(--secondary)/0.55))]" : "bg-primary";
+}
 
 export function temEvolucao(pesquisa: ClientePesquisa) {
   return pesquisa.etapas.some((etapa) => etapa.inicio);
@@ -25,7 +47,6 @@ export function temEvolucao(pesquisa: ClientePesquisa) {
 // É a evolução que existe hoje: o snapshot só guarda o total atual de respostas,
 // não a curva delas ao longo dos dias.
 export function PesquisaEvolucao({ pesquisa, agora = Date.now() }: { pesquisa: ClientePesquisa; agora?: number }) {
-  const entrou = useEntrada();
   const barras: Barra[] = pesquisa.etapas
     .filter((etapa) => etapa.inicio)
     .map((etapa) => {
@@ -35,9 +56,24 @@ export function PesquisaEvolucao({ pesquisa, agora = Date.now() }: { pesquisa: C
       return { id: etapa.id, label: etapa.label, status: etapa.status, inicio, fim: Math.max(fim, inicio), marco };
     });
 
+  return <LinhaDoTempo barras={barras} concluida={pesquisa.status === "concluida"} agora={agora} />;
+}
+
+// Gantt de etapas com datas reais: barras para períodos, losangos para marcos, linha tracejada em hoje.
+export function LinhaDoTempo({
+  barras,
+  concluida,
+  agora = Date.now(),
+  legenda = LEGENDA_PADRAO,
+}: {
+  barras: Barra[];
+  concluida: boolean;
+  agora?: number;
+  legenda?: ItemDaLegenda[];
+}) {
+  const entrou = useEntrada();
   if (barras.length === 0) return null;
 
-  const concluida = pesquisa.status === "concluida";
   const inicioDominio = Math.min(...barras.map((barra) => barra.inicio));
   const fimDados = Math.max(...barras.map((barra) => barra.fim));
   const fimDominio = Math.max(concluida ? fimDados : Math.max(fimDados, agora), inicioDominio + DIA);
@@ -63,12 +99,11 @@ export function PesquisaEvolucao({ pesquisa, agora = Date.now() }: { pesquisa: C
           </span>
         </p>
         <div className="flex items-center gap-4 text-[0.6875rem] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-4 rounded-sm bg-primary" /> Finalizada
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-4 rounded-sm bg-secondary" /> Em andamento
-          </span>
+          {legenda.map((item) => (
+            <span key={item.nome} className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-4 rounded-sm" style={{ background: item.cor }} /> {item.nome}
+            </span>
+          ))}
         </div>
       </div>
 
@@ -91,20 +126,20 @@ export function PesquisaEvolucao({ pesquisa, agora = Date.now() }: { pesquisa: C
                 {barra.marco ? (
                   <span
                     className={cn(
-                      "absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[3px] bg-primary transition-[opacity,transform] duration-500 motion-reduce:transition-none",
+                      "absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[3px] transition-[opacity,transform] duration-500 motion-reduce:transition-none",
+                      !barra.cor && "bg-primary",
                       entrou ? "opacity-100" : "opacity-0",
                     )}
-                    style={{ left: `${pos(barra.inicio)}%`, transitionDelay: `${300 + index * 400}ms` }}
+                    style={{ left: `${pos(barra.inicio)}%`, background: barra.cor, transitionDelay: `${300 + index * 400}ms` }}
                   />
                 ) : (
                   <span
                     className={cn(
                       "absolute inset-y-0 origin-left rounded-full transition-transform duration-[1200ms] ease-out motion-reduce:transition-none",
-                      barra.status === "atual"
-                        ? "bg-[linear-gradient(90deg,hsl(var(--secondary)),hsl(var(--secondary)/0.55))]"
-                        : "bg-primary",
+                      classeDoFundo(barra),
                     )}
                     style={{
+                      ...fundo(barra),
                       left: `${pos(barra.inicio)}%`,
                       width: `max(0.75rem, ${pos(barra.fim) - pos(barra.inicio)}%)`,
                       transform: entrou ? "scaleX(1)" : "scaleX(0)",
@@ -169,21 +204,21 @@ export function PesquisaEvolucao({ pesquisa, agora = Date.now() }: { pesquisa: C
                 {barra.marco ? (
                   <span
                     className={cn(
-                      "relative block h-3.5 w-3.5 -translate-x-1/2 rotate-45 rounded-[3px] bg-primary ring-2 ring-card transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none",
+                      "relative block h-3.5 w-3.5 -translate-x-1/2 rotate-45 rounded-[3px] ring-2 ring-card transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none",
+                      !barra.cor && "bg-primary",
                       entrou ? "scale-100 opacity-100" : "scale-0 opacity-0",
                     )}
-                    style={{ marginLeft: `${pos(barra.inicio)}%`, ...atraso }}
-                    title={`Finalizada em ${formatData(new Date(barra.inicio).toISOString())}`}
+                    style={{ marginLeft: `${pos(barra.inicio)}%`, background: barra.cor, ...atraso }}
+                    title={`${barra.label} em ${formatData(new Date(barra.inicio).toISOString())}`}
                   />
                 ) : (
                   <span
                     className={cn(
                       "relative block h-3.5 origin-left rounded-full transition-transform duration-[1200ms] ease-out motion-reduce:transition-none",
-                      barra.status === "atual"
-                        ? "bg-[linear-gradient(90deg,hsl(var(--secondary)),hsl(var(--secondary)/0.55))]"
-                        : "bg-primary",
+                      classeDoFundo(barra),
                     )}
                     style={{
+                      ...fundo(barra),
                       marginLeft: `${pos(barra.inicio)}%`,
                       width: `max(0.875rem, ${pos(barra.fim) - pos(barra.inicio)}%)`,
                       transform: entrou ? "scaleX(1)" : "scaleX(0)",

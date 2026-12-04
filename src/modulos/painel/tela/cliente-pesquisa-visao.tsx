@@ -23,7 +23,9 @@ import {
   type Severidade,
 } from "@/src/modulos/painel/dominio/narrativa";
 import { cn } from "@/src/compartilhado/utils";
-import type { ClientePesquisa, ClienteQuorumGhe } from "@/src/modulos/painel/tipos";
+import { emParalelo, proximaAcaoDaJornada, proximaViradaDaJornada } from "@/src/modulos/painel/dominio/jornada-narrada";
+import { COR_RESPONSAVEL, LinhaDoTempoDaJornada, OndeEstaSuaAep, barrasDaJornada } from "@/src/modulos/painel/tela/cliente-jornada-informativo";
+import type { ClienteJornada, ClientePesquisa, ClienteQuorumGhe } from "@/src/modulos/painel/tipos";
 
 // Visão geral da pesquisa no desenho do relatório semanal COPSOQ: uma folha
 // única, seções separadas por fio, cada uma com o que o número significa e o
@@ -32,7 +34,7 @@ import type { ClientePesquisa, ClienteQuorumGhe } from "@/src/modulos/painel/tip
 // A urgência do reforço é dita pela faixa do quórum em que o grupo está, não por um rótulo à parte.
 const FAIXA_DO_REFORCO: Record<Exclude<Severidade, "ok">, Faixa> = { critico: "0", prioridade: "40", atencao: "70" };
 
-function Kicker({ children, className }: { children: React.ReactNode; className?: string }) {
+export function Kicker({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <span className={cn("font-display text-[0.71875rem] font-semibold uppercase tracking-[0.16em] text-primary", className)}>
       {children}
@@ -48,7 +50,7 @@ function Titulo({ frase, className }: { frase: Frase; className?: string }) {
   );
 }
 
-function Secao({
+export function Secao({
   kicker,
   titulo,
   lead,
@@ -76,9 +78,9 @@ function Secao({
   );
 }
 
-const Fio = () => <div className="my-12 h-px bg-border" />;
+export const Fio = () => <div className="my-12 h-px bg-border" />;
 
-function Kpi({ valor, label, descricao }: { valor: React.ReactNode; label: string; descricao: string }) {
+export function Kpi({ valor, label, descricao }: { valor: React.ReactNode; label: string; descricao: string }) {
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-5 border-t border-border pt-5">
       <strong className="font-display text-[2.75rem] font-light leading-[0.95] tabular-nums text-foreground">{valor}</strong>
@@ -225,11 +227,16 @@ function Processo({ pesquisa }: { pesquisa: ClientePesquisa }) {
   );
 }
 
-export function PesquisaVisaoGeral({ pesquisa }: { pesquisa: ClientePesquisa }) {
+// Com a `jornada` da unidade (o informativo), fase, processo e linha do tempo seguem a jornada da AEP
+// (solicitação, visita e questionário em paralelo, elaboração, entrega), como "Onde está sua AEP" no
+// painel. Sem ela, ficam as etapas da pesquisa.
+export function PesquisaVisaoGeral({ pesquisa, jornada }: { pesquisa: ClientePesquisa; jornada?: ClienteJornada }) {
   const quorum = pesquisa.quorum;
   const frase = sintese(pesquisa);
   const recado = emUmaFrase(pesquisa);
-  const acao = proximaAcao(pesquisa);
+  const acao = jornada ? proximaAcaoDaJornada(jornada, pesquisa) : proximaAcao(pesquisa);
+  const etapasJornada = jornada?.etapas ?? [];
+  const concluidasJornada = etapasJornada.filter((item) => item.status === "concluida").length;
   const { index: atualIndex, etapa } = etapaAtual(pesquisa);
   const reforcos = ondeReforcar(pesquisa);
   const taxa = quorum && quorum.totalColaboradores > 0 ? Math.round((quorum.totalRespostas / quorum.totalColaboradores) * 100) : 0;
@@ -258,27 +265,49 @@ export function PesquisaVisaoGeral({ pesquisa }: { pesquisa: ClientePesquisa }) 
               descricao={`${quorum.respostasConsideradas} de ${quorum.respostasNecessarias} respostas necessárias, somando o mínimo de cada GHE.`}
             />
           ) : null}
-          <Kpi
-            valor={
-              <span className="block pt-1.5 text-2xl font-normal">
-                {etapa?.label.split(" ")[0] ?? "—"}
-                <span className="mt-2 flex gap-1.5">
-                  {pesquisa.etapas.map((item, index) => (
-                    <i
-                      key={item.id}
-                      className={cn("h-2 w-2 rounded-full", index <= atualIndex ? "bg-primary" : "bg-border")}
-                    />
-                  ))}
+          {jornada ? (
+            <Kpi
+              valor={
+                <span className="block pt-1.5 text-2xl font-normal">
+                  {concluidasJornada}
+                  <span className="text-muted-foreground">/{etapasJornada.length}</span>
+                  <span className="mt-2 flex gap-1.5">
+                    {etapasJornada.map((item) => (
+                      <i
+                        key={item.id}
+                        className="h-2 w-2 rounded-full"
+                        style={{ background: item.status === "pendente" ? "hsl(var(--border))" : COR_RESPONSAVEL[item.responsavel], opacity: item.status === "atual" ? 0.55 : 1 }}
+                      />
+                    ))}
+                  </span>
                 </span>
-              </span>
-            }
-            label="Fase atual"
-            descricao={
-              atualIndex >= 0
-                ? `${etapa?.label}: etapa ${atualIndex + 1} de ${pesquisa.etapas.length}.`
-                : "A pesquisa ainda não começou."
-            }
-          />
+              }
+              label="Etapas da AEP concluídas"
+              descricao={`Agora: ${jornada.acao}.`}
+            />
+          ) : (
+            <Kpi
+              valor={
+                <span className="block pt-1.5 text-2xl font-normal">
+                  {etapa?.label.split(" ")[0] ?? "—"}
+                  <span className="mt-2 flex gap-1.5">
+                    {pesquisa.etapas.map((item, index) => (
+                      <i
+                        key={item.id}
+                        className={cn("h-2 w-2 rounded-full", index <= atualIndex ? "bg-primary" : "bg-border")}
+                      />
+                    ))}
+                  </span>
+                </span>
+              }
+              label="Fase atual"
+              descricao={
+                atualIndex >= 0
+                  ? `${etapa?.label}: etapa ${atualIndex + 1} de ${pesquisa.etapas.length}.`
+                  : "A pesquisa ainda não começou."
+              }
+            />
+          )}
           {quorum ? (
             <Kpi
               valor={<Contagem valor={quorum.totalRespostas} />}
@@ -338,16 +367,42 @@ export function PesquisaVisaoGeral({ pesquisa }: { pesquisa: ClientePesquisa }) 
       ) : null}
 
       <Fio />
-      <Secao
-        kicker="Processo"
-        titulo={{ texto: "Onde a pesquisa", destaque: "está" }}
-        lead={proximaVirada(pesquisa)}
-        nota="Cada etapa só começa quando a anterior termina. As datas vêm do andamento registrado da pesquisa."
-      >
-        <Processo pesquisa={pesquisa} />
-      </Secao>
+      {jornada ? (
+        <Secao
+          kicker="Processo"
+          titulo={{ texto: "Onde está sua", destaque: "AEP" }}
+          lead={proximaViradaDaJornada(jornada)}
+          nota={
+            emParalelo(jornada)
+              ? "Visita técnica e questionário acontecem ao mesmo tempo; a elaboração começa quando os dois terminam."
+              : "Cada etapa começa quando a anterior termina."
+          }
+        >
+          <OndeEstaSuaAep jornada={jornada} quorum={quorum} />
+        </Secao>
+      ) : (
+        <Secao
+          kicker="Processo"
+          titulo={{ texto: "Onde a pesquisa", destaque: "está" }}
+          lead={proximaVirada(pesquisa)}
+          nota="Cada etapa só começa quando a anterior termina. As datas vêm do andamento registrado da pesquisa."
+        >
+          <Processo pesquisa={pesquisa} />
+        </Secao>
+      )}
 
-      {temEvolucao(pesquisa) ? (
+      {jornada && barrasDaJornada(jornada).length > 0 ? (
+        <>
+          <Fio />
+          <Secao
+            kicker="Linha do tempo"
+            titulo={{ texto: "Quanto tempo", destaque: "cada etapa levou" }}
+            nota="Da solicitação até hoje (ou até a entrega). Visita e questionário correm lado a lado."
+          >
+            <LinhaDoTempoDaJornada jornada={jornada} />
+          </Secao>
+        </>
+      ) : !jornada && temEvolucao(pesquisa) ? (
         <>
           <Fio />
           <Secao

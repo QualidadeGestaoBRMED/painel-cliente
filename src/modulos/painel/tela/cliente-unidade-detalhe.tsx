@@ -186,6 +186,7 @@ export function ClienteUnidadeDetalhe({
       {relatorio && atual ? (
         <ClienteRelatorio
           pesquisa={atual.pesquisa}
+          jornada={unidade.jornada}
           unidade={unidade.nome}
           grupo={grupo}
           sigla={atual.servico.sigla}

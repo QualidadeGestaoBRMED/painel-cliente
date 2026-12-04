@@ -9,24 +9,28 @@ import { workSans } from "@/src/app/fonts";
 import { PesquisaVisaoGeral } from "@/src/modulos/painel/tela/cliente-pesquisa-visao";
 import { Button } from "@/src/compartilhado/ui/button";
 import { cn } from "@/src/compartilhado/utils";
-import type { ClientePesquisa } from "@/src/modulos/painel/tipos";
+import type { ClienteJornada, ClientePesquisa } from "@/src/modulos/painel/tipos";
 
-// "Exportar relatório": a pesquisa no formato do relatório semanal COPSOQ,
-// em tela cheia e pronto para imprimir ou salvar em PDF pelo navegador.
-export function ClienteRelatorio({
-  pesquisa,
-  unidade,
+// Moldura dos informativos (da unidade e do grupo): tela cheia por cima do painel, barra com voltar e
+// imprimir, capa azul com a marca e o grupo, a folha e o rodapé. Pronto para imprimir ou salvar em PDF.
+export function FolhaDoInformativo({
+  titulo,
+  destaque,
+  descricao,
   grupo,
-  sigla,
+  rodape,
   onClose,
+  children,
 }: {
-  pesquisa: ClientePesquisa;
-  unidade: string;
+  titulo: string;
+  destaque: string;
+  descricao: string;
   grupo: string;
-  sigla: string;
+  rodape: string;
   onClose: () => void;
+  children: React.ReactNode;
 }) {
-  // Escape na captura e parando a propagação: fecha só o relatório, não o modal da unidade por trás.
+  // Escape na captura e parando a propagação: fecha só o informativo, não o modal da unidade por trás.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -47,9 +51,9 @@ export function ClienteRelatorio({
       )}
       role="dialog"
       aria-modal="true"
-      aria-label={`Relatório da pesquisa de ${unidade}`}
+      aria-label={`${titulo} · ${destaque}`}
       // Portal muda o DOM, não a árvore do React: sem isto o clique subiria até o
-      // fundo do modal da unidade e o fecharia por trás do relatório.
+      // fundo do modal da unidade e o fecharia por trás do informativo.
       onClick={(event) => event.stopPropagation()}
     >
       <div className="relatorio-acoes sticky top-0 z-10 border-b border-border bg-card/90 backdrop-blur">
@@ -75,23 +79,51 @@ export function ClienteRelatorio({
             </p>
           </div>
           <h1 className="mt-14 font-display text-[2.125rem] font-light leading-tight">
-            Relatório da pesquisa
-            <b className="block font-semibold">{unidade}</b>
+            {titulo}
+            <b className="block font-semibold">{destaque}</b>
           </h1>
-          <p className="mt-4 max-w-lg text-[0.9375rem] text-white/75">
-            Pesquisa {sigla}: andamento da coleta, participação por grupo e onde reforçar a comunicação.
-          </p>
+          <p className="mt-4 max-w-lg text-[0.9375rem] text-white/75">{descricao}</p>
           <p className="mt-10 font-display text-[0.84375rem] font-medium text-white/90">Emitido em {hoje}</p>
         </header>
 
-        <PesquisaVisaoGeral pesquisa={pesquisa} />
+        {children}
 
         <footer className="flex flex-wrap justify-between gap-2 px-2 pt-6 text-xs text-muted-foreground">
-          <span>BR MED · Relatório da pesquisa · {grupo}</span>
+          <span>BR MED · {rodape} · {grupo}</span>
           <span>{hoje}</span>
         </footer>
       </div>
     </div>,
     document.body,
+  );
+}
+
+// "Exportar informativo" da unidade: onde está a AEP, a participação no questionário e onde reforçar.
+export function ClienteRelatorio({
+  pesquisa,
+  jornada,
+  unidade,
+  grupo,
+  sigla,
+  onClose,
+}: {
+  pesquisa: ClientePesquisa;
+  jornada: ClienteJornada;
+  unidade: string;
+  grupo: string;
+  sigla: string;
+  onClose: () => void;
+}) {
+  return (
+    <FolhaDoInformativo
+      titulo={`Informativo da ${sigla}`}
+      destaque={unidade}
+      descricao={`Onde está a ${sigla} desta unidade, como está a participação da equipe no questionário e onde reforçar a comunicação.`}
+      grupo={grupo}
+      rodape={`Informativo da ${sigla}`}
+      onClose={onClose}
+    >
+      <PesquisaVisaoGeral pesquisa={pesquisa} jornada={jornada} />
+    </FolhaDoInformativo>
   );
 }
