@@ -8,8 +8,9 @@
 // Diferenças para o do painel-copsoq: guarda também `array_value`, `filled_at` e `updated_at` dos campos e
 // `lastTimeIn` das fases; ao terminar, marca `deleted_at` nos cards que o Pipefy não encontra mais.
 //
-// Só roda em banco local. Em produção quem grava o snapshot ainda é o painel-copsoq: os dois gravando as
-// mesmas tabelas se sobrescreveriam. Para outro banco, SYNC_BANCO_REMOTO=permitir.
+// Em produção roda pelo GitHub Actions (.github/workflows/sync-snapshot.yml), no lugar do sync do
+// painel-copsoq: os dois gravando as mesmas tabelas se sobrescreveriam. Fora dele, só grava em banco
+// local; para outro banco, SYNC_BANCO_REMOTO=permitir.
 //
 // Precisa de DATABASE_URL e PIPEFY_TOKEN (lidos do .env.local quando existir).
 
@@ -128,6 +129,8 @@ async function main() {
       rows: rows.length,
       pesquisaItems: pesquisaItemsCount,
       errors: errors.length,
+      // Quais cards falharam e por quê: sem isso, o resumo só diz quantos.
+      cardsComErro: errors.slice(0, 50),
       exclusoes,
     }),
   );
