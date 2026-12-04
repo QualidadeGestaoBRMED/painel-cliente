@@ -22,6 +22,9 @@ export const NOMES = {
   copsoqChave: "API_KEY_NR_01",
   pipefyToken: "PIPEFY_TOKEN",
   syncBancoRemoto: "SYNC_BANCO_REMOTO",
+  // Quantos proxies confiáveis ficam na frente do painel (load balancer, CDN): o IP do cliente é o
+  // x-forwarded-for contado da direita. 0 ignora o cabeçalho (acesso direto, sem proxy).
+  proxiesConfiaveis: "PROXIES_CONFIAVEIS",
   // E-mail (os mesmos nomes do COPSOQ). No SMTP, o login é o próprio e-mail do remetente.
   emailProvedor: "EMAIL_PROVIDER",
   emailRemetente: "EMAIL_REMETENTE",
@@ -58,6 +61,10 @@ export const env = {
   copsoqChave: () => ler(NOMES.copsoqChave),
   pipefyToken: () => ler(NOMES.pipefyToken),
   syncBancoRemotoPermitido: () => ler(NOMES.syncBancoRemoto) === "permitir",
+  proxiesConfiaveis: () => {
+    const valor = Number.parseInt(ler(NOMES.proxiesConfiaveis), 10);
+    return Number.isFinite(valor) && valor >= 0 ? valor : 1;
+  },
 
   emailProvedor: () => ler(NOMES.emailProvedor).toLowerCase(),
   emailRemetente: () => ler(NOMES.emailRemetente),

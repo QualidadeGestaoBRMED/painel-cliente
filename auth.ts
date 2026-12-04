@@ -60,12 +60,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const { perfilDe } = await import("@/src/modulos/acesso/servidor");
       return (await perfilDe(email)) !== null;
     },
-    // Usado pelo middleware: páginas só renderizam com sessão válida.
-    // Sem isso o painel abre para qualquer visitante.
-    authorized({ auth, request }) {
-      const { pathname } = request.nextUrl;
-      if (pathname.startsWith("/login")) return true;
-      return Boolean(auth?.user);
-    },
+    // Páginas sem sessão vão para o login: a regra está no src/proxy.ts (com função própria no proxy, o
+    // Auth.js não aplica o callback `authorized`).
   },
 });
