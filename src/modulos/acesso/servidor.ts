@@ -4,15 +4,12 @@ import { cache } from "react";
 
 import { identidade, pode, type Identidade, type Perfil } from "@/src/modulos/acesso/perfis";
 import { acessosDoEmail, listarGrupos, usuarioCadastrado } from "@/src/modulos/acesso/repositorio";
+import { env } from "@/src/config";
 
 // Super admins: só os de ALLOWED_EMAILS_NR_01 (a mesma lista do painel-copsoq). Não se cadastram pela
 // tela, e valem mesmo com o banco vazio, para alguém conseguir entrar e cadastrar os demais.
 export function superAdminDoEnv(email: string): boolean {
-  return (process.env.ALLOWED_EMAILS_NR_01 ?? "")
-    .split(",")
-    .map((item) => item.trim().toLowerCase())
-    .filter(Boolean)
-    .includes(email.toLowerCase());
+  return env.superAdmins().includes(email.toLowerCase());
 }
 
 // Perfil e escopos do e-mail: super admin (env) > equipe BR MED (banco, com os escopos personalizados) >

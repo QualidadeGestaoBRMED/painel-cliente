@@ -1,22 +1,19 @@
 // Aplica as migrations de ./migrations, em ordem, no DATABASE_URL. Cada arquivo roda numa transação e
 // fica registrado em schema_migrations; o que já rodou não roda de novo.
-//   npm run db:migrate
+//   npm run db:migrate   (tsx: lê os nomes das variáveis de src/config.ts)
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 import pg from "pg";
 
-// Em dev, lê o .env.local como o Next lê (variáveis já definidas no ambiente valem mais).
-if (existsSync(".env.local")) {
-  for (const linha of readFileSync(".env.local", "utf8").split("\n")) {
-    const m = linha.match(/^([A-Z0-9_]+)=(.*)$/);
-    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
-  }
-}
+import { NOMES, env } from "../src/config";
 
-const url = process.env.DATABASE_URL;
+// Em dev, lê o .env.local como o Next lê (variáveis já definidas no ambiente valem mais).
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+
+const url = env.bancoUrl();
 if (!url) {
-  console.error("Configure DATABASE_URL.");
+  console.error(`Configure ${NOMES.bancoUrl}.`);
   process.exit(1);
 }
 
@@ -35,7 +32,7 @@ try {
     end $$;
   `);
   await client.query("create table if not exists schema_migrations (version text primary key, applied_at timestamptz not null default now())");
-  const feitas = new Set((await client.query("select version from schema_migrations")).rows.map((linha) => linha.version));
+  const feitas = new Set((await client.query<{ version: string }>("select version from schema_migrations")).rows.map((linha) => linha.version));
   const arquivos = readdirSync("migrations").filter((nome) => nome.endsWith(".sql")).sort();
   for (const arquivo of arquivos) {
     if (feitas.has(arquivo)) continue;
@@ -47,7 +44,7 @@ try {
       console.log(`aplicada ${arquivo}`);
     } catch (error) {
       await client.query("rollback");
-      console.error(`falhou ${arquivo}: ${error.message}`);
+      console.error(`falhou ${arquivo}: ${(error as Error).message}`);
       process.exit(1);
     }
   }

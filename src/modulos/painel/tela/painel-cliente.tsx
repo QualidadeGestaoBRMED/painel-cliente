@@ -25,6 +25,7 @@ import { Ajuda } from "@/src/compartilhado/ui/ajuda";
 import { Card, CardContent } from "@/src/compartilhado/ui/card";
 import { normalizeText } from "@/src/compartilhado/normalize";
 import type { ClienteAtividadeTipo, ClientePainel, ClienteUnidade } from "@/src/modulos/painel/tipos";
+import { env } from "@/src/config";
 
 
 // Abas do celular: a home mobile ainda segue a situação da pesquisa.
@@ -103,9 +104,9 @@ function ClienteTopbar({
         {usuario ? (
           <span className="hidden whitespace-nowrap text-[0.8125rem] opacity-90 md:inline">Representante MED de Grupo :: {usuario}</span>
         ) : null}
-        {process.env.NEXT_PUBLIC_BRNET_URL ? (
+        {env.brnetUrl() ? (
           <a
-            href={process.env.NEXT_PUBLIC_BRNET_URL}
+            href={env.brnetUrl()}
             className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-white/75 px-3 py-1.5 text-[0.8125rem] font-medium transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

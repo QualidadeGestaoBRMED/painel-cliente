@@ -13,6 +13,7 @@
 //
 // Precisa de DATABASE_URL e PIPEFY_TOKEN (lidos do .env.local quando existir).
 
+import { NOMES, env } from "@/src/config";
 import { readDashboardCache, writeDashboardCache } from "@/src/sync/data/dashboard-cache.data";
 import { resolvePesquisaSnapshot } from "@/src/sync/services/pesquisa-snapshot.service";
 import { marcarExcluidos } from "@/src/sync/data/excluidos";
@@ -42,16 +43,16 @@ async function main() {
     /* sem .env.local: usa o ambiente já presente */
   }
 
-  for (const key of ["DATABASE_URL", "PIPEFY_TOKEN"] as const) {
-    if (!process.env[key]) {
-      console.error(`[sync] variável de ambiente obrigatória ausente: ${key}`);
+  for (const [nome, valor] of [[NOMES.bancoUrl, env.bancoUrl()], [NOMES.pipefyToken, env.pipefyToken()]] as const) {
+    if (!valor) {
+      console.error(`[sync] variável de ambiente obrigatória ausente: ${nome}`);
       process.exit(1);
     }
   }
-  if (!bancoLocal(process.env.DATABASE_URL ?? "") && process.env.SYNC_BANCO_REMOTO !== "permitir") {
+  if (!bancoLocal(env.bancoUrl()) && !env.syncBancoRemotoPermitido()) {
     console.error(
-      "[sync] DATABASE_URL não é um banco local. Em produção o snapshot ainda é gravado pelo painel-copsoq; " +
-        "para gravar mesmo assim, SYNC_BANCO_REMOTO=permitir.",
+      `[sync] ${NOMES.bancoUrl} não é um banco local. Em produção o snapshot ainda é gravado pelo painel-copsoq; ` +
+        `para gravar mesmo assim, ${NOMES.syncBancoRemoto}=permitir.`,
     );
     process.exit(1);
   }
@@ -115,7 +116,7 @@ async function main() {
     syncState,
   }, { regravarTudo: freshSync });
 
-  const exclusoes = await marcarExcluidos(process.env.PIPEFY_TOKEN as string);
+  const exclusoes = await marcarExcluidos(env.pipefyToken());
 
   console.log(
     JSON.stringify({

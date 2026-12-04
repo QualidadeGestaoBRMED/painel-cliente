@@ -11,6 +11,7 @@ import type {
   PesquisaSnapshotPayload,
   PhaseHistory,
 } from "@/src/sync/types/dashboard";
+import { env } from "@/src/config";
 
 const CACHE_KEY = "nr1-dashboard-v1";
 
@@ -37,7 +38,7 @@ declare global {
 }
 
 function getDatabaseUrl() {
-  return (process.env.DATABASE_URL ?? "").trim();
+  return env.bancoUrl();
 }
 
 // Pool global evita recriar conexões PostgreSQL a cada hot reload/request no Next.

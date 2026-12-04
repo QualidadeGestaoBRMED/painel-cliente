@@ -13,12 +13,13 @@ import { comPermissao } from "@/src/modulos/acesso/rotas";
 import { listarUsuarios, removerUsuario, salvarUsuario, usuarioCadastrado } from "@/src/modulos/acesso/repositorio";
 import { superAdminDoEnv } from "@/src/modulos/acesso/servidor";
 import { emailValido } from "@/src/modulos/admin/servidor";
+import { env } from "@/src/config";
 
 // Equipe BR MED (Coordenadores de Contas e Membros BR MED). Os super admins do ALLOWED_EMAILS_NR_01 vêm à
 // parte e não se alteram pela tela. Junto vão os escopos, os padrões de cada perfil e o que quem pede
 // pode fazer, para a tela não oferecer o que o servidor recusaria.
 export const GET = comPermissao(PAGINAS_DO_ADMIN.usuarios, async (_req, { quem }) => {
-  const doEnv = (process.env.ALLOWED_EMAILS_NR_01 ?? "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean);
+  const doEnv = env.superAdmins();
   return NextResponse.json({
     usuarios: await listarUsuarios(),
     superAdminsDoEnv: doEnv,

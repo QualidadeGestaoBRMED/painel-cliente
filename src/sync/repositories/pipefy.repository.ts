@@ -7,6 +7,7 @@ import {
   QUERY_PIPE_PHASES,
 } from "@/src/sync/constants/pipefy.constants";
 import type { CardDetails, CardNode, PhaseHistory } from "@/src/sync/types/dashboard";
+import { NOMES, env } from "@/src/config";
 
 const PIPEFY_API_URL = "https://api.pipefy.com/graphql";
 
@@ -56,11 +57,11 @@ async function gqlRequest<T>({
 }
 
 async function callPipefy(query: string, variables?: Record<string, unknown>) {
-  const token = process.env.PIPEFY_TOKEN || "";
+  const token = env.pipefyToken();
   if (!token) {
     return {
       status: 500,
-      payload: { errors: [{ message: "Token Pipefy ausente no .env (defina PIPEFY_TOKEN)." }], invalida: false },
+      payload: { errors: [{ message: `Token Pipefy ausente no .env (defina ${NOMES.pipefyToken}).` }], invalida: false },
     };
   }
 

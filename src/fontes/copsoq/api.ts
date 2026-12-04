@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AvaliacaoCopsoq, ParticipanteListItem, QuorumData, QuorumPorSetor, StatusCopsoq } from "@/src/fontes/copsoq/tipos";
+import { NOMES, env } from "@/src/config";
 
 // Cliente da API COPSOQ (as mesmas variáveis do painel-copsoq). Só leitura: quórum ao vivo,
 // participantes (com e-mail e telefone mascarados pela própria API) e as avaliações de um grupo.
@@ -17,10 +18,10 @@ export class CopsoqApiError extends Error {
 }
 
 function config() {
-  const base = (process.env.BASE_URL_API_NR_01 ?? "").trim().replace(/\/+$/, "");
-  const key = (process.env.API_KEY_NR_01 ?? "").trim();
+  const base = env.copsoqUrl();
+  const key = env.copsoqChave();
   // Sem fallback: falta de configuração falha alto em vez de cair num host qualquer.
-  if (!base || !key) throw new CopsoqApiError("Configure BASE_URL_API_NR_01 e API_KEY_NR_01.", 500);
+  if (!base || !key) throw new CopsoqApiError(`Configure ${NOMES.copsoqUrl} e ${NOMES.copsoqChave}.`, 500);
   return { base, key };
 }
 

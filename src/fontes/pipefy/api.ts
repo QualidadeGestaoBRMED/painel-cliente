@@ -1,5 +1,7 @@
 import "server-only";
 
+import { NOMES, env } from "@/src/config";
+
 // Cliente mínimo da API GraphQL do Pipefy (PIPEFY_TOKEN), só leitura. Usado para o que o snapshot não
 // guarda: o registro da tabela "DB - BR NET" ligado ao card.
 
@@ -8,8 +10,8 @@ const ENDPOINT = "https://api.pipefy.com/graphql";
 export const CAMPO_EMPRESA = "new_informar_a_empresa_br_net";
 
 async function graphql<T>(query: string): Promise<T> {
-  const token = (process.env.PIPEFY_TOKEN ?? "").trim();
-  if (!token) throw new Error("Configure PIPEFY_TOKEN.");
+  const token = env.pipefyToken();
+  if (!token) throw new Error(`Configure ${NOMES.pipefyToken}.`);
   const resposta = await fetch(ENDPOINT, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
