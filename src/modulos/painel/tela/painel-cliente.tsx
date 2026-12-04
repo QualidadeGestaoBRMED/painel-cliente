@@ -14,6 +14,7 @@ import { CampoBusca } from "@/src/modulos/painel/tela/cliente-busca";
 import { diasDesde } from "@/src/modulos/painel/tela/cliente-jornada-ui";
 import { ClienteMatrizTrilhas } from "@/src/modulos/painel/tela/cliente-matriz-trilhas";
 import { ClienteNotificacoes } from "@/src/modulos/painel/tela/cliente-notificacoes";
+import { GrupoSeletorTopo } from "@/src/modulos/painel/tela/grupo-seletor-topo";
 import { Contagem } from "@/src/modulos/painel/tela/cliente-motion";
 import { SITUACAO_META, pesquisasDaUnidade, situacaoDaPesquisa, type PesquisaSituacao } from "@/src/modulos/painel/tela/cliente-status";
 import { ClienteUnidadeDetalhe, type DetalheAba } from "@/src/modulos/painel/tela/cliente-unidade-detalhe";
@@ -64,7 +65,8 @@ const painelEmMemoria = new Map<string, RespostaPainel & { buscadoEm: number }>(
 // O snapshot do Pipefy é regravado a cada 30 minutos; um painel mais velho que isso é rebaixado.
 const VALIDADE_MS = 5 * 60_000;
 
-// Quem tem acesso a mais de um grupo escolhe qual ver.
+// Quem tem acesso a mais de um grupo escolhe qual ver: o cliente, ao lado do título; a equipe BR MED,
+// no topo (GrupoSeletorTopo).
 function GrupoSeletor({ grupos, grupoId, onChange }: { grupos: GrupoDoEmail[]; grupoId: string | null; onChange: (id: string) => void }) {
   if (grupos.length < 2) return null;
   return (
@@ -90,16 +92,19 @@ function ClienteTopbar({
   usuario,
   admin,
   grupoId,
+  seletor,
   onAbrirUnidade,
 }: {
   usuario?: string;
   admin: boolean;
   grupoId: string | null;
+  seletor?: React.ReactNode;
   onAbrirUnidade: (unidadeId: string) => void;
 }) {
   return (
     <header data-topbar className="sticky top-0 z-50 flex h-14 items-center gap-7 bg-[#273b4b] px-4 text-white shadow-[0_1px_0_rgba(0,0,0,0.2)] sm:px-5">
       <img src="/marca-br-med-branco.png" alt="BR MED Saúde Corporativa" width={220} height={41} className="h-[1.375rem] w-auto" />
+      {seletor}
       <div className="ml-auto flex items-center gap-3.5">
         {usuario ? (
           <span className="hidden whitespace-nowrap text-[0.8125rem] opacity-90 md:inline">Representante MED de Grupo :: {usuario}</span>
@@ -438,6 +443,8 @@ export default function ClientePageClient({
   const isMobile = useIsMobile();
   const nomeDoGrupo = painel?.grupo ?? grupos.find((item) => item.id === grupoId)?.nome ?? null;
   const seletor = <GrupoSeletor grupos={grupos} grupoId={grupoId} onChange={trocarGrupo} />;
+  // Equipe BR MED: o grupo se escolhe no topo, junto da marca.
+  const seletorDoTopo = admin ? <GrupoSeletorTopo grupos={grupos} grupoId={grupoId} onChange={trocarGrupo} /> : null;
 
   // Celular: desenho próprio (não o desktop espremido). Mesmos dados.
   if (isMobile) {
@@ -485,10 +492,10 @@ export default function ClientePageClient({
 
   return (
     <main className="min-h-screen bg-background">
-      <ClienteTopbar usuario={usuario} admin={admin} grupoId={grupoId} onAbrirUnidade={abrirPeloId} />
+      <ClienteTopbar usuario={usuario} admin={admin} grupoId={grupoId} seletor={seletorDoTopo} onAbrirUnidade={abrirPeloId} />
       <div className="container py-6 sm:py-8">
         <div className="mx-auto flex w-full max-w-[87.5rem] flex-col gap-5">
-          <ClienteTitulo nome={nomeDoGrupo} seletor={seletor} />
+          <ClienteTitulo nome={nomeDoGrupo} seletor={admin ? null : seletor} />
 
           {error ? (
             <Card>
