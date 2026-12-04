@@ -6,99 +6,94 @@ import { createPortal } from "react-dom";
 
 import { ArrowLeft, ArrowRight, Check, CircleHelp, Lightbulb, X } from "lucide-react";
 
-import { FAIXAS, FaixaPonto } from "@/src/modulos/painel/tela/cliente-faixas";
+import { LEGENDA } from "@/src/modulos/painel/tela/cliente-matriz-trilhas";
 import { cn } from "@/src/compartilhado/utils";
 
 // Guia com foco: cada passo destaca um pedaço real da tela (`data-tour="…"`) e explica
 // ao lado, num balão. O resto da página escurece enquanto o guia está aberto.
 type Passo = { alvo: string; titulo: string; texto: React.ReactNode };
 
+// Bolinhas de cor com o nome, para os passos que explicam uma legenda.
+function Cores({ itens }: { itens: ReadonlyArray<readonly [string, string]> }) {
+  return (
+    <span className="mt-2 grid gap-y-1">
+      {itens.map(([nome, cor]) => (
+        <span key={nome} className="inline-flex items-center gap-2">
+          <span className={cn("h-2.5 w-5 shrink-0 rounded-full", cor)} />
+          {nome}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 const PASSOS_PAGINA: Passo[] = [
   {
     alvo: "resumo",
-    titulo: "Comece pelo resumo",
+    titulo: "Comece pelos números",
     texto:
-      "Três cards informativos: respostas recebidas sobre os colaboradores convidados, quantas pesquisas estão em cada etapa e quantas unidades estão em cada faixa de quórum. Eles só mostram o panorama, não filtram a lista.",
+      "O panorama do contrato: quantas AEPs já foram entregues, quantas pendências dependem de você (e há quanto tempo a mais antiga espera), quantas unidades já começaram e quantas estão em andamento. O \"?\" de cada card explica como o número é calculado.",
   },
   {
-    alvo: "abas",
-    titulo: "Escolha a situação",
+    alvo: "matriz",
+    titulo: "Suas avaliações, etapa por etapa",
     texto:
-      "Em coleta: os colaboradores ainda podem responder. Em análise: a coleta foi finalizada e a BR MED confere e analisa os resultados. Finalizadas: a pesquisa passou por todas as etapas. O número ao lado é a quantidade de unidades.",
+      "Uma linha por unidade, da solicitação à entrega da AEP: início, visitas, questionário, elaboração e AEP entregue. Visita técnica e questionário acontecem ao mesmo tempo; a elaboração começa quando os dois terminam. Clique numa unidade para ver o detalhe.",
   },
   {
-    alvo: "filtro-quorum",
-    titulo: "Filtre pelo quórum",
+    alvo: "matriz-filtros",
+    titulo: "Busque, filtre e leia as cores",
     texto: (
       <>
-        O quórum fecha por grupo (GHE), nunca pela média geral. Marque uma ou mais faixas para ver só essas unidades:
-        <span className="mt-2 grid grid-cols-2 gap-y-1">
-          {[...FAIXAS].reverse().map((faixa) => (
-            <span key={faixa.id} className="inline-flex items-center gap-1.5">
-              <FaixaPonto cor={faixa.cor} />
-              {faixa.label}
-            </span>
-          ))}
-        </span>
+        Busque pelo nome da unidade ou filtre por quem está com a próxima ação. Cada cor diz a situação da etapa:
+        <Cores itens={LEGENDA} />
       </>
     ),
   },
   {
-    alvo: "visao",
-    titulo: "Lista ou Kanban",
+    alvo: "pendencias",
+    titulo: "O que a BR MED aguarda de você",
     texto:
-      "Lista mostra uma unidade por linha. Kanban separa em colunas por situação, com 5 unidades por coluna e \"Ver mais\" para o restante. As abas de situação aparecem só na Lista.",
+      "As ações que só você pode fazer, como combinar a data da visita ou engajar a equipe no questionário, das mais antigas para as mais novas. Enquanto estiverem pendentes, a unidade não avança. O botão de cada uma leva direto ao que precisa ser feito.",
   },
   {
-    alvo: "conteudo",
-    titulo: "Leia cada unidade",
-    texto:
-      "A barra é o quórum de participação; abaixo dela, o estado da coleta: em andamento, finalizada ou quórum atingido. Os traços indicam a etapa da pesquisa. Clique numa unidade para ver o detalhe: GHEs, etapas, evolução e o botão Exportar informativo.",
+    alvo: "sino",
+    titulo: "Notificações",
+    texto: "O sino avisa quando uma pesquisa atinge o quórum. Clique no aviso para abrir a unidade.",
   },
 ];
 
-
 // Com o detalhe da unidade aberto: o que cada bloco do modal diz. Passos cujo bloco não
-// existe nesta pesquisa (ex.: sem reforço pendente) saem do guia.
+// existe nesta unidade (ex.: sem pesquisa ainda) saem do guia.
 const PASSOS_MODAL: Passo[] = [
   {
-    alvo: "modal-resumo",
-    titulo: "Quórum de participação",
+    alvo: "modal-rastreio",
+    titulo: "Onde está sua AEP",
     texto:
-      "O anel mostra quanto do mínimo de respostas já foi alcançado. Ao lado: respostas recebidas, colaboradores convidados, taxa de resposta e quantos GHEs (Grupos Homogêneos de Exposição) já atingiram o quórum. O aviso embaixo resume a situação da coleta.",
+      "O caminho da unidade até a entrega da AEP, com a etapa de agora destacada. Visita e questionário correm em paralelo. Em \"Ver detalhes\", você vê com quem esteve cada etapa e quanto tempo ela levou.",
   },
   {
-    alvo: "modal-etapas",
-    titulo: "Etapas da pesquisa",
+    alvo: "modal-participacao",
+    titulo: "Como está a participação",
     texto:
-      "A jornada completa: coleta, conferência das respostas, análise dos resultados, relatório e encerramento. As etapas finalizadas trazem a data; a atual mostra desde quando está em andamento.",
+      "O anel mostra quanto do mínimo de respostas já foi alcançado. O quórum só fecha quando cada grupo (GHE) chega ao mínimo: respostas a mais em um não compensam a falta em outro. Clique num grupo para ver as respostas por setor.",
   },
   {
-    alvo: "modal-ghe",
-    titulo: "Participação por grupo (GHE)",
+    alvo: "modal-atividades",
+    titulo: "Suas atividades",
     texto:
-      "Cada barra é um grupo, na cor da faixa de quórum em que ele está. O quórum só fecha quando todos os grupos chegam ao mínimo: respostas a mais em um grupo não compensam a falta em outro.",
-  },
-  {
-    alvo: "modal-reforco",
-    titulo: "Onde reforçar a comunicação",
-    texto:
-      "Do mais urgente ao menos: os grupos que mais precisam de respostas, com o que fazer e a mensagem-chave sugerida. O reforço é de mobilização do grupo, não de cobrança individual.",
-  },
-  {
-    alvo: "modal-evolucao",
-    titulo: "Evolução da pesquisa",
-    texto: "Quanto tempo cada etapa levou desde a abertura da coleta. A linha tracejada marca o dia de hoje.",
+      "O que a BR MED precisa de você nesta unidade: agendar a visita técnica e engajar os participantes no questionário. Em amarelo, o que está pendente agora; o que ainda não pode ser feito aparece mais claro.",
   },
   {
     alvo: "modal-abas",
     titulo: "Visão geral e Participantes",
-    texto: "Troque de aba para ver a lista de participantes e quem já respondeu. Quando a unidade tem mais de uma pesquisa, o seletor ao lado alterna entre elas.",
+    texto:
+      "Em Participantes, a lista de convidados e quem já respondeu. Quando a unidade tem mais de uma pesquisa, o seletor ao lado alterna entre elas.",
   },
   {
     alvo: "modal-exportar",
     titulo: "Exportar informativo",
-    texto: "Gera um informativo da pesquisa desta unidade, pronto para compartilhar.",
+    texto: "Gera um informativo da pesquisa desta unidade, pronto para imprimir ou compartilhar.",
   },
 ];
 

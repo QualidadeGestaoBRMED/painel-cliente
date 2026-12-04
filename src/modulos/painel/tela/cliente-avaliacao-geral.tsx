@@ -107,6 +107,7 @@ function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: Cl
   };
   return (
     <section
+      data-tour="modal-participacao"
       className="space-y-6 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8"
       aria-labelledby="participacao-titulo"
     >
@@ -279,7 +280,7 @@ function tarefasDoCliente(jornada: ClienteJornada): Tarefa[] {
 
 function SuasAtividades({ jornada }: { jornada: ClienteJornada }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-6 shadow-sm" aria-labelledby="suas-atividades-titulo">
+    <section data-tour="modal-atividades" className="rounded-2xl border border-border bg-card p-6 shadow-sm" aria-labelledby="suas-atividades-titulo">
       <h3 id="suas-atividades-titulo" className="font-display text-lg font-semibold">
         Suas atividades
       </h3>

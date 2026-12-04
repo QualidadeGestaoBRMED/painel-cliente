@@ -172,7 +172,7 @@ function ResumoAvaliacoes({ unidades, loading }: { unidades: ClienteUnidade[]; l
   const percentualEntregue = total > 0 ? Math.round((entregues / total) * 100) : 0;
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div data-tour="resumo" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       <BigNumber
         rotulo="AEPs entregues"
         ajuda="Unidades com a AEP apresentada e entregue, sobre todas as unidades do contrato."

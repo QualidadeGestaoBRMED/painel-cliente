@@ -181,7 +181,7 @@ function LinhaUnidade({ unidade, onOpen }: { unidade: ClienteUnidade; onOpen: (u
   );
 }
 
-const LEGENDA = [
+export const LEGENDA = [
   [COM_CLIENTE, "bg-[#CC851E]"],
   ["Com a BR MED", "bg-[#9BD5E1]"],
   ["Data marcada", "bg-card shadow-[inset_0_0_0_1.5px_#7EBFCC]"],
@@ -259,10 +259,10 @@ export function ClienteMatrizTrilhas({
   const visiveis = todas ? linhas : linhas.slice(0, PRIMEIRAS);
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Suas avaliações, etapa por etapa">
+    <section data-tour="matriz" className="flex flex-col gap-3" aria-label="Suas avaliações, etapa por etapa">
       <h2 className="text-[17px] font-medium leading-tight tracking-[-0.01em] text-[#193B4F] dark:text-foreground">Suas avaliações, etapa por etapa</h2>
       {/* Busca, filtros e legenda numa linha só, fora do cartão: dentro dele fica apenas a tabela. */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div data-tour="matriz-filtros" className="flex flex-wrap items-center gap-3">
         {busca}
         <div className="ml-auto flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar unidades">
           {(

@@ -76,7 +76,7 @@ export function ClientePendencias({
   const unidadesComPendencia = new Set(pendencias.map((item) => item.unidade.id)).size;
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="pendencias-titulo">
+    <section data-tour="pendencias" className="flex flex-col gap-3" aria-labelledby="pendencias-titulo">
       <h2 id="pendencias-titulo" className="flex items-center gap-1.5 text-[17px] font-medium leading-tight tracking-[-0.01em] text-[#193B4F] dark:text-foreground">
         O que a BR MED aguarda de você
         <Ajuda rotulo="Sobre as pendências" texto="Essas pendências impedem o avanço da sua demanda." />

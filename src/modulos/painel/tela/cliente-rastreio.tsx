@@ -411,6 +411,7 @@ export function RastreioAep({
 
   return (
     <section
+      data-tour="modal-rastreio"
       className="space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8"
       aria-labelledby="rastreio-titulo"
     >
