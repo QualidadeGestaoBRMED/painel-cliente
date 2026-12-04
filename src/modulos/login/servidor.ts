@@ -34,15 +34,18 @@ export async function podeEntrarPorCodigo(email: string): Promise<boolean> {
 
 type LinhaEnvio = { sent_at: Date; window_started_at: Date; send_count: number };
 
-export async function pedirCodigo(emailInformado: string): Promise<void> {
+// O que aconteceu com o pedido, para a trilha de auditoria; a tela recebe sempre a mesma resposta.
+export type ResultadoDoPedido = "enviado" | "sem_acesso" | "aguardar";
+
+export async function pedirCodigo(emailInformado: string): Promise<ResultadoDoPedido> {
   const email = normalizarEmail(emailInformado);
-  if (!emailValido(email) || !(await podeEntrarPorCodigo(email))) return;
+  if (!emailValido(email) || !(await podeEntrarPorCodigo(email))) return "sem_acesso";
 
   const agora = new Date();
   const { rows } = await db().query<LinhaEnvio>("select sent_at, window_started_at, send_count from login_codes where email = $1", [email]);
   const anterior = rows[0] ? { enviadoEm: rows[0].sent_at, janelaDesde: rows[0].window_started_at, enviosNaJanela: rows[0].send_count } : null;
   const decisao = decidirEnvio(anterior, agora);
-  if (!decisao.pode) return;
+  if (!decisao.pode) return "aguardar";
 
   const codigo = gerarCodigo();
   await db().query(
@@ -53,6 +56,7 @@ export async function pedirCodigo(emailInformado: string): Promise<void> {
     [email, hashDoCodigo(segredo(), email, codigo), new Date(agora.getTime() + CODIGO_VALE_MS), agora, decisao.janelaDesde, decisao.enviosNaJanela],
   );
   await enviarEmail(emailDoCodigo(email, codigo));
+  return "enviado";
 }
 
 // Confere o código e o consome. Cada tentativa conta antes da comparação; no limite, ou depois de

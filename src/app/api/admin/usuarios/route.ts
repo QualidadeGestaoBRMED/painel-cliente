@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { registrarEvento } from "@/src/infra/trilha";
 import {
   ESCOPOS,
   ESCOPOS_DO_PERFIL,
@@ -34,7 +35,7 @@ export const GET = comPermissao(PAGINAS_DO_ADMIN.usuarios, async (_req, { quem }
 
 // Cadastra ou altera alguém da equipe. Cada um só cadastra os perfis que pode gerir (o coordenador, só
 // Membros BR MED) e só o super admin personaliza escopos; os demais gravam os do perfil.
-export const POST = comPermissao(PAGINAS_DO_ADMIN.usuarios, async (req, { email: autor, quem }) => {
+export const POST = comPermissao(PAGINAS_DO_ADMIN.usuarios, async (req, { email: autor, quem, req: ctx }) => {
   const corpo = (await req.json().catch(() => null)) as { email?: unknown; perfil?: unknown; permissoes?: unknown } | null;
   const email = typeof corpo?.email === "string" ? corpo.email.trim().toLowerCase() : "";
   if (!emailValido(email)) return NextResponse.json({ error: "E-mail inválido." }, { status: 400 });
@@ -50,10 +51,11 @@ export const POST = comPermissao(PAGINAS_DO_ADMIN.usuarios, async (req, { email:
   const pedidas = Array.isArray(corpo?.permissoes) ? corpo.permissoes.filter((id): id is string => typeof id === "string") : null;
   if (pedidas && !podePersonalizarEscopos(quem)) return NextResponse.json({ error: "Só o super admin personaliza escopos." }, { status: 403 });
   await salvarUsuario(email, perfil, pedidas ? escoposParaGravar(perfil, pedidas) : null, autor);
+  await registrarEvento({ acao: "admin.usuario_salvo", email: autor, alvo: email, detalhes: { perfil, anterior: atual?.perfil ?? null, escopos: pedidas } }, ctx);
   return new Response(null, { status: 204 });
 });
 
-export const DELETE = comPermissao(PAGINAS_DO_ADMIN.usuarios, async (req, { email: autor, quem }) => {
+export const DELETE = comPermissao(PAGINAS_DO_ADMIN.usuarios, async (req, { email: autor, quem, req: ctx }) => {
   const email = new URL(req.url).searchParams.get("email")?.trim().toLowerCase();
   if (!email) return NextResponse.json({ error: "Informe o e-mail." }, { status: 400 });
   if (email === autor) return NextResponse.json({ error: "Você não pode remover o próprio acesso." }, { status: 422 });
@@ -61,5 +63,6 @@ export const DELETE = comPermissao(PAGINAS_DO_ADMIN.usuarios, async (req, { emai
   if (!atual) return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
   if (!podeGerirPerfil(quem, atual.perfil)) return NextResponse.json({ error: "Você não pode remover este usuário." }, { status: 403 });
   await removerUsuario(email);
+  await registrarEvento({ acao: "admin.usuario_removido", email: autor, alvo: email, detalhes: { perfil: atual.perfil } }, ctx);
   return new Response(null, { status: 204 });
 });
