@@ -16,7 +16,7 @@ export function AdminArea({ quem, usuario, children }: { quem: Identidade; usuar
     ...(pagina("grupos") ? [{ rotulo: "Grupos e acessos", icone: Building2, href: "/admin/grupos" }] : []),
   ];
   const itensDoSistema = [
-    ...(pagina("usuarios") ? [{ rotulo: "Usuários", icone: UsersRound, href: "/admin/usuarios" }] : []),
+    ...(pagina("usuarios") ? [{ rotulo: "Usuários BR MED", icone: UsersRound, href: "/admin/usuarios" }] : []),
     ...(pagina("regras") ? [{ rotulo: "Regras do sistema", icone: SlidersHorizontal, href: "/admin/regras" }] : []),
   ];
   const grupos: GrupoMenu[] = [

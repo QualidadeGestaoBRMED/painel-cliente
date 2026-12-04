@@ -22,6 +22,12 @@ type Dados = {
 const data = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 const COLUNAS_DA_MATRIZ: Perfil[] = ["super_admin", "account_coordinator", "brmed_member", "client_focal_point", "client_member"];
 
+// Para quem não é super admin, a tela mostra só a diferença entre os dois perfis da equipe, sem escopos.
+const O_QUE_CADA_PERFIL_FAZ: Record<PerfilDaEquipe, string> = {
+  brmed_member: "Vê o painel dos clientes e a auditoria, e cadastra clientes, sem removê-los.",
+  account_coordinator: "Faz tudo o que o Membro BR MED faz e também remove clientes, libera e exclui grupos e cadastra Membros BR MED.",
+};
+
 const mesmos = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((item) => b.includes(item));
 
 // Escopos agrupados por área, na ordem de ESCOPOS.
@@ -115,12 +121,18 @@ export function Usuarios() {
   const padrao = perfil ? dados.padroes[perfil] : [];
   const personalizado = perfil !== "" && !mesmos(marcados, padrao);
   const podeGerir = (alvo: PerfilDaEquipe) => dados.pode.perfis.includes(alvo);
+  // Só o super admin vê e marca escopos; para os demais, a tela fica só com e-mail e perfil.
+  const completo = dados.pode.personalizarEscopos;
 
   return (
     <div className="mx-auto flex w-full max-w-[64rem] flex-col gap-5 p-4 sm:p-6 lg:p-8">
       <TituloDaPagina
-        titulo="Usuários"
-        descricao="Equipe da BR MED com acesso à área administrativa. Super admin vem da configuração do servidor (ALLOWED_EMAILS_NR_01). Os clientes entram por Grupos e acessos."
+        titulo="Usuários BR MED"
+        descricao={
+          completo
+            ? "Equipe da BR MED com acesso à área administrativa. Super admin vem da configuração do servidor (ALLOWED_EMAILS_NR_01). Os clientes entram por Grupos e acessos."
+            : "Equipe da BR MED com acesso à área administrativa. Os clientes entram por Grupos e acessos."
+        }
       />
 
       {/* Formulário: cadastrar ou alterar. */}
@@ -153,7 +165,18 @@ export function Usuarios() {
           </label>
         </div>
 
-        {/* Escopos: o super admin marca um a um; os demais veem o que o perfil dá. */}
+        {!completo ? (
+          <div className="space-y-1.5 border-t border-[#DFE0E2] px-5 py-4 text-[13px] text-[#767A7B]">
+            {(["brmed_member", "account_coordinator"] as const).map((item) => (
+              <p key={item}>
+                <span className="font-medium text-[#193B4F]">{ROTULO_DO_PERFIL[item]}:</span> {O_QUE_CADA_PERFIL_FAZ[item]}
+              </p>
+            ))}
+          </div>
+        ) : null}
+
+        {/* Escopos: só o super admin vê e marca, um a um. */}
+        {completo ? (
         <div className="border-t border-[#DFE0E2] px-5 py-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h3 className="text-[13px] font-medium text-[#193B4F]">Escopos</h3>
@@ -201,6 +224,7 @@ export function Usuarios() {
             ))}
           </div>
         </div>
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-end gap-2 rounded-b-xl border-t border-[#DFE0E2] bg-[#F7F7F7] px-5 py-3">
           {erro ? <p className="mr-auto text-xs text-critico">{erro}</p> : null}
@@ -223,13 +247,13 @@ export function Usuarios() {
             <tr>
               <th className="px-5 py-2 font-medium">E-mail</th>
               <th className="px-3 py-2 font-medium">Perfil</th>
-              <th className="px-3 py-2 font-medium">Escopos</th>
+              {completo ? <th className="px-3 py-2 font-medium">Escopos</th> : null}
               <th className="px-3 py-2 font-medium">Cadastrado</th>
               <th className="w-20 px-5 py-2" />
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EFEFEF]">
-            {dados.superAdminsDoEnv.map((item) => (
+            {(completo ? dados.superAdminsDoEnv : []).map((item) => (
               <tr key={`env:${item}`}>
                 <td className="px-5 py-2 text-[#193B4F]">{item}</td>
                 <td className="px-3 py-2">{ROTULO_DO_PERFIL.super_admin}</td>
@@ -242,7 +266,9 @@ export function Usuarios() {
               <tr key={usuario.email} className={cn(editando?.email === usuario.email && "bg-[#F2F8FB]")}>
                 <td className="px-5 py-2 text-[#193B4F]">{usuario.email}</td>
                 <td className="px-3 py-2">{ROTULO_DO_PERFIL[usuario.perfil]}</td>
-                <td className="px-3 py-2 text-[#767A7B]">{usuario.permissoes ? `Personalizado (${usuario.permissoes.length})` : "Padrão do perfil"}</td>
+                {completo ? (
+                  <td className="px-3 py-2 text-[#767A7B]">{usuario.permissoes ? `Personalizado (${usuario.permissoes.length})` : "Padrão do perfil"}</td>
+                ) : null}
                 <td className="px-3 py-2 text-[#767A7B]">
                   {data.format(new Date(usuario.criadoEm))} · {usuario.criadoPor}
                 </td>
@@ -274,7 +300,8 @@ export function Usuarios() {
         </table>
       </section>
 
-      {/* Referência: o que cada perfil pode por padrão. */}
+      {/* Referência: o que cada perfil pode por padrão (só para o super admin). */}
+      {completo ? (
       <section className="overflow-hidden rounded-xl border border-[#DFE0E2] bg-white">
         <div className="border-b border-[#DFE0E2] px-5 py-3">
           <h2 className="text-[15px] font-medium text-[#193B4F]">O que cada perfil pode</h2>
@@ -317,6 +344,7 @@ export function Usuarios() {
           </table>
         </div>
       </section>
+      ) : null}
     </div>
   );
 }
