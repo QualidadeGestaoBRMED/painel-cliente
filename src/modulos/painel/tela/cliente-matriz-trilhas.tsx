@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { Lock, Search } from "lucide-react";
 
@@ -10,7 +11,8 @@ import { cn } from "@/src/compartilhado/utils";
 import type { ClienteAtividadeTipo, ClienteJornada, ClienteJornadaEtapa, ClienteUnidade } from "@/src/modulos/painel/tipos";
 
 type Tom = "cliente" | "brmed" | "marcada" | "previsto" | "feito" | "bloqueado" | "vazio";
-type Celula = { tom: Tom; texto?: string };
+// `dica` aparece num balão ao passar o mouse no trecho.
+type Celula = { tom: Tom; texto?: string; dica?: string };
 
 // Paleta da marca: concluída em #007891, com o cliente no amarelo #CC851E (pulsando, como o nó de agora
 // em "Onde está sua AEP"), com a BR MED em #9BD5E1, data marcada com contorno #7EBFCC.
@@ -27,8 +29,25 @@ const TOM_TRECHO: Record<Tom, string> = {
 // Um trecho da barra de progresso. O texto é só o essencial (a coluna já diz a etapa): a data,
 // "Previsto" quando está marcado, ou o que falta quando depende do cliente.
 function Trecho({ celula, posicao }: { celula: Celula; posicao: "inicio" | "meio" | "fim" }) {
+  // O balão vai para o body em posição fixa: a tabela corta o que passa da borda (overflow).
+  const [balao, setBalao] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!balao) return;
+    const fechar = () => setBalao(null);
+    window.addEventListener("scroll", fechar, true);
+    return () => window.removeEventListener("scroll", fechar, true);
+  }, [balao]);
   return (
     <span
+      onMouseEnter={
+        celula.dica
+          ? (event) => {
+              const caixa = event.currentTarget.getBoundingClientRect();
+              setBalao({ x: caixa.left + caixa.width / 2, y: caixa.bottom });
+            }
+          : undefined
+      }
+      onMouseLeave={celula.dica ? () => setBalao(null) : undefined}
       className={cn(
         "flex h-[2.125rem] min-w-0 items-center justify-center px-2 font-display text-[0.78125rem] font-semibold",
         posicao === "inicio" && "rounded-l-full",
@@ -38,6 +57,20 @@ function Trecho({ celula, posicao }: { celula: Celula; posicao: "inicio" | "meio
     >
       {celula.tom === "bloqueado" ? <Lock className="h-3.5 w-3.5" strokeWidth={2.6} aria-label="Aguarda as etapas anteriores" /> : null}
       {celula.texto ? <span className="truncate">{celula.texto}</span> : null}
+      {/* Leitor de tela: a célula fica dentro do botão da linha, que não pode ter outro foco. */}
+      {celula.dica ? <span className="sr-only">. {celula.dica}</span> : null}
+      {balao && celula.dica
+        ? createPortal(
+            <span
+              role="tooltip"
+              style={{ left: balao.x, top: balao.y + 8 }}
+              className="pointer-events-none fixed z-50 w-64 -translate-x-1/2 rounded-lg bg-[#193B4F] px-3 py-2 text-left font-sans text-xs font-normal leading-snug text-white shadow-lg"
+            >
+              {celula.dica}
+            </span>,
+            document.body,
+          )
+        : null}
     </span>
   );
 }
@@ -69,7 +102,12 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
       const questionarioSaiu = !questionario || questionario.status !== "pendente";
       return { tom: "previsto", texto: questionarioSaiu ? "Sem visita" : "A definir" };
     }
-    if (pendente("visita")) return { tom: "cliente", texto: "Solicitar data" };
+    if (pendente("visita"))
+      return {
+        tom: "cliente",
+        texto: "Solicitar data",
+        dica: "Se você já enviou opções de data para a visita e ainda não recebeu a confirmação, entre em contato com o seu gestor de conta BR MED.",
+      };
     if (visita.status === "concluida") {
       // Concluída com a data marcada ainda no futuro: a visita foi adiantada e a data real não foi
       // lançada. Mostrar a data marcada diria "realizada" num dia que ainda não chegou.
