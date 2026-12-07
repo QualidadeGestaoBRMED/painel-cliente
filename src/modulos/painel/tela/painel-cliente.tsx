@@ -310,8 +310,10 @@ function resumoDoGrupo(itens: UnidadeComPesquisa[]): ResumoGrupo {
   };
 }
 
-// A URL acompanha o grupo e a demanda aberta (`?protocolo=<id da demanda>`), para o link abrir direto nela.
-function urlDoPainel(grupo: string | null, protocolo: string | null) {
+// Para a equipe BR MED, a URL acompanha o grupo e a demanda aberta (`?protocolo=<id da demanda>`), para o
+// link abrir direto nela. O cliente vê sempre "/": o id do grupo e o da demanda são internos.
+function urlDoPainel(grupo: string | null, protocolo: string | null, admin: boolean) {
+  if (!admin) return "/";
   const params = new URLSearchParams();
   if (grupo) params.set("grupo", grupo);
   if (protocolo) params.set("protocolo", protocolo);
@@ -394,9 +396,9 @@ export default function ClientePageClient({
       setFaixas([]);
       setBusca("");
       setAberta(null);
-      router.replace(urlDoPainel(proximo, null), { scroll: false });
+      router.replace(urlDoPainel(proximo, null, admin), { scroll: false });
     },
-    [router],
+    [router, admin],
   );
 
   const unidades = useMemo(() => painel?.unidades ?? [], [painel]);
@@ -427,9 +429,9 @@ export default function ClientePageClient({
     (unidade: ClienteUnidade, abaInicial: DetalheAba = "geral") => {
       setAbaDetalhe(abaInicial);
       setAberta(unidade);
-      window.history.replaceState(null, "", urlDoPainel(grupoId, unidade.id));
+      window.history.replaceState(null, "", urlDoPainel(grupoId, unidade.id, admin));
     },
-    [grupoId],
+    [grupoId, admin],
   );
 
   useEffect(() => {
@@ -438,8 +440,14 @@ export default function ClientePageClient({
     protocoloPendente.current = null;
     const unidade = painel.unidades.find((item) => item.id === protocolo);
     if (unidade) abrir(unidade, initialAba);
-    else window.history.replaceState(null, "", urlDoPainel(grupoId, null));
-  }, [painel, grupoId, abrir, initialAba, pedidoDeAbertura]);
+    else window.history.replaceState(null, "", urlDoPainel(grupoId, null, admin));
+  }, [painel, grupoId, abrir, initialAba, pedidoDeAbertura, admin]);
+
+  // Cliente que chegou por um link com `?grupo=` ou `?protocolo=`: os valores já foram lidos (props
+  // iniciais), então a barra de endereço volta a ser só "/".
+  useEffect(() => {
+    if (!admin && window.location.search) window.history.replaceState(null, "", "/");
+  }, [admin]);
 
   const abrirPeloId = useCallback((unidadeId: string) => {
     protocoloPendente.current = unidadeId;
@@ -454,8 +462,8 @@ export default function ClientePageClient({
 
   const fecharDetalhe = useCallback(() => {
     setAberta(null);
-    window.history.replaceState(null, "", urlDoPainel(grupoId, null));
-  }, [grupoId]);
+    window.history.replaceState(null, "", urlDoPainel(grupoId, null, admin));
+  }, [grupoId, admin]);
   const isMobile = useIsMobile();
   const nomeDoGrupo = painel?.grupo ?? grupos.find((item) => item.id === grupoId)?.nome ?? null;
   const seletor = <GrupoSeletor grupos={grupos} grupoId={grupoId} onChange={trocarGrupo} />;
