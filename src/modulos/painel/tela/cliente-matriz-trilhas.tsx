@@ -42,7 +42,6 @@ function Trecho({ celula, posicao }: { celula: Celula; posicao: "inicio" | "meio
   );
 }
 
-const previsto = (iso: string | null | undefined) => (iso ? `Previsto ${formatDiaMes(iso)}` : undefined);
 
 // Um trecho por etapa, na cor de quem está com ela. É o que mostra, por exemplo, quórum
 // batido com a visita ainda sem data: a pendência continua do lado do cliente.
@@ -65,18 +64,20 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
   const quorum = unidade.pesquisaEmColeta?.quorum ?? null;
 
   const celVisita: Celula = (() => {
-    // Sem visita: a segurança ainda pode decidir até o questionário sair; depois disso, N/A.
+    // Sem visita: a segurança ainda pode decidir até o questionário sair; depois disso, é definitivo.
     if (!visita) {
       const questionarioSaiu = !questionario || questionario.status !== "pendente";
-      return { tom: "previsto", texto: questionarioSaiu ? "N/A" : "A definir" };
+      return { tom: "previsto", texto: questionarioSaiu ? "Sem visita" : "A definir" };
     }
-    if (pendente("visita")) return { tom: "cliente", texto: "Agendar" };
-    if (visita.status === "concluida")
-      return {
-        tom: "feito",
-        texto: formatDiaMes(jornada.visitaEm ?? visita.fim) ?? undefined,
-      };
-    if (jornada.visitaEm) return { tom: "marcada", texto: previsto(jornada.visitaEm) };
+    if (pendente("visita")) return { tom: "cliente", texto: "Solicitar data" };
+    if (visita.status === "concluida") {
+      // Concluída com a data marcada ainda no futuro: a visita foi adiantada e a data real não foi
+      // lançada. Mostrar a data marcada diria "realizada" num dia que ainda não chegou.
+      const data = jornada.visitaEm ?? visita.fim;
+      const dataReal = data && new Date(data).getTime() <= Date.now() ? formatDiaMes(data) : null;
+      return { tom: "feito", texto: dataReal ? `Realizada ${dataReal}` : "Realizada" };
+    }
+    if (jornada.visitaEm) return { tom: "marcada", texto: `Agendada ${formatDiaMes(jornada.visitaEm)}` };
     return { tom: "vazio" };
   })();
 
