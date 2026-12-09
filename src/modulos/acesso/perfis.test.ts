@@ -14,23 +14,24 @@ describe("perfis e escopos", () => {
     expect(pode(identidade("super_admin"), "manage_settings")).toBe(true);
   });
 
-  it("coordenador cadastra membros, não coordenadores; membro não cadastra ninguém", () => {
-    expect(podeGerirPerfil(identidade("account_coordinator"), "brmed_member")).toBe(true);
+  it("só o super admin cadastra a equipe BR MED, nem com escopo personalizado", () => {
+    expect(podeGerirPerfil(identidade("account_coordinator"), "brmed_member")).toBe(false);
     expect(podeGerirPerfil(identidade("account_coordinator"), "account_coordinator")).toBe(false);
     expect(podeGerirPerfil(identidade("brmed_member"), "brmed_member")).toBe(false);
+    expect(podeGerirPerfil(identidade("account_coordinator", ["manage_brmed_members", "add_clients"]), "brmed_member")).toBe(false);
     expect(podeGerirPerfil(identidade("super_admin"), "account_coordinator")).toBe(true);
   });
 
-  it("escopos personalizados trocam os do perfil, sem nunca dar as regras do sistema", () => {
+  it("escopos personalizados trocam os do perfil, sem nunca dar as regras do sistema nem a auditoria", () => {
     const membro = identidade("brmed_member", ["view_audit", "remove_clients", "manage_settings", "inventado"]);
-    expect(membro.permissoes).toEqual(["view_audit", "remove_clients"]);
+    expect(membro.permissoes).toEqual(["remove_clients"]);
     // Cliente não tem escopo personalizado.
     expect(identidade("client_focal_point", ["view_audit"]).permissoes).toEqual([]);
   });
 
   it("grava null quando os escopos pedidos são os do perfil", () => {
-    expect(escoposParaGravar("brmed_member", ["add_clients", "view_audit", "view_client_panels"])).toBeNull();
-    expect(escoposParaGravar("brmed_member", ["view_audit", "manage_settings"])).toEqual(["view_audit"]);
+    expect(escoposParaGravar("brmed_member", ["add_clients", "view_client_panels"])).toBeNull();
+    expect(escoposParaGravar("brmed_member", ["remove_clients", "view_audit", "manage_settings"])).toEqual(["remove_clients"]);
   });
 
   it("só o super admin personaliza escopos; a área administrativa é da equipe BR MED", () => {
