@@ -76,3 +76,15 @@ export function ultimoEnvio(participantes: Pick<ParticipanteListItem, "last_noti
   }
   return ultimo;
 }
+
+// Quantas vezes o questionário foi reenviado: o maior número de convites que alguém recebeu, menos o
+// primeiro envio. A API guarda só a última mensagem de cada pessoa, não o histórico das rodadas; é o
+// que dá para afirmar ("reenviado até N vezes"). `null` quando ninguém tem o contador.
+export function reenviosDaPesquisa(participantes: Pick<ParticipanteListItem, "invites_sent">[]): number | null {
+  let maior: number | null = null;
+  for (const participante of participantes) {
+    const envios = contagemEnvios(participante);
+    if (envios !== null && (maior === null || envios > maior)) maior = envios;
+  }
+  return maior === null ? null : Math.max(0, maior - 1);
+}
