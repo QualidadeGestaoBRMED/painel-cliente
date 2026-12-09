@@ -144,8 +144,9 @@ export function jornadaDaUnidade({
 
 // Linha do tempo detalhada ("Com quem está cada etapa"). O que tem data vem do Pipefy ou da API do
 // COPSOQ; o que acontece mas ainda não é gravado aparece sem data, como `sem_registro`, com a lacuna
-// correspondente (docs/lacunas-do-snapshot.md).
-export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): ClienteEvento[] {
+// correspondente (docs/lacunas-do-snapshot.md). O que ainda falta é dito como o que falta ("Escolher a
+// data da visita"), nunca no passado, para não parecer feito.
+export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now(), quorum: ClienteQuorum | null = null): ClienteEvento[] {
   const etapa = (id: ClienteJornadaEtapa["id"]) => jornada.etapas.find((item) => item.id === id) ?? null;
   const solicitacao = etapa("solicitacao");
   const visita = etapa("visita");
@@ -153,6 +154,10 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
   const elaboracao = etapa("elaboracao");
   const entrega = etapa("entrega");
   const pendente = (tipo: ClienteAtividade["tipo"]) => jornada.atividades.some((item) => item.tipo === tipo);
+  const aguardandoDesde = (tipo: ClienteAtividade["tipo"]) => {
+    const desde = formatDiaMes(jornada.atividades.find((item) => item.tipo === tipo)?.desde);
+    return desde ? `aguardando você desde ${desde}` : "aguardando você";
+  };
   const passou = (iso: string | null) => Boolean(iso && new Date(iso).getTime() <= agora);
   const eventos: ClienteEvento[] = [];
   const evento = (item: Omit<ClienteEvento, "detalhe" | "lacuna"> & Partial<Pick<ClienteEvento, "detalhe" | "lacuna">>) =>
@@ -163,13 +168,15 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
   evento({ id: "solicitacao", titulo: "Solicitação recebida", responsavel: "brmed", estado: "feito", data: solicitacao?.inicio ?? null, fonte: "pipefy" });
 
   if (visita) {
+    const escolhida = Boolean(jornada.visitaEm);
+    const agoraNaVisita = !escolhida && pendente("visita");
     evento({
       id: "visita-escolha",
-      titulo: "Você escolheu a data da visita",
+      titulo: escolhida ? "Você escolheu a data da visita" : "Escolher a data da visita",
       responsavel: "cliente",
-      estado: jornada.visitaEm ? "feito" : pendente("visita") ? "agora" : "pendente",
-      detalhe: jornada.visitaEm ? `visita em ${formatDiaMes(jornada.visitaEm)}` : null,
-      ...(jornada.visitaEm ? registro(jornada.visitaEscolhidaEm, "pipefy", "L2") : { data: null, fonte: "pipefy" as const }),
+      estado: escolhida ? "feito" : agoraNaVisita ? "agora" : "pendente",
+      detalhe: escolhida ? `visita em ${formatDiaMes(jornada.visitaEm)}` : agoraNaVisita ? aguardandoDesde("visita") : null,
+      ...(escolhida ? registro(jornada.visitaEscolhidaEm, "pipefy", "L2") : { data: null, fonte: "pipefy" as const }),
     });
   }
 
@@ -182,15 +189,18 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
       estado: enviado ? "feito" : "pendente",
       ...(enviado ? registro(questionario.inicio, "copsoq", "L10") : { data: null, fonte: "copsoq" as const }),
     });
-    if (enviado) {
+    // Reenvio é da BR MED (pelo COPSOQ) e só entra quando houve: sem ele, a data do último envio é a
+    // do próprio disparo. A API não guarda as rodadas, então fica a contagem e a data do mais recente.
+    const reenvios = jornada.reenvios ?? 0;
+    if (enviado && reenvios > 0) {
       evento({
-        id: "questionario-lembretes",
-        titulo: "Lembretes e reenvios aos colaboradores",
-        responsavel: "cliente",
-        estado: questionario.status === "atual" ? "agora" : "feito",
-        ...(jornada.ultimoEnvioEm
-          ? { data: jornada.ultimoEnvioEm, detalhe: "último envio", fonte: "copsoq" as const }
-          : registro(null, "copsoq", "L4")),
+        id: "questionario-reenvios",
+        titulo: "Questionário reenviado à sua equipe",
+        responsavel: "brmed",
+        estado: "feito",
+        data: jornada.ultimoEnvioEm ?? null,
+        detalhe: reenvios === 1 ? "1 reenvio" : jornada.ultimoEnvioEm ? `último de ${reenvios} reenvios` : `${reenvios} reenvios`,
+        fonte: "copsoq",
       });
     }
   }
@@ -209,16 +219,23 @@ export function eventosDaJornada(jornada: ClienteJornada, agora = Date.now()): C
   }
 
   if (questionario) {
+    const atingido = Boolean(jornada.quorumEm);
+    const agoraNoQuorum = !atingido && pendente("questionario");
+    const faltam = quorum ? Math.max(0, quorum.respostasNecessarias - quorum.respostasConsideradas) : null;
     evento({
       id: "quorum",
-      titulo: jornada.quorumEm ? "Quórum atingido" : "Quórum mínimo",
+      titulo: atingido ? "Quórum atingido" : "Atingir o quórum mínimo de respostas",
       responsavel: "cliente",
-      estado: jornada.quorumEm ? "feito" : pendente("questionario") ? "agora" : "pendente",
+      estado: atingido ? "feito" : agoraNoQuorum ? "agora" : "pendente",
       data: jornada.quorumEm,
       detalhe:
-        jornada.quorumEm && questionario.inicio
-          ? `em ${Math.max(1, Math.round((new Date(jornada.quorumEm).getTime() - new Date(questionario.inicio).getTime()) / 86_400_000))} dias`
-          : null,
+        atingido && questionario.inicio
+          ? `em ${Math.max(1, Math.round((new Date(jornada.quorumEm as string).getTime() - new Date(questionario.inicio).getTime()) / 86_400_000))} dias`
+          : agoraNoQuorum && quorum && faltam
+            ? `${quorum.respostasConsideradas} de ${quorum.respostasNecessarias} respostas · ${faltam === 1 ? "falta 1" : `faltam ${faltam}`}`
+            : agoraNoQuorum
+              ? aguardandoDesde("questionario")
+              : null,
       fonte: "copsoq",
     });
   }
