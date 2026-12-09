@@ -7,10 +7,14 @@ import { log } from "@/src/infra/log";
 import { limitar, type Limite } from "@/src/infra/limite";
 import { contextoAtual, type ContextoDaRequisicao } from "@/src/infra/requisicao";
 import { registrarEvento } from "@/src/infra/trilha";
-import { normalizarEmail } from "@/src/modulos/login/dominio";
+import { perfilInterno } from "@/src/modulos/acesso/perfis";
+import { perfilDe } from "@/src/modulos/acesso/servidor";
+import { emailValido, normalizarEmail } from "@/src/modulos/login/dominio";
 import { pedirCodigo } from "@/src/modulos/login/servidor";
 
 export type Resultado = { ok: true } | { ok: false; erro: string };
+// `google`: o e-mail é da equipe BR MED, que entra pelo Google; a tela vai para esta URL.
+export type ResultadoDoPedido = Resultado | { ok: true; google: string };
 
 // Por IP, além dos limites por e-mail do próprio código: barra quem varre muitos e-mails (pedidos) ou
 // tenta adivinhar códigos trocando de e-mail (tentativas). Folgado o bastante para uma empresa inteira
@@ -27,12 +31,18 @@ async function dentroDoLimite(tipo: string, limite: Limite, email: string, ctx: 
 }
 
 // Pede (ou reenvia) o código. A resposta é a mesma com ou sem acesso: a tela não revela quem é cadastrado.
-export async function pedirCodigoAction(emailInformado: string): Promise<Resultado> {
+// A exceção é a equipe BR MED, que não entra por código: vai direto para o Google, com o e-mail sugerido.
+export async function pedirCodigoAction(emailInformado: string): Promise<ResultadoDoPedido> {
   const ctx = await contextoAtual();
   const email = normalizarEmail(emailInformado);
   try {
     const barrado = await dentroDoLimite("pedido", PEDIDOS_POR_IP, email, ctx);
     if (barrado) return barrado;
+    if (emailValido(email) && perfilInterno(await perfilDe(email))) {
+      await registrarEvento({ acao: "login.codigo_pedido", email, detalhes: { resultado: "equipe_para_google" } }, ctx);
+      const google: string = await signIn("google", { redirect: false, redirectTo: "/" }, { login_hint: email });
+      return { ok: true, google };
+    }
     const resultado = await pedirCodigo(email);
     await registrarEvento({ acao: "login.codigo_pedido", email, detalhes: { resultado } }, ctx);
     return { ok: true };
