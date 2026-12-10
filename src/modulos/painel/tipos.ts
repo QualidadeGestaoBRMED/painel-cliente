@@ -105,8 +105,10 @@ export type ClienteJornada = {
   visitaEscolhidaEm: string | null;
   // Quórum atingido, do COPSOQ.
   quorumEm: string | null;
-  // Último envio (ou reenvio) do questionário aos colaboradores, lido do COPSOQ ao abrir a unidade.
+  // Último envio (ou reenvio) do questionário aos colaboradores e quantos reenvios houve, lidos do
+  // COPSOQ ao abrir a unidade. `reenvios` null: a API não informou.
   ultimoEnvioEm?: string | null;
+  reenvios?: number | null;
 };
 
 export type ClienteUnidade = {

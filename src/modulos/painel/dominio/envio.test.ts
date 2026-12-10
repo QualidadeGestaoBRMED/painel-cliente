@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nuncaHouveEnvio, recebeuConvite, ultimoEnvio } from "@/src/modulos/painel/dominio/envio";
+import { nuncaHouveEnvio, recebeuConvite, reenviosDaPesquisa, ultimoEnvio } from "@/src/modulos/painel/dominio/envio";
 import type { ParticipanteListItem } from "@/src/fontes/copsoq/tipos";
 
 const listItem = (overrides: Partial<ParticipanteListItem> = {}): ParticipanteListItem => ({
@@ -163,5 +163,19 @@ describe("ultimoEnvio", () => {
 
   it("sem registro de envio, não inventa data", () => {
     expect(ultimoEnvio([listItem({ last_notification: [] }), listItem({ last_notification: null })])).toBeNull();
+  });
+});
+
+describe("reenviosDaPesquisa", () => {
+  it("é o maior número de convites de alguém, menos o primeiro envio", () => {
+    expect(reenviosDaPesquisa([{ invites_sent: 1 }, { invites_sent: 3 }, { invites_sent: 2 }])).toBe(2);
+  });
+
+  it("só o disparo, sem reenvio, dá zero", () => {
+    expect(reenviosDaPesquisa([{ invites_sent: 1 }, { invites_sent: 0 }])).toBe(0);
+  });
+
+  it("sem o contador em ninguém, não afirma nada", () => {
+    expect(reenviosDaPesquisa([{ invites_sent: null }, {}])).toBeNull();
   });
 });

@@ -60,7 +60,6 @@ describe("eventosDaJornada", () => {
         "solicitacao",
         "visita-escolha",
         "questionario-disparo",
-        "questionario-lembretes",
         "visita-realizada",
         "quorum",
         "elaboracao-inicio",
@@ -81,10 +80,29 @@ describe("eventosDaJornada", () => {
     expect(comData.find((evento) => evento.id === "visita-escolha")).toMatchObject({ data: "2026-11-15T13:00:00Z", fonte: "pipefy" });
   });
 
-  it("o envio do questionário vem do COPSOQ e os lembretes do último envio aos colaboradores", () => {
-    const jornada = { ...jornadaDaUnidade({ fatos: fatos(), quorum: null }), ultimoEnvioEm: "2026-10-30T12:00:00Z" };
-    const eventos = eventosDaJornada(jornada, agora);
-    expect(eventos.find((evento) => evento.id === "questionario-disparo")).toMatchObject({ data: "2026-10-05T12:00:00Z", fonte: "copsoq" });
-    expect(eventos.find((evento) => evento.id === "questionario-lembretes")).toMatchObject({ data: "2026-10-30T12:00:00Z", fonte: "copsoq" });
+  it("o envio do questionário vem do COPSOQ; reenvio é da BR MED e só aparece quando houve", () => {
+    const base = jornadaDaUnidade({ fatos: fatos(), quorum: null });
+    const semReenvio = eventosDaJornada({ ...base, ultimoEnvioEm: "2026-10-05T12:00:00Z", reenvios: 0 }, agora);
+    expect(semReenvio.find((evento) => evento.id === "questionario-disparo")).toMatchObject({ data: "2026-10-05T12:00:00Z", fonte: "copsoq" });
+    expect(semReenvio.some((evento) => evento.id === "questionario-reenvios")).toBe(false);
+
+    const comReenvios = eventosDaJornada({ ...base, ultimoEnvioEm: "2026-10-30T12:00:00Z", reenvios: 3 }, agora);
+    expect(comReenvios.find((evento) => evento.id === "questionario-reenvios")).toMatchObject({
+      responsavel: "brmed",
+      estado: "feito",
+      data: "2026-10-30T12:00:00Z",
+      detalhe: "último de 3 reenvios",
+    });
+  });
+
+  it("o que ainda falta ao cliente é dito como o que falta, com quantas respostas faltam", () => {
+    const quorum = { atingido: false, percentual: 40, respostasConsideradas: 18, respostasNecessarias: 30, totalRespostas: 18, totalColaboradores: 60, ghes: [] };
+    const jornada = jornadaDaUnidade({ fatos: fatos(), quorum });
+    const eventos = eventosDaJornada(jornada, agora, quorum);
+    const escolha = eventos.find((evento) => evento.id === "visita-escolha");
+    const doQuorum = eventos.find((evento) => evento.id === "quorum");
+    expect(escolha).toMatchObject({ titulo: "Escolher a data da visita", estado: "agora" });
+    expect(escolha?.detalhe).toMatch(/^aguardando você/);
+    expect(doQuorum).toMatchObject({ titulo: "Atingir o quórum mínimo de respostas", estado: "agora", detalhe: "18 de 30 respostas · faltam 12" });
   });
 });

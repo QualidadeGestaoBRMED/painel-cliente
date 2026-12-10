@@ -441,7 +441,7 @@ export function RastreioAep({
 function descricaoDoEvento(evento: ClienteEvento) {
   const partes = [evento.data ? formatDiaMes(evento.data) : null, evento.detalhe].filter(Boolean);
   if (partes.length > 0) return partes.join(" · ");
-  if (evento.estado === "agora") return "agora";
+  if (evento.estado === "agora") return evento.responsavel === "cliente" ? "aguardando você" : "em andamento";
   if (evento.fonte === "sem_registro" && evento.estado === "feito") return "data ainda não registrada";
   return "";
 }
@@ -478,7 +478,7 @@ export function ComQuemEstaModal({
   }, [aberto, onClose]);
 
   if (!aberto) return null;
-  const eventos = eventosDaJornada(unidade.jornada);
+  const eventos = eventosDaJornada(unidade.jornada, Date.now(), unidade.pesquisaEmColeta?.quorum ?? null);
   const tempo = tempoPorResponsavel(unidade.jornada);
   const total = tempo.brmed + tempo.cliente;
   const circunferencia = 2 * Math.PI * 48;
