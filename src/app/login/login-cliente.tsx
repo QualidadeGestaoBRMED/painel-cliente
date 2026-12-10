@@ -59,6 +59,11 @@ export function LoginCliente({ aviso }: { aviso?: string }) {
     setNota("");
     setCarregando(true);
     const resultado = await pedirCodigoAction(email);
+    if (resultado.ok && "google" in resultado) {
+      setNota("Este e-mail é da equipe BR MED. Levando você para entrar com o Google…");
+      window.location.assign(resultado.google);
+      return;
+    }
     setCarregando(false);
     if (!resultado.ok) return setErroDoEmail(resultado.erro);
     setCodigo("");

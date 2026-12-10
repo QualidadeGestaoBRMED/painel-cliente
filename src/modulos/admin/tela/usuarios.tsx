@@ -24,8 +24,8 @@ const COLUNAS_DA_MATRIZ: Perfil[] = ["super_admin", "account_coordinator", "brme
 
 // Para quem não é super admin, a tela mostra só a diferença entre os dois perfis da equipe, sem escopos.
 const O_QUE_CADA_PERFIL_FAZ: Record<PerfilDaEquipe, string> = {
-  brmed_member: "Vê o painel dos clientes e a auditoria, e cadastra clientes, sem removê-los.",
-  account_coordinator: "Faz tudo o que o Membro BR MED faz e também remove clientes, libera e exclui grupos e cadastra Membros BR MED.",
+  brmed_member: "Vê o painel dos clientes e as pendências de cada grupo, e cadastra clientes, sem removê-los.",
+  account_coordinator: "Faz tudo o que o Membro BR MED faz e também remove clientes, e libera e exclui grupos.",
 };
 
 const mesmos = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((item) => b.includes(item));

@@ -42,13 +42,13 @@ export type Escopo = {
 // Todos os escopos, na ordem em que aparecem na tela.
 export const ESCOPOS: Escopo[] = [
   { id: "view_client_panels", area: "Painel", rotulo: "Ver o painel dos clientes", descricao: "Abre o painel de qualquer grupo liberado, como o cliente vê.", concedivel: true },
-  { id: "view_audit", area: "Painel", rotulo: "Ver a auditoria", descricao: "Erros e pendências de dados de todos os grupos, com o card onde corrigir.", concedivel: true },
+  { id: "view_audit", area: "Painel", rotulo: "Ver a auditoria", descricao: "Erros e pendências de dados de todos os grupos, com o card onde corrigir. Só super admin.", concedivel: false },
   { id: "add_clients", area: "Clientes", rotulo: "Adicionar e alterar clientes", descricao: "Dá a um e-mail de cliente acesso a um grupo e escolhe as unidades que ele vê.", concedivel: true },
   { id: "remove_clients", area: "Clientes", rotulo: "Remover clientes", descricao: "Tira o acesso de um e-mail de cliente a um grupo.", concedivel: true },
   { id: "release_groups", area: "Grupos", rotulo: "Liberar grupos", descricao: "Coloca um grupo do BR NET no painel, depois da lista de verificação.", concedivel: true },
   { id: "delete_groups", area: "Grupos", rotulo: "Excluir grupos", descricao: "Tira um grupo do painel e apaga os acessos dos clientes dele.", concedivel: true },
-  { id: "manage_brmed_members", area: "Equipe BR MED", rotulo: "Cadastrar e remover Membros BR MED", descricao: "Gerencia quem tem o perfil Membro BR MED.", concedivel: true },
-  { id: "manage_account_coordinators", area: "Equipe BR MED", rotulo: "Cadastrar e remover Coordenadores de Contas", descricao: "Gerencia quem tem o perfil Coordenador de Contas.", concedivel: true },
+  { id: "manage_brmed_members", area: "Equipe BR MED", rotulo: "Cadastrar e remover Membros BR MED", descricao: "Gerencia quem tem o perfil Membro BR MED. Só super admin.", concedivel: false },
+  { id: "manage_account_coordinators", area: "Equipe BR MED", rotulo: "Cadastrar e remover Coordenadores de Contas", descricao: "Gerencia quem tem o perfil Coordenador de Contas. Só super admin.", concedivel: false },
   { id: "manage_settings", area: "Sistema", rotulo: "Alterar as regras do sistema", descricao: "Janela do sino e alertas da auditoria. Só super admin.", concedivel: false },
 ];
 
@@ -59,14 +59,12 @@ export const ESCOPOS_DO_PERFIL: Record<Perfil, Permissao[]> = {
   super_admin: TODAS,
   account_coordinator: [
     "view_client_panels",
-    "view_audit",
     "add_clients",
     "remove_clients",
     "release_groups",
     "delete_groups",
-    "manage_brmed_members",
   ],
-  brmed_member: ["view_client_panels", "view_audit", "add_clients"],
+  brmed_member: ["view_client_panels", "add_clients"],
   client_focal_point: [],
   client_member: [],
 };

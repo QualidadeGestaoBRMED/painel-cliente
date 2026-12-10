@@ -65,6 +65,17 @@ export async function listarAcessos(): Promise<Acesso[]> {
   return (await query<AcessoLinha>("select * from client_access order by email, group_id")).map(acessoDaLinha);
 }
 
+// Último login de cada e-mail, da trilha de auditoria (`login.entrou`). Quem nunca entrou fica de fora.
+export async function ultimosLogins(emails: string[]): Promise<Record<string, string>> {
+  if (emails.length === 0) return {};
+  const linhas = await query<{ email: string; em: Date }>(
+    `select actor_email as email, max(occurred_at) as em from audit_events
+      where action = 'login.entrou' and actor_email = any($1::text[]) group by actor_email`,
+    [emails],
+  );
+  return Object.fromEntries(linhas.map((linha) => [linha.email, linha.em.toISOString()]));
+}
+
 export async function acessosDoEmail(email: string): Promise<Acesso[]> {
   return (await query<AcessoLinha>("select * from client_access where email = $1", [email])).map(acessoDaLinha);
 }
