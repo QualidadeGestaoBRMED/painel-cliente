@@ -9,6 +9,7 @@ import { ArrowLeft, FileText, Settings } from "lucide-react";
 
 import { LogoutButton } from "@/src/modulos/acesso/tela/logout-button";
 import { GuiaBotao } from "@/src/modulos/painel/tela/cliente-ajuda";
+import type { Funcionalidade } from "@/src/modulos/acesso/funcionalidades";
 import { ClientePendencias } from "@/src/modulos/painel/tela/cliente-atividades";
 import { CampoBusca } from "@/src/modulos/painel/tela/cliente-busca";
 import { diasDesde } from "@/src/modulos/painel/tela/cliente-jornada-ui";
@@ -58,7 +59,8 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 type GrupoDoEmail = { id: string; nome: string };
-type RespostaPainel = { grupos: GrupoDoEmail[]; grupoId?: string; painel: ClientePainel | null };
+// `funcionalidades`: o que o perfil do e-mail neste grupo vê (Regras do sistema).
+type RespostaPainel = { grupos: GrupoDoEmail[]; grupoId?: string; painel: ClientePainel | null; funcionalidades?: Funcionalidade[] };
 
 // Painéis já baixados nesta aba, por grupo. Sobrevive a sair e voltar da rota (o módulo continua vivo).
 const painelEmMemoria = new Map<string, RespostaPainel & { buscadoEm: number }>();
@@ -338,6 +340,7 @@ export default function ClientePageClient({
   const [grupoId, setGrupoId] = useState<string | null>(initialGrupo ?? null);
   const [grupos, setGrupos] = useState<GrupoDoEmail[]>([]);
   const [painel, setPainel] = useState<ClientePainel | null>(null);
+  const [funcionalidades, setFuncionalidades] = useState<Funcionalidade[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [aba, setAba] = useState<Aba>("todas");
@@ -361,6 +364,7 @@ export default function ClientePageClient({
       if (cancelado) return;
       setGrupos(dados.grupos);
       setPainel(dados.painel);
+      setFuncionalidades(dados.funcionalidades ?? []);
       if (!grupoId && dados.grupoId) setGrupoId(dados.grupoId);
       setError(null);
       setLoading(false);
@@ -425,13 +429,15 @@ export default function ClientePageClient({
     () => (termo ? unidades.filter((unidade) => normalizeText(unidade.nome).includes(termo)) : unidades),
     [unidades, termo],
   );
+  // Sem a funcionalidade, a aba Participantes não existe para este perfil: quem pedia por ela abre a visão geral.
+  const verParticipantes = funcionalidades.includes("participantes");
   const abrir = useCallback(
     (unidade: ClienteUnidade, abaInicial: DetalheAba = "geral") => {
-      setAbaDetalhe(abaInicial);
+      setAbaDetalhe(abaInicial === "participantes" && !verParticipantes ? "geral" : abaInicial);
       setAberta(unidade);
       window.history.replaceState(null, "", urlDoPainel(grupoId, unidade.id, admin));
     },
-    [grupoId, admin],
+    [grupoId, admin, verParticipantes],
   );
 
   useEffect(() => {
@@ -509,7 +515,7 @@ export default function ClientePageClient({
           unidades={visiveisMobile}
           onOpen={(unidade) => abrir(unidade)}
         />
-        <ClienteMobileUnidade unidade={aberta} grupo={painel?.grupo ?? ""} onClose={fecharDetalhe} />
+        <ClienteMobileUnidade unidade={aberta} grupo={painel?.grupo ?? ""} verParticipantes={verParticipantes} onClose={fecharDetalhe} />
       </>
     );
   }
@@ -561,13 +567,19 @@ export default function ClientePageClient({
                 />
               )}
 
-              {loading ? null : <ClientePendencias unidades={unidadesBuscadas} onAgir={agir} />}
+              {loading ? null : <ClientePendencias unidades={unidadesBuscadas} verParticipantes={verParticipantes} onAgir={agir} />}
             </>
           )}
         </div>
       </div>
 
-      <ClienteUnidadeDetalhe unidade={aberta} grupo={painel?.grupo ?? ""} abaInicial={abaDetalhe} onClose={fecharDetalhe} />
+      <ClienteUnidadeDetalhe
+        unidade={aberta}
+        grupo={painel?.grupo ?? ""}
+        abaInicial={abaDetalhe}
+        verParticipantes={verParticipantes}
+        onClose={fecharDetalhe}
+      />
       {informativo && painel ? (
         <ClienteInformativoGrupo unidades={unidades} grupo={painel.grupo} onClose={() => setInformativo(false)} />
       ) : null}

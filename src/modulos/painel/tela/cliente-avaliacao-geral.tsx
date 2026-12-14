@@ -85,7 +85,7 @@ function SetoresDoGhe({ setores, ghe }: { setores: Setores | null; ghe: string }
   );
 }
 
-function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: ClienteQuorum; pesquisaId: string; onParticipantes: () => void }) {
+function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: ClienteQuorum; pesquisaId: string; onParticipantes?: () => void }) {
   const ghes = [...quorum.ghes].sort((a, b) => ordemGhe.compare(a.nome, b.nome));
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   const { setores, carregar } = useSetores(pesquisaId);
@@ -120,9 +120,11 @@ function BlocoParticipacao({ quorum, pesquisaId, onParticipantes }: { quorum: Cl
             O quórum é atingido quando cada grupo chega ao mínimo de respostas.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={onParticipantes}>
-          Ver participantes
-        </Button>
+        {onParticipantes ? (
+          <Button variant="outline" size="sm" onClick={onParticipantes}>
+            Ver participantes
+          </Button>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-6 md:flex-row md:items-center md:gap-10">
@@ -334,7 +336,8 @@ export function AvaliacaoGeral({
   onParticipantes,
 }: {
   unidade: ClienteUnidade;
-  onParticipantes: () => void;
+  // Sem ela (perfil sem a funcionalidade Participantes), nada leva à lista de participantes.
+  onParticipantes?: () => void;
 }) {
   const [detalhes, setDetalhes] = useState(false);
   // A participação continua visível depois do quórum.

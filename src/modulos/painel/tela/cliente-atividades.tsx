@@ -55,14 +55,18 @@ function Detalhe({ unidade, atividade }: Pendencia) {
 // junta as unidades que o cliente resolve do mesmo jeito.
 export function ClientePendencias({
   unidades,
+  verParticipantes,
   onAgir,
 }: {
   unidades: ClienteUnidade[];
+  // Sem a aba Participantes (perfil sem a funcionalidade), o questionário também só abre a unidade.
+  verParticipantes: boolean;
   onAgir: (unidade: ClienteUnidade, tipo: ClienteAtividadeTipo) => void;
 }) {
   const pendencias: Pendencia[] = unidades.flatMap((unidade) => unidade.jornada.atividades.map((atividade) => ({ unidade, atividade })));
   const grupos = GRUPOS.map((grupo) => ({
     ...grupo,
+    botao: grupo.tipo === "questionario" && !verParticipantes ? "Ver unidade" : grupo.botao,
     itens: pendencias
       .filter((item) => item.atividade.tipo === grupo.tipo)
       .sort((a, b) => String(a.atividade.desde ?? "").localeCompare(String(b.atividade.desde ?? ""))),

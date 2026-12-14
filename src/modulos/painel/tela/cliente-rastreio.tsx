@@ -394,19 +394,20 @@ export function RastreioAep({
 }: {
   unidade: ClienteUnidade;
   onDetalhes: () => void;
-  onAgir: () => void;
+  // Sem ele, o questionário em aberto aparece como um nó comum, sem o cadeado que leva aos participantes.
+  onAgir?: () => void;
 }) {
   const [abrindo, setAbrindo] = useState<string | null>(null);
   // O cadeado abre (devagar, para o cliente ver) e, em seguida, a aba de participantes.
   const agir = (no: No) => {
-    if (!no.acao) return;
+    if (!no.acao || !onAgir) return;
     setAbrindo(no.id);
     window.setTimeout(() => {
       setAbrindo(null);
       onAgir();
     }, 900);
   };
-  const nos = useMemo(() => nosDoRastreio(unidade), [unidade]);
+  const nos = useMemo(() => nosDoRastreio(unidade).map((no) => (onAgir ? no : { ...no, acao: undefined })), [unidade, onAgir]);
   const paralelo = nos.some((no) => no.rotuloAcima);
 
   return (

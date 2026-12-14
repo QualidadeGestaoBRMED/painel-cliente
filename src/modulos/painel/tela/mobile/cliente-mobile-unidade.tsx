@@ -177,10 +177,13 @@ function VisaoGeral({ pesquisa }: { pesquisa: ClientePesquisa }) {
 export function ClienteMobileUnidade({
   unidade: base,
   grupo,
+  verParticipantes,
   onClose,
 }: {
   unidade: ClienteUnidade | null;
   grupo: string;
+  // Perfil sem a funcionalidade Participantes: sem as abas, só a visão geral.
+  verParticipantes: boolean;
   onClose: () => void;
 }) {
   const unidade = useUnidadeComUltimoEnvio(base);
@@ -208,7 +211,7 @@ export function ClienteMobileUnidade({
 
   const atual = pesquisas[Math.min(selecionada, pesquisas.length - 1)] ?? null;
   const situacao = situacaoDaPesquisa(atual?.pesquisa);
-  const abaAtiva = atual ? aba : "geral";
+  const abaAtiva = atual && verParticipantes ? aba : "geral";
 
   return (
     <div
@@ -245,7 +248,7 @@ export function ClienteMobileUnidade({
             </button>
           ) : null}
         </div>
-        {atual ? (
+        {atual && verParticipantes ? (
           <div role="tablist" aria-label="Conteúdo" className="grid grid-cols-2">
             {(
               [
