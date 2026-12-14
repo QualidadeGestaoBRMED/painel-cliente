@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import { identidade, pode, type Identidade, type Perfil } from "@/src/modulos/acesso/perfis";
+import { identidade, pode, type Identidade, type Perfil, type PerfilDoCliente } from "@/src/modulos/acesso/perfis";
 import { acessosDoEmail, listarGrupos, usuarioCadastrado } from "@/src/modulos/acesso/repositorio";
 import { env } from "@/src/config";
 
@@ -28,17 +28,19 @@ export const identidadeDe = cache(async (email: string | null | undefined): Prom
 export const perfilDe = cache(async (email: string | null | undefined): Promise<Perfil | null> => (await identidadeDe(email))?.perfil ?? null);
 
 // Um grupo que o e-mail pode ver. `empresas` (empresa_id do BR NET) vazio: todas as unidades do grupo.
-export type Escopo = { grupoId: string; grupoNome: string; empresas: string[] };
+// `perfil`: o do acesso àquele grupo (a mesma pessoa pode ser Ponto focal num e Membro em outro); a
+// equipe BR MED vê sempre como Ponto focal.
+export type Escopo = { grupoId: string; grupoNome: string; empresas: string[]; perfil: PerfilDoCliente };
 
 // Quem tem o escopo de ver o painel dos clientes vê todos os grupos liberados; o cliente, só os dele.
 export const escopoDe = cache(async (email: string): Promise<Escopo[]> => {
   const grupos = await listarGrupos();
   if (pode(await identidadeDe(email), "view_client_panels")) {
-    return grupos.map(({ grupoId, grupoNome }) => ({ grupoId, grupoNome, empresas: [] }));
+    return grupos.map(({ grupoId, grupoNome }) => ({ grupoId, grupoNome, empresas: [], perfil: "client_focal_point" as const }));
   }
   const porId = new Map(grupos.map((grupo) => [grupo.grupoId, grupo.grupoNome]));
-  return (await acessosDoEmail(email.toLowerCase())).flatMap(({ grupoId, empresas }) => {
+  return (await acessosDoEmail(email.toLowerCase())).flatMap(({ grupoId, empresas, perfil }) => {
     const grupoNome = porId.get(grupoId);
-    return grupoNome ? [{ grupoId, grupoNome, empresas }] : [];
+    return grupoNome ? [{ grupoId, grupoNome, empresas, perfil }] : [];
   });
 });

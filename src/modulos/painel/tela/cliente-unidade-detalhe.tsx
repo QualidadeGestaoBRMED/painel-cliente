@@ -20,11 +20,14 @@ export function ClienteUnidadeDetalhe({
   unidade: base,
   grupo,
   abaInicial = "geral",
+  verParticipantes,
   onClose,
 }: {
   unidade: ClienteUnidade | null;
   grupo: string;
   abaInicial?: DetalheAba;
+  // Perfil sem a funcionalidade Participantes: a aba e tudo que leva a ela somem.
+  verParticipantes: boolean;
   onClose: () => void;
 }) {
   const unidade = useUnidadeComUltimoEnvio(base);
@@ -56,7 +59,7 @@ export function ClienteUnidadeDetalhe({
   if (!unidade) return null;
 
   const atual = pesquisas[Math.min(selecionada, pesquisas.length - 1)] ?? null;
-  const abaAtiva = atual ? aba : "geral";
+  const abaAtiva = atual && verParticipantes ? aba : "geral";
 
   return (
     <div
@@ -122,34 +125,39 @@ export function ClienteUnidadeDetalhe({
           </div>
 
           <div className="mt-2 flex flex-wrap items-end justify-between gap-3 sm:mt-3">
-            <div data-tour="modal-abas" role="tablist" aria-label="Conteúdo" className="-mb-px flex w-full gap-0 sm:w-auto sm:gap-6">
-              {(
-                [
-                  { id: "geral", label: "Visão geral", icon: LayoutDashboard },
-                  { id: "participantes", label: "Participantes", icon: Users },
-                ] as const
-              ).map((item) => {
-                const ativa = abaAtiva === item.id;
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={ativa}
-                    disabled={item.id === "participantes" && !atual}
-                    onClick={() => setAba(item.id)}
-                    className={cn(
-                      "inline-flex flex-1 items-center justify-center gap-2 border-b-2 pb-2.5 text-sm font-medium transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none sm:justify-start sm:pb-3",
-                      ativa ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Só a visão geral: sem abas (e o guia pula o passo delas). */}
+            {verParticipantes ? (
+              <div data-tour="modal-abas" role="tablist" aria-label="Conteúdo" className="-mb-px flex w-full gap-0 sm:w-auto sm:gap-6">
+                {(
+                  [
+                    { id: "geral", label: "Visão geral", icon: LayoutDashboard },
+                    { id: "participantes", label: "Participantes", icon: Users },
+                  ] as const
+                ).map((item) => {
+                  const ativa = abaAtiva === item.id;
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={ativa}
+                      disabled={item.id === "participantes" && !atual}
+                      onClick={() => setAba(item.id)}
+                      className={cn(
+                        "inline-flex flex-1 items-center justify-center gap-2 border-b-2 pb-2.5 text-sm font-medium transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none sm:justify-start sm:pb-3",
+                        ativa ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <span />
+            )}
             {pesquisas.length > 1 ? (
               <div role="tablist" aria-label="Pesquisa" className="mb-2.5 inline-flex rounded-md border border-border bg-muted/40 p-0.5">
                 {pesquisas.map((item, index) => (
@@ -179,7 +187,7 @@ export function ClienteUnidadeDetalhe({
           {atual && abaAtiva === "participantes" ? (
             <ClienteParticipantes pesquisaId={atual.pesquisa.id} coletaAberta={atual.pesquisa.coletaAberta} />
           ) : (
-            <AvaliacaoGeral unidade={unidade} onParticipantes={() => setAba("participantes")} />
+            <AvaliacaoGeral unidade={unidade} onParticipantes={verParticipantes ? () => setAba("participantes") : undefined} />
           )}
         </div>
             </div>

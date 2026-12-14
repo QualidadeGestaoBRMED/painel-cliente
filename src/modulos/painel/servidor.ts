@@ -12,7 +12,8 @@ import { isNr1JourneyTag } from "@/src/modulos/painel/dominio/nr1";
 import { notificacoesDoPainel } from "@/src/modulos/painel/dominio/notificacoes";
 import { notificacoesLidas } from "@/src/modulos/painel/repositorio";
 import type { ClienteNotificacao, ClientePainel, ClienteUnidade } from "@/src/modulos/painel/tipos";
-import { regras } from "@/src/modulos/regras/servidor";
+import { funcionalidadesDoPerfil, type Funcionalidade } from "@/src/modulos/acesso/funcionalidades";
+import { matrizDeFuncionalidades, regras } from "@/src/modulos/regras/servidor";
 
 export type PaiNr1 = { pai: string; empresa: EmpresaBrNet | null };
 
@@ -86,20 +87,35 @@ export const escoposDoPainel = cache(async (email: string): Promise<EscopoDoPain
   if ((await perfilDe(email)) === "super_admin") {
     const [todos, liberados] = await Promise.all([gruposDoBrNet(), listarGrupos()]);
     const ids = new Set(liberados.map((grupo) => grupo.grupoId));
-    return todos.map(({ grupoId, grupoNome }) => ({ grupoId, grupoNome, empresas: [], liberado: ids.has(grupoId) }));
+    return todos.map(({ grupoId, grupoNome }) => ({ grupoId, grupoNome, empresas: [], perfil: "client_focal_point" as const, liberado: ids.has(grupoId) }));
   }
   return (await escopoDe(email)).map((escopo) => ({ ...escopo, liberado: true }));
 });
 
+// Funcionalidades do painel que o perfil do e-mail naquele grupo vê (Regras do sistema).
+export async function funcionalidadesDoEscopo(escopo: Pick<Escopo, "perfil">): Promise<Funcionalidade[]> {
+  return funcionalidadesDoPerfil(await matrizDeFuncionalidades(), escopo.perfil);
+}
+
 // A pesquisa (avaliação do COPSOQ) pertence a uma unidade que o e-mail vê? Toda rota que recebe um
-// id de pesquisa confere isto antes de ir ao COPSOQ. O super admin vê todas: não monta painel nenhum.
-export async function podeVerPesquisa(email: string, avaliacaoId: string): Promise<boolean> {
-  if ((await perfilDe(email)) === "super_admin") return true;
+// id de pesquisa confere isto antes de ir ao COPSOQ. Com `funcionalidade`, o perfil do e-mail no grupo
+// da pesquisa também precisa tê-la. O super admin vê todas as pesquisas (não monta painel nenhum) e,
+// como o resto da equipe, as funcionalidades do Ponto focal.
+export type AcessoAPesquisa = "ok" | "nao_encontrada" | "sem_permissao";
+
+export async function acessoAPesquisa(email: string, avaliacaoId: string, funcionalidade?: Funcionalidade): Promise<AcessoAPesquisa> {
+  const temFuncionalidade = async (escopo: Pick<Escopo, "perfil">) => !funcionalidade || (await funcionalidadesDoEscopo(escopo)).includes(funcionalidade);
+  if ((await perfilDe(email)) === "super_admin") {
+    return (await temFuncionalidade({ perfil: "client_focal_point" })) ? "ok" : "sem_permissao";
+  }
+  let encontrada = false;
   for (const escopo of await escopoDe(email)) {
     const painel = await painelDoEscopo(escopo);
-    if (painel.unidades.some((unidade) => idsDasPesquisas(unidade).includes(avaliacaoId))) return true;
+    if (!painel.unidades.some((unidade) => idsDasPesquisas(unidade).includes(avaliacaoId))) continue;
+    if (await temFuncionalidade(escopo)) return "ok";
+    encontrada = true;
   }
-  return false;
+  return encontrada ? "sem_permissao" : "nao_encontrada";
 }
 
 // Sino do e-mail num grupo: quórum atingido nas unidades que ele vê, com o que já foi lido.
