@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { makePesquisa, makeRow } from "@/src/fontes/pipefy/fixtures";
+import type { StatusCopsoq } from "@/src/fontes/copsoq/tipos";
 import type { CardDoPipefy } from "@/src/fontes/pipefy/tipos";
 import { auditarGrupo, demandasSemGrupo, pendenciasNaoVerificadas, saudeDosDados } from "@/src/modulos/auditoria/dominio";
 import { analisarGrupo } from "@/src/modulos/painel/dominio/montagem";
@@ -10,7 +11,12 @@ const agora = new Date("2026-12-02T12:00:00Z").getTime();
 const card = (id: string, extra: Partial<CardDoPipefy> = {}): CardDoPipefy => ({ id, faseAtual: null, criadoEm: null, fases: [], campos: {}, ...extra });
 const campo = (valor: string) => ({ valor, preenchidoEm: null });
 
-function grupo({ filhoCriadoEm = "2026-11-01T12:00:00Z", fase = "Agendamento de Visita Externa", avaliacao = true } = {}) {
+function grupo({
+  filhoCriadoEm = "2026-11-01T12:00:00Z",
+  fase = "Agendamento de Visita Externa",
+  avaliacao = true,
+  status = "em_andamento" as StatusCopsoq,
+} = {}) {
   const filho = makeRow({ id: "filho", empresa: "OFFSHORE (ACME)", grupoEmpresa: "ACME", rootCardId: "pai", etiqueta: "NR1 - AEP", faseAtual: fase, relatedCopsoqCardIds: ["111"] });
   return analisarGrupo({
     rows: [filho],
@@ -24,7 +30,7 @@ function grupo({ filhoCriadoEm = "2026-11-01T12:00:00Z", fase = "Agendamento de 
         campos: { objetivo_da_an_lise: campo("Avaliação Ergonômica Preliminar – AEP") },
       }),
     },
-    avaliacoes: avaliacao ? new Map([["111", { status: "em_andamento", criadaEm: "2026-10-05T12:00:00Z", quorumEm: null }]]) : new Map(),
+    avaliacoes: avaliacao ? new Map([["111", { status, criadaEm: "2026-10-05T12:00:00Z", quorumEm: null }]]) : new Map(),
     grupo: "ACME",
     atualizadoEm: null,
     agora,
@@ -37,6 +43,11 @@ describe("auditarGrupo", () => {
   it("aponta a visita sem data há mais que o alerta e o card de pesquisa sem avaliação no COPSOQ", () => {
     expect(codigos(grupo())).toEqual(["visita_em_aberto"]);
     expect(codigos(grupo({ avaliacao: false }))).toEqual(["pesquisa_sem_avaliacao", "visita_em_aberto"]);
+  });
+
+  it("coleta encerrada sem data de quórum não é pendência (o painel explica no trecho do questionário)", () => {
+    expect(codigos(grupo({ status: "em_avaliacao" }))).not.toContain("coleta_sem_data_de_fim");
+    expect(codigos(grupo({ status: "em_avaliacao" })).some((codigo) => codigo.includes("quorum"))).toBe(false);
   });
 
   it("filho criado antes do pai é erro de relação", () => {

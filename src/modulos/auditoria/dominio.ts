@@ -190,17 +190,6 @@ function achadosDoServico(servico: ServicoAnalisado, unidade: UnidadeAnalisada, 
     });
   }
 
-  if (fatos.questionario.estado === "concluido" && !fatos.questionario.quorumEm) {
-    achados.push({
-      gravidade: "pendencia",
-      codigo: "coleta_sem_data_de_fim",
-      titulo: "Coleta encerrada sem data de quórum",
-      detalhe: "O questionário saiu de em_andamento sem quorum_reached_at: a coleta e o início da elaboração ficam sem data.",
-      card: servico.pesquisa?.id ?? filho.id,
-      onde: "quorum_reached_at no COPSOQ",
-    });
-  }
-
   return achados;
 }
 

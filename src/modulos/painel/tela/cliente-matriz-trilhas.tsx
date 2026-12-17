@@ -126,10 +126,15 @@ function celulasDaUnidade(unidade: ClienteUnidade): Celula[] {
         tom: "cliente",
         texto: quorum ? `${quorum.percentual}% do quórum` : "Respondendo",
       };
-    if (jornada.quorumEm || questionario.status === "concluida") {
+    if (jornada.quorumEm) return { tom: "feito", texto: formatDiaMes(jornada.quorumEm) ?? undefined };
+    // Coleta encerrada sem quorum_reached_at: a pesquisa foi fechada antes de bater o mínimo. Não é
+    // pendência de ninguém, mas o cliente precisa saber por que não há data de quórum.
+    if (questionario.status === "concluida") {
+      const fim = formatDiaMes(questionario.fim);
       return {
         tom: "feito",
-        texto: formatDiaMes(jornada.quorumEm ?? questionario.fim) ?? undefined,
+        texto: fim ?? "Encerrada",
+        dica: `A pesquisa foi encerrada${fim ? ` em ${fim}` : ""} antes de atingir o quórum mínimo.`,
       };
     }
     return { tom: "vazio" };
