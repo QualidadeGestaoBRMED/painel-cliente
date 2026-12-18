@@ -166,7 +166,7 @@ describe("card pai sem card filho", () => {
     expect(auditarGrupo(analise, REGRAS_PADRAO, agora).map((achado) => achado.codigo)).toEqual(["demanda_sem_filho"]);
   });
 
-  it("arquivado: sai do painel e a auditoria lista como demanda cancelada", () => {
+  it("arquivado: demanda cancelada, sai do painel e não é pendência", () => {
     const pai = makeRow({ id: "pai", empresa: "OFFSHORE (ACME)", grupoEmpresa: "ACME", rootCardId: "pai", etiqueta: "NR1", faseAtual: "ARQUIVO" });
     const analise = analisarGrupo({
       rows: [pai],
@@ -177,7 +177,7 @@ describe("card pai sem card filho", () => {
       agora,
     });
     expect(analise.unidades[0].unidade).toBeNull();
-    expect(auditarGrupo(analise, REGRAS_PADRAO, agora).map((achado) => achado.codigo)).toEqual(["pai_arquivado_sem_filho"]);
+    expect(auditarGrupo(analise, REGRAS_PADRAO, agora).map((achado) => achado.codigo)).toEqual([]);
   });
 
   it("arquivado só na linha do sync, sem o card no snapshot: também sai do painel", () => {
