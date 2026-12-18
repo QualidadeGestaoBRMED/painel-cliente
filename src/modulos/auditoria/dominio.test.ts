@@ -165,4 +165,24 @@ describe("card pai sem card filho", () => {
     expect(unidade?.jornada).toMatchObject({ situacao: "nao_iniciada", atividades: [] });
     expect(auditarGrupo(analise, REGRAS_PADRAO, agora).map((achado) => achado.codigo)).toEqual(["demanda_sem_filho"]);
   });
+
+  it("arquivado: sai do painel e a auditoria lista como demanda cancelada", () => {
+    const pai = makeRow({ id: "pai", empresa: "OFFSHORE (ACME)", grupoEmpresa: "ACME", rootCardId: "pai", etiqueta: "NR1", faseAtual: "ARQUIVO" });
+    const analise = analisarGrupo({
+      rows: [pai],
+      pesquisaItems: [],
+      cards: { pai: card("pai", { faseAtual: "ARQUIVO", criadoEm: "2026-10-01T12:00:00Z" }) },
+      grupo: "ACME",
+      atualizadoEm: null,
+      agora,
+    });
+    expect(analise.unidades[0].unidade).toBeNull();
+    expect(auditarGrupo(analise, REGRAS_PADRAO, agora).map((achado) => achado.codigo)).toEqual(["pai_arquivado_sem_filho"]);
+  });
+
+  it("arquivado só na linha do sync, sem o card no snapshot: também sai do painel", () => {
+    const pai = makeRow({ id: "pai", empresa: "OFFSHORE (ACME)", grupoEmpresa: "ACME", rootCardId: "pai", etiqueta: "NR1", faseAtual: "ARQUIVO" });
+    const analise = analisarGrupo({ rows: [pai], pesquisaItems: [], cards: {}, grupo: "ACME", atualizadoEm: null, agora });
+    expect(analise.unidades[0].unidade).toBeNull();
+  });
 });
