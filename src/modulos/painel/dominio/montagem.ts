@@ -185,9 +185,11 @@ export type UnidadeAnalisada = {
   filhos: DashboardRow[];
   // O card pai ainda não tem card filho: a unidade aparece como não iniciada, sem jornada.
   semFilho: boolean;
+  // O card pai está no arquivo. Sem filho, a demanda foi cancelada e a unidade sai do painel.
+  paiArquivado: boolean;
   servicos: ServicoAnalisado[];
-  // A unidade como o cliente vê; null quando não há serviço (só filho de RDT, ou só serviço arquivado
-  // sem ter começado).
+  // A unidade como o cliente vê; null quando não há serviço (só filho de RDT, só serviço arquivado
+  // sem entrega, ou card pai arquivado sem filho).
   unidade: ClienteUnidade | null;
 };
 
@@ -281,15 +283,20 @@ export function analisarGrupo({
     const empresa = empresas.get(pai) ?? null;
     const noPainel = servicos.filter((item) => !item.arquivado);
     const semFilho = filhos.length === 0;
+    const linhaDoPai = linhas.find((row) => row.id === pai);
+    const paiArquivado = normalizeText(cardPai?.faseAtual ?? linhaDoPai?.faseAtual).includes("arquivo");
     unidades.push({
       pai,
       cardPai,
       empresa,
       filhos,
       semFilho,
+      paiArquivado,
       servicos,
       unidade: semFilho
-        ? unidadeSemFilho(pai, grupo, empresa, linhas[0], solicitadaEm)
+        ? paiArquivado
+          ? null
+          : unidadeSemFilho(pai, grupo, empresa, linhas[0], solicitadaEm)
         : noPainel.length > 0
           ? unidadeDoCliente(pai, grupo, empresa, filhos, solicitadaEm, noPainel)
           : null,

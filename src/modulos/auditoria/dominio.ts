@@ -200,6 +200,8 @@ export function auditarGrupo(analise: AnaliseDoGrupo, regras: Regras, agora = Da
     const incluir = (achado: Omit<Achado, "id" | "grupo" | "unidade">) =>
       achados.push({ ...achado, ...base, id: `${achado.codigo}:${achado.card ?? unidade.pai}` });
 
+    // Card pai arquivado sem filho: demanda cancelada antes de virar serviço. Fora do painel e da auditoria.
+    if (unidade.semFilho && unidade.paiArquivado) continue;
     if (unidade.semFilho) {
       incluir({
         gravidade: "pendencia",
